@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Meu QR Code — Kit Escolar Funfarme</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/portal_qrcode.css') }}">
+</head>
+<body>
+    <main class="portal-container">
+        <header class="portal-header">
+            <div class="portal-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="14" width="7" height="7"></rect>
+                    <rect x="3" y="14" width="7" height="7"></rect>
+                </svg>
+            </div>
+            <div>
+                <h1>Resgatar Meu QR Code</h1>
+                <p>Kit Escolar Funfarme — Consulta de retirada</p>
+            </div>
+        </header>
+
+        <div id="alert-box" class="alert-banner hidden" role="alert"></div>
+
+        <section id="secao-busca" class="portal-card">
+            <p class="card-intro">
+                Informe seu <strong>número de crachá</strong> e seu <strong>CPF</strong> para visualizar e baixar o QR Code de retirada.
+            </p>
+
+            <form id="form-consulta" novalidate>
+                <div class="form-group">
+                    <label for="input-cracha">Crachá</label>
+                    <input
+                        type="text"
+                        id="input-cracha"
+                        inputmode="numeric"
+                        placeholder="Ex: 12345"
+                        autocomplete="off"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="input-cpf">CPF</label>
+                    <input
+                        type="text"
+                        id="input-cpf"
+                        inputmode="numeric"
+                        placeholder="000.000.000-00"
+                        maxlength="14"
+                        autocomplete="off"
+                        required
+                    >
+                </div>
+
+                <button type="submit" id="btn-consultar" class="btn btn-primary">
+                    Buscar Meu QR Code
+                </button>
+            </form>
+
+            <p class="portal-hint">
+                Caso não consiga acessar o QR Code no momento da retirada, apresente seu crachá no balcão para busca manual.
+            </p>
+        </section>
+
+        <section id="secao-resultado" class="portal-card hidden">
+            <div class="result-top-bar">
+                <span id="badge-publico" class="publico-tag">Dependente</span>
+                <span id="badge-status" class="status-tag status-PENDENTE">PENDENTE</span>
+            </div>
+
+            <div class="colab-info">
+                <span class="field-label">COLABORADOR</span>
+                <strong id="res-nome" class="colab-nome">---</strong>
+                <div class="colab-meta">
+                    <span>Crachá: <strong id="res-cracha">---</strong></span>
+                    <span>•</span>
+                    <span>Kits: <strong id="res-qtd">0</strong></span>
+                </div>
+            </div>
+
+            <div class="qrcode-box">
+                <img id="img-qrcode" src="" alt="QR Code para retirada do Kit Escolar">
+                <span class="qrcode-code-label">Código de retirada</span>
+                <code id="res-codigo" class="qrcode-uuid">---</code>
+            </div>
+
+            <div class="itens-box">
+                <h2>Resumo dos Kits</h2>
+                <ul id="res-lista-itens" class="itens-list"></ul>
+            </div>
+
+            <div class="result-actions">
+                <a id="btn-baixar" href="#" class="btn btn-success" download>
+                    Baixar QR Code (PNG)
+                </a>
+                <button type="button" id="btn-nova-consulta" class="btn btn-secondary">
+                    Consultar Outro Crachá
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function () {
+            const formConsulta = document.getElementById("form-consulta");
+            const inputCracha = document.getElementById("input-cracha");
+            const inputCpf = document.getElementById("input-cpf");
+            const btnConsultar = document.getElementById("btn-consultar");
+            const btnNovaConsulta = document.getElementById("btn-nova-consulta");
+            const alertBox = document.getElementById("alert-box");
+            const secaoBusca = document.getElementById("secao-busca");
+            const secaoResultado = document.getElementById("secao-resultado");
+
+            const badgePublico = document.getElementById("badge-publico");
+            const badgeStatus = document.getElementById("badge-status");
+            const resNome = document.getElementById("res-nome");
+            const resCracha = document.getElementById("res-cracha");
+            const resQtd = document.getElementById("res-qtd");
+            const imgQrcode = document.getElementById("img-qrcode");
+            const resCodigo = document.getElementById("res-codigo");
+            const resListaItens = document.getElementById("res-lista-itens");
+            const btnBaixar = document.getElementById("btn-baixar");
+
+            function aplicarMascaraCpf(valor) {
+                const digitos = valor.replace(/\D/g, "").slice(0, 11);
+                return digitos
+                    .replace(/(\d{3})(\d)/, "$1.$2")
+                    .replace(/(\d{3})(\d)/, "$1.$2")
+                    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+            }
+
+            function mostrarAlerta(mensagem, tipo) {
+                alertBox.textContent = mensagem;
+                alertBox.className = `alert-banner alert-${tipo}`;
+                alertBox.classList.remove("hidden");
+            }
+
+            function esconderAlerta() {
+                alertBox.classList.add("hidden");
+                alertBox.textContent = "";
+            }
+
+            function renderizarResultado(dados) {
+                const statusLimpo = (dados.status || "PENDENTE").toUpperCase();
+                const codigo = dados.codigo_retirada;
+                const imgUrl = `/api/publico/qrcode-img/${encodeURIComponent(codigo)}`;
+
+                badgePublico.textContent = dados.tipo_publico || "Dependente";
+                badgeStatus.textContent = statusLimpo;
+                badgeStatus.className = `status-tag status-${statusLimpo.replace(/\s+/g, "-")}`;
+
+                resNome.textContent = dados.nome_colaborador || "Colaborador";
+                resCracha.textContent = dados.id_colaborador;
+                resQtd.textContent = dados.qtd_kits || 0;
+
+                imgQrcode.src = imgUrl;
+                resCodigo.textContent = codigo;
+                btnBaixar.href = `${imgUrl}?download=1`;
+
+                resListaItens.innerHTML = "";
+                const itens = Array.isArray(dados.itens) && dados.itens.length > 0
+                    ? dados.itens
+                    : [dados.resumo_kits || "Kit Escolar"];
+
+                itens.forEach((item) => {
+                    const li = document.createElement("li");
+                    li.textContent = item;
+                    resListaItens.appendChild(li);
+                });
+
+                secaoBusca.classList.add("hidden");
+                secaoResultado.classList.remove("hidden");
+            }
+
+            inputCracha.addEventListener("input", () => {
+                inputCracha.value = inputCracha.value.replace(/\D/g, "");
+            });
+
+            inputCpf.addEventListener("input", () => {
+                inputCpf.value = aplicarMascaraCpf(inputCpf.value);
+            });
+
+            formConsulta.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                esconderAlerta();
+
+                const cracha = inputCracha.value.trim();
+                const cpfDigitos = inputCpf.value.replace(/\D/g, "");
+
+                if (!cracha) {
+                    mostrarAlerta("Informe o número do seu crachá.", "danger");
+                    inputCracha.focus();
+                    return;
+                }
+
+                if (cpfDigitos.length !== 11) {
+                    mostrarAlerta("Informe um CPF válido com 11 dígitos.", "danger");
+                    inputCpf.focus();
+                    return;
+                }
+
+                btnConsultar.disabled = true;
+                btnConsultar.textContent = "Consultando...";
+
+                try {
+                    const response = await fetch("/api/publico/consultar-qrcode", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ cracha, cpf: cpfDigitos })
+                    });
+
+                    const contentType = response.headers.get("content-type") || "";
+                    const payload = contentType.includes("application/json")
+                        ? await response.json()
+                        : null;
+
+                    if (response.ok && payload && payload.sucesso) {
+                        renderizarResultado(payload.dados);
+                        return;
+                    }
+
+                    const msg = payload && payload.mensagem
+                        ? payload.mensagem
+                        : "Não foi possível consultar seu QR Code. Tente novamente.";
+                    mostrarAlerta(msg, "danger");
+                } catch (err) {
+                    mostrarAlerta("Erro de conexão com o servidor. Verifique sua internet.", "danger");
+                } finally {
+                    btnConsultar.disabled = false;
+                    btnConsultar.textContent = "Buscar Meu QR Code";
+                }
+            });
+
+            btnNovaConsulta.addEventListener("click", () => {
+                esconderAlerta();
+                formConsulta.reset();
+                imgQrcode.src = "";
+                secaoResultado.classList.add("hidden");
+                secaoBusca.classList.remove("hidden");
+                inputCracha.focus();
+            });
+        })();
+    </script>
+</body>
+</html>
