@@ -8,3 +8,4 @@ Flask
 Flask-SQLAlchemy
 python-dotenv
 gunicorn
+qrcode[pil]
