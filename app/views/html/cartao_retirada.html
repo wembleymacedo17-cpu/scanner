@@ -117,7 +117,6 @@
         let autoResetTimer = null;
         let modoAtual = "manual";
 
-        // Variável global para armazenar a disponibilidade real de sobras do estoque
         let mapaDisponibilidadeEstoque = {};
 
         const SVG_ICONS = {
@@ -212,7 +211,6 @@
             });
         });
 
-        // Consulta rápida ao backend para obter as sobras sem recomputar a base inteira
         async function carregarDisponibilidadeEstoque() {
             try {
                 const res = await fetch('/api/estoque/disponibilidade');
@@ -342,16 +340,29 @@
                 const promiseEstoque = carregarDisponibilidadeEstoque();
 
                 const [responseBusca] = await Promise.all([promiseBusca, promiseEstoque]);
-                const result = await responseBusca.json();
+                const contentType = responseBusca.headers.get("content-type") || "";
+                const ehJson = contentType.includes("application/json");
+                const result = ehJson ? await responseBusca.json() : null;
 
-                if (responseBusca.ok && result.sucesso) {
+                if (responseBusca.ok && result && result.sucesso) {
                     codigoAtualScan = result.dados.codigo_retirada;
                     renderizarCartao(result.dados);
+                    return;
+                }
+
+                if (result && result.mensagem) {
+                    mostrarAlerta(result.mensagem, "danger");
+                } else if (responseBusca.status === 404) {
+                    mostrarAlerta("QR Code ou registro não encontrado.", "danger");
+                } else if (responseBusca.status === 401 || responseBusca.redirected) {
+                    mostrarAlerta("Sessão expirada. Faça login novamente.", "danger");
+                } else if (responseBusca.status >= 500) {
+                    mostrarAlerta(`Erro interno no servidor (HTTP ${responseBusca.status}). Tente novamente.`, "danger");
                 } else {
-                    mostrarAlerta(result.mensagem || "Registro não encontrado.", "danger");
+                    mostrarAlerta("Não foi possível consultar o registro.", "danger");
                 }
             } catch (err) {
-                mostrarAlerta("Erro de conexão com o servidor.", "danger");
+                mostrarAlerta("Erro de conexão com o servidor. Verifique sua internet.", "danger");
             }
         }
 
@@ -376,7 +387,6 @@
                 const iconCheckSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
                 const iconBoxSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>`;
 
-                // Avalia se o item já foi entregue com divergência face ao esperado originalmente
                 const temDivergencia = !item.eOrfao &&
                     item.modelo_esperado && item.modelo_esperado !== "---" &&
                     item.modelo_selecionado && item.modelo_selecionado !== "---" &&
@@ -419,7 +429,6 @@
             document.getElementById("cartao-retirada").classList.remove("hidden");
         }
 
-        // Função para avisar em tempo real no balcão se o operador escolheu um kit fora do esperado
         function verificarDivergenciaBalcao(indexItem, modeloEsperado) {
             const select = document.getElementById(`select-modelo-${indexItem}`);
             const avisoDiv = document.getElementById(`aviso-divergencia-${indexItem}`);
@@ -564,9 +573,6 @@
             return html;
         }
 
-        // ==============================================================================
-        // BLINDAGEM ANTI-DUPLO CLIQUE E TRATAMENTO DE CONCORRÊNCIA (FASE 5)
-        // ==============================================================================
         async function entregarKitIndividual(indexItem) {
             const selectModelo = document.getElementById(`select-modelo-${indexItem}`);
             const btnConfirmar = document.getElementById(`btn-entregar-${indexItem}`);
@@ -584,7 +590,6 @@
                 return;
             }
 
-            // 1. BLOQUEIO IMEDIATO ANTI-DUPLO CLIQUE
             const conteudoOriginalBtn = btnConfirmar.innerHTML;
             btnConfirmar.disabled = true;
             btnConfirmar.classList.add("btn-loading");
@@ -606,7 +611,6 @@
 
                 const result = await response.json();
 
-                // 2. TRATAMENTO DE SUCESSO (HTTP 200)
                 if (response.ok && result.sucesso) {
                     mostrarAlerta(result.mensagem, "success");
                     codigoAtualScan = result.dados.codigo_retirada;
@@ -623,29 +627,21 @@
                     return;
                 }
 
-                // 3. TRATAMENTO ESPECÍFICO DE CONCORRÊNCIA (HTTP 409)
                 if (response.status === 409) {
                     mostrarAlerta(`⚠️ Concorrência no Balcão: ${result.mensagem}`, "danger");
                     
-                    // Atualiza o saldo real no frontend para desativar itens esgotados no select
                     await carregarDisponibilidadeEstoque();
 
-                    // Se a mensagem indicar que o kit já foi entregue por outro operador, sincroniza a tela
                     if (result.mensagem && result.mensagem.includes("já consta como ENTREGUE")) {
                         await consultarRetirada(codigoAtualScan);
                         return;
                     }
-                } 
-                // 4. TRATAMENTO DE SISTEMA OCUPADO / LOCK TIMEOUT (HTTP 503)
-                else if (response.status === 503) {
+                } else if (response.status === 503) {
                     mostrarAlerta("O sistema está ocupado processando este item no balcão. Por favor, tente novamente em instantes.", "danger");
-                } 
-                // OUTROS ERROS (400, 404, 500)
-                else {
+                } else {
                     mostrarAlerta(result.mensagem || "Erro ao efetuar baixa do kit.", "danger");
                 }
 
-                // Se não deu sucesso, restaura o botão para nova tentativa
                 btnConfirmar.disabled = false;
                 btnConfirmar.classList.remove("btn-loading");
                 btnConfirmar.innerHTML = conteudoOriginalBtn;
