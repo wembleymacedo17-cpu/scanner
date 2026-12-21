@@ -130,4 +130,7 @@ def create_app():
     from app.views.api_routes import api_bp
     app.register_blueprint(api_bp)
 
+    from app.controllers.portal_qrcode_controller import portal_qrcode_bp
+    app.register_blueprint(portal_qrcode_bp)
+
     return app
