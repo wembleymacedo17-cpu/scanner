@@ -18,6 +18,7 @@ class Edital(db.Model):
     criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     inscricoes = db.relationship('InscricaoDependente', backref='edital', lazy=True)
+    inscricoes_jovens = db.relationship('InscricaoJovemAprendiz', backref='edital', lazy=True)
     logs_auditoria = db.relationship('LogAuditoriaInscricao', backref='edital', lazy=True)
 
     def to_dict(self):
@@ -153,6 +154,7 @@ class InscricaoDependente(db.Model):
     def to_dict(self):
         return {
             'id_inscricao': self.id_inscricao,
+            'tipo_publico': 'Dependente',
             'id_edital': self.id_edital,
             'id_colaborador': self.id_colaborador,
             'ciclo_ano': self.ciclo_ano,
@@ -163,6 +165,78 @@ class InscricaoDependente(db.Model):
             'escolaridade': self.escolaridade,
             'ano_escola': self.ano_escola,
             'fluxo_documento': self.fluxo_documento,
+            'modelo_kit_escolhido': self.modelo_kit_escolhido,
+            'reservou_estoque': self.reservou_estoque,
+            'status_validacao': self.status_validacao,
+            'motivo_ia': self.motivo_ia,
+            'urls_documentos_s3': self.urls_documentos_s3 or [],
+            'tentativas_validacao': self.tentativas_validacao,
+            'aceite_ia': self.aceite_ia,
+            'aceite_lgpd': self.aceite_lgpd,
+            'aceite_variacao_kit': self.aceite_variacao_kit,
+            'criado_em': self.criado_em.isoformat() if self.criado_em else None,
+            'revisado_por': self.revisado_por,
+            'revisado_em': self.revisado_em.isoformat() if self.revisado_em else None,
+        }
+
+
+class InscricaoJovemAprendiz(db.Model):
+    __tablename__ = 'inscricoes_jovens_aprendizes'
+
+    __table_args__ = (
+        db.Index(
+            'idx_insc_ja_duplicidade',
+            'ciclo_ano',
+            'id_colaborador',
+        ),
+        db.Index(
+            'idx_insc_ja_edital_status',
+            'id_edital',
+            'status_validacao',
+        ),
+    )
+
+    id_inscricao = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_edital = db.Column(db.Integer, db.ForeignKey('editais.id_edital'), nullable=False, index=True)
+    id_colaborador = db.Column(db.Integer, nullable=False, index=True)
+    ciclo_ano = db.Column(db.Integer, nullable=False, index=True)
+    campanha = db.Column(db.String(40), nullable=False, index=True)
+    nome_jovem = db.Column(db.String(255), nullable=False)
+    cpf = db.Column(db.String(11), nullable=True, index=True)
+    data_nascimento = db.Column(db.Date, nullable=False)
+    genero = db.Column(db.String(20), nullable=False)
+    escolaridade = db.Column(db.String(50), nullable=False)
+    ano_escola = db.Column(db.String(50), nullable=False)
+    email = db.Column(db.String(255), nullable=True)
+    telefone = db.Column(db.String(50), nullable=True)
+    modelo_kit_escolhido = db.Column(db.String(50), nullable=False)
+    reservou_estoque = db.Column(db.Boolean, nullable=False, default=False)
+    status_validacao = db.Column(db.String(30), nullable=False, default='PENDENTE_RH', index=True)
+    motivo_ia = db.Column(db.Text, nullable=True)
+    urls_documentos_s3 = db.Column(db.JSON, nullable=True)
+    tentativas_validacao = db.Column(db.Integer, nullable=False, default=1)
+    aceite_ia = db.Column(db.Boolean, nullable=False, default=False)
+    aceite_lgpd = db.Column(db.Boolean, nullable=False, default=False)
+    aceite_variacao_kit = db.Column(db.Boolean, nullable=False, default=False)
+    criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    revisado_por = db.Column(db.String(255), nullable=True)
+    revisado_em = db.Column(db.DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            'id_inscricao': self.id_inscricao,
+            'tipo_publico': 'Jovem Aprendiz',
+            'id_edital': self.id_edital,
+            'id_colaborador': self.id_colaborador,
+            'ciclo_ano': self.ciclo_ano,
+            'campanha': self.campanha,
+            'nome_jovem': self.nome_jovem,
+            'data_nascimento': self.data_nascimento.isoformat() if self.data_nascimento else None,
+            'genero': self.genero,
+            'escolaridade': self.escolaridade,
+            'ano_escola': self.ano_escola,
+            'email': self.email,
+            'telefone': self.telefone,
             'modelo_kit_escolhido': self.modelo_kit_escolhido,
             'reservou_estoque': self.reservou_estoque,
             'status_validacao': self.status_validacao,

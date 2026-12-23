@@ -13,6 +13,7 @@ from app.models.inscricao_models import (
     ConfiguracaoCampanha,
     Colaborador,
     InscricaoDependente,
+    InscricaoJovemAprendiz,
     LogAuditoriaInscricao,
 )
 
@@ -29,5 +30,6 @@ __all__ = [
     'ConfiguracaoCampanha',
     'Colaborador',
     'InscricaoDependente',
+    'InscricaoJovemAprendiz',
     'LogAuditoriaInscricao',
 ]
