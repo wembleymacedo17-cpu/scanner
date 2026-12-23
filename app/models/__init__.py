@@ -6,7 +6,14 @@ from app.models.models import (
     RetiradaDependente,
     RetiradaJovemAprendiz,
     EstoqueKit,
-    MovimentacaoEstoque
+    MovimentacaoEstoque,
+)
+from app.models.inscricao_models import (
+    Edital,
+    ConfiguracaoCampanha,
+    Colaborador,
+    InscricaoDependente,
+    LogAuditoriaInscricao,
 )
 
 __all__ = [
@@ -17,5 +24,10 @@ __all__ = [
     'RetiradaDependente',
     'RetiradaJovemAprendiz',
     'EstoqueKit',
-    'MovimentacaoEstoque'
+    'MovimentacaoEstoque',
+    'Edital',
+    'ConfiguracaoCampanha',
+    'Colaborador',
+    'InscricaoDependente',
+    'LogAuditoriaInscricao',
 ]

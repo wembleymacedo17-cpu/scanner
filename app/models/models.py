@@ -7,7 +7,6 @@ db = SQLAlchemy()
 
 
 class Usuario(db.Model):
-    """Tabela de Usuários do sistema com níveis de acesso e controle de sessão única."""
     __tablename__ = 'usuarios'
 
     id_usuario = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -26,7 +25,6 @@ class Usuario(db.Model):
         return check_password_hash(self.senha_hash, senha)
 
     def gerar_novo_session_token(self):
-        """Gera e atribui um novo token único de sessão."""
         self.session_token = str(uuid.uuid4())
         return self.session_token
 
@@ -42,7 +40,6 @@ class Usuario(db.Model):
 
 
 class HistoricoBaixa(db.Model):
-    """Tabela para registro e auditoria de cada baixa realizada."""
     __tablename__ = 'historico_baixas'
 
     __table_args__ = (
@@ -86,6 +83,8 @@ class BaseRetirada(db.Model):
     id_retirada = db.Column(db.Integer, primary_key=True, autoincrement=True)
     codigo_retirada = db.Column(db.String(36), unique=True, nullable=False, index=True)
     id_colaborador = db.Column(db.Integer, nullable=False, index=True)
+    id_edital = db.Column(db.Integer, nullable=True, index=True)
+    origem_campanha = db.Column(db.String(40), nullable=True, default='2026_ETAPA_1', index=True)
     cpf = db.Column(db.String(11), nullable=True, index=True)
     titulo_cargo = db.Column(db.String(255), nullable=True)
     titulo_centro_custo = db.Column(db.String(255), nullable=True)
@@ -113,6 +112,8 @@ class RetiradaDependente(BaseRetirada):
             'id_retirada': self.id_retirada,
             'codigo_retirada': self.codigo_retirada,
             'id_colaborador': self.id_colaborador,
+            'id_edital': self.id_edital,
+            'origem_campanha': self.origem_campanha or '2026_ETAPA_1',
             'nome_colaborador': self.nome_colaborador or "NÃO INFORMADO",
             'titulo_cargo': self.titulo_cargo,
             'titulo_centro_custo': self.titulo_centro_custo,
@@ -147,6 +148,8 @@ class RetiradaJovemAprendiz(BaseRetirada):
             'id_retirada': self.id_retirada,
             'codigo_retirada': self.codigo_retirada,
             'id_colaborador': self.id_colaborador,
+            'id_edital': self.id_edital,
+            'origem_campanha': self.origem_campanha or '2026_ETAPA_1',
             'nome_colaborador': self.extrair_nome_jovem(),
             'titulo_cargo': self.titulo_cargo,
             'titulo_centro_custo': self.titulo_centro_custo,
@@ -169,6 +172,7 @@ class EstoqueKit(db.Model):
     id_estoque = db.Column(db.Integer, primary_key=True, autoincrement=True)
     codigo_kit = db.Column(db.String(50), unique=True, nullable=False, index=True)
     descricao_kit = db.Column(db.String(255), nullable=False)
+    escolaridade = db.Column(db.String(50), nullable=True, index=True)
     quantidade_disponivel = db.Column(db.Integer, nullable=False, default=0)
     quantidade_reservada = db.Column(db.Integer, nullable=False, default=0)
     quantidade_baixada = db.Column(db.Integer, nullable=False, default=0)
@@ -186,6 +190,7 @@ class EstoqueKit(db.Model):
             'id_estoque': self.id_estoque,
             'codigo_kit': self.codigo_kit,
             'descricao_kit': self.descricao_kit,
+            'escolaridade': self.escolaridade,
             'quantidade_total_entrada': lote_total,
             'quantidade_baixada': saidas,
             'quantidade_disponivel': saldo_balcao,

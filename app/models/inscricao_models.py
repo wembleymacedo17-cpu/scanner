@@ -1,0 +1,201 @@
+from datetime import datetime, timezone
+from app.models.models import db
+
+
+class Edital(db.Model):
+    __tablename__ = 'editais'
+
+    id_edital = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    codigo = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    nome = db.Column(db.String(255), nullable=False)
+    ciclo_ano = db.Column(db.Integer, nullable=False, index=True)
+    ano_escolar_referencia = db.Column(db.String(10), nullable=False, default='2027')
+    descricao = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='RASCUNHO', index=True)
+    data_abertura = db.Column(db.DateTime, nullable=True)
+    data_fechamento = db.Column(db.DateTime, nullable=True)
+    criado_por = db.Column(db.String(255), nullable=True)
+    criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    inscricoes = db.relationship('InscricaoDependente', backref='edital', lazy=True)
+    logs_auditoria = db.relationship('LogAuditoriaInscricao', backref='edital', lazy=True)
+
+    def to_dict(self):
+        return {
+            'id_edital': self.id_edital,
+            'codigo': self.codigo,
+            'nome': self.nome,
+            'ciclo_ano': self.ciclo_ano,
+            'ano_escolar_referencia': self.ano_escolar_referencia,
+            'descricao': self.descricao,
+            'status': self.status,
+            'data_abertura': self.data_abertura.isoformat() if self.data_abertura else None,
+            'data_fechamento': self.data_fechamento.isoformat() if self.data_fechamento else None,
+            'criado_por': self.criado_por,
+            'criado_em': self.criado_em.isoformat() if self.criado_em else None,
+        }
+
+
+class ConfiguracaoCampanha(db.Model):
+    __tablename__ = 'configuracoes_campanha'
+
+    id = db.Column(db.Integer, primary_key=True, default=1)
+    id_edital_ativo = db.Column(db.Integer, db.ForeignKey('editais.id_edital'), nullable=True)
+    ciclo_ano = db.Column(db.Integer, nullable=False, default=2026)
+    campanha_atual = db.Column(db.String(40), nullable=False, default='2026_ETAPA_3')
+    ano_escolar_referencia = db.Column(db.String(10), nullable=False, default='2027')
+    inscricoes_abertas = db.Column(db.Boolean, nullable=False, default=False)
+    controlar_estoque_inscricao = db.Column(db.Boolean, nullable=False, default=True)
+    usar_ia_automatica = db.Column(db.Boolean, nullable=False, default=True)
+    mensagem_fechamento = db.Column(db.Text, nullable=True)
+    atualizado_por = db.Column(db.String(255), nullable=True)
+    atualizado_em = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    edital_ativo = db.relationship('Edital', foreign_keys=[id_edital_ativo])
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'id_edital_ativo': self.id_edital_ativo,
+            'edital_ativo': self.edital_ativo.to_dict() if self.edital_ativo else None,
+            'ciclo_ano': self.ciclo_ano,
+            'campanha_atual': self.campanha_atual,
+            'ano_escolar_referencia': self.ano_escolar_referencia,
+            'inscricoes_abertas': self.inscricoes_abertas,
+            'controlar_estoque_inscricao': self.controlar_estoque_inscricao,
+            'usar_ia_automatica': self.usar_ia_automatica,
+            'mensagem_fechamento': self.mensagem_fechamento,
+            'atualizado_por': self.atualizado_por,
+            'atualizado_em': self.atualizado_em.isoformat() if self.atualizado_em else None,
+        }
+
+
+class Colaborador(db.Model):
+    __tablename__ = 'colaboradores'
+
+    cracha = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(255), nullable=False)
+    cpf = db.Column(db.String(11), nullable=True, index=True)
+    data_nascimento = db.Column(db.Date, nullable=True)
+    descricao_situacao = db.Column(db.String(100), nullable=True)
+    id_cargo = db.Column(db.Integer, nullable=True)
+    titulo_reduzido_cargo = db.Column(db.String(255), nullable=True)
+    titulo_centro_custo = db.Column(db.String(255), nullable=True)
+    nome_filial = db.Column(db.String(255), nullable=True)
+    data_demissao = db.Column(db.Date, nullable=True)
+    atualizado_em = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    def to_dict(self):
+        return {
+            'cracha': self.cracha,
+            'nome': self.nome,
+            'data_nascimento': self.data_nascimento.isoformat() if self.data_nascimento else None,
+            'descricao_situacao': self.descricao_situacao,
+            'id_cargo': self.id_cargo,
+            'titulo_reduzido_cargo': self.titulo_reduzido_cargo,
+            'titulo_centro_custo': self.titulo_centro_custo,
+            'nome_filial': self.nome_filial,
+            'data_demissao': self.data_demissao.isoformat() if self.data_demissao else None,
+        }
+
+
+class InscricaoDependente(db.Model):
+    __tablename__ = 'inscricoes_dependentes'
+
+    __table_args__ = (
+        db.Index(
+            'idx_insc_dep_duplicidade',
+            'ciclo_ano',
+            'nome_filho',
+            'data_nascimento',
+        ),
+        db.Index(
+            'idx_insc_dep_edital_status',
+            'id_edital',
+            'status_validacao',
+        ),
+    )
+
+    id_inscricao = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_edital = db.Column(db.Integer, db.ForeignKey('editais.id_edital'), nullable=False, index=True)
+    id_colaborador = db.Column(db.Integer, nullable=False, index=True)
+    ciclo_ano = db.Column(db.Integer, nullable=False, index=True)
+    campanha = db.Column(db.String(40), nullable=False, index=True)
+    nome_filho = db.Column(db.String(255), nullable=False)
+    data_nascimento = db.Column(db.Date, nullable=False)
+    genero = db.Column(db.String(20), nullable=False)
+    escolaridade = db.Column(db.String(50), nullable=False)
+    ano_escola = db.Column(db.String(50), nullable=False)
+    fluxo_documento = db.Column(db.String(40), nullable=False)
+    modelo_kit_escolhido = db.Column(db.String(50), nullable=False)
+    reservou_estoque = db.Column(db.Boolean, nullable=False, default=False)
+    status_validacao = db.Column(db.String(30), nullable=False, default='PENDENTE_RH', index=True)
+    motivo_ia = db.Column(db.Text, nullable=True)
+    urls_documentos_s3 = db.Column(db.JSON, nullable=True)
+    tentativas_validacao = db.Column(db.Integer, nullable=False, default=1)
+    aceite_ia = db.Column(db.Boolean, nullable=False, default=False)
+    aceite_lgpd = db.Column(db.Boolean, nullable=False, default=False)
+    aceite_variacao_kit = db.Column(db.Boolean, nullable=False, default=False)
+    criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    revisado_por = db.Column(db.String(255), nullable=True)
+    revisado_em = db.Column(db.DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            'id_inscricao': self.id_inscricao,
+            'id_edital': self.id_edital,
+            'id_colaborador': self.id_colaborador,
+            'ciclo_ano': self.ciclo_ano,
+            'campanha': self.campanha,
+            'nome_filho': self.nome_filho,
+            'data_nascimento': self.data_nascimento.isoformat() if self.data_nascimento else None,
+            'genero': self.genero,
+            'escolaridade': self.escolaridade,
+            'ano_escola': self.ano_escola,
+            'fluxo_documento': self.fluxo_documento,
+            'modelo_kit_escolhido': self.modelo_kit_escolhido,
+            'reservou_estoque': self.reservou_estoque,
+            'status_validacao': self.status_validacao,
+            'motivo_ia': self.motivo_ia,
+            'urls_documentos_s3': self.urls_documentos_s3 or [],
+            'tentativas_validacao': self.tentativas_validacao,
+            'aceite_ia': self.aceite_ia,
+            'aceite_lgpd': self.aceite_lgpd,
+            'aceite_variacao_kit': self.aceite_variacao_kit,
+            'criado_em': self.criado_em.isoformat() if self.criado_em else None,
+            'revisado_por': self.revisado_por,
+            'revisado_em': self.revisado_em.isoformat() if self.revisado_em else None,
+        }
+
+
+class LogAuditoriaInscricao(db.Model):
+    __tablename__ = 'logs_auditoria_inscricao'
+
+    id_log = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_edital = db.Column(db.Integer, db.ForeignKey('editais.id_edital'), nullable=True, index=True)
+    cracha = db.Column(db.Integer, nullable=True, index=True)
+    ip_origem = db.Column(db.String(50), nullable=True)
+    acao = db.Column(db.String(60), nullable=False, index=True)
+    detalhes = db.Column(db.Text, nullable=True)
+    criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
+
+    def to_dict(self):
+        return {
+            'id_log': self.id_log,
+            'id_edital': self.id_edital,
+            'cracha': self.cracha,
+            'ip_origem': self.ip_origem,
+            'acao': self.acao,
+            'detalhes': self.detalhes,
+            'criado_em': self.criado_em.isoformat() if self.criado_em else None,
+        }
