@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inscrição — Kit Escolar Funfarme</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/inscricao_remanescentes.css') }}">
+</head>
+<body>
+    <main class="insc-shell">
+        <header class="insc-header">
+            <div class="insc-header-top">
+                <div>
+                    <div class="insc-brand">Funfarme • Kit Escolar</div>
+                    <h1>Portal de Inscrição — {{ campanha_atual }}</h1>
+                    <p>Ciclo {{ ciclo_ano }} • Ano escolar de referência: {{ ano_escolar_referencia }}</p>
+                </div>
+                <span class="insc-badge-modo {{ 'badge-modo-estoque' if controlar_estoque else 'badge-modo-livre' }}">
+                    {{ 'ESTOQUE REAL (SOBRAS)' if controlar_estoque else 'ESCOLHA LIVRE' }}
+                </span>
+            </div>
+        </header>
+
+        {% if not inscricoes_abertas %}
+        <section class="insc-card insc-closed-box">
+            <h2>Inscrições encerradas no momento</h2>
+            <p>{{ mensagem_fechamento }}</p>
+            <a href="/meu-qrcode" class="btn-insc btn-insc-primary">Consultar Meu QR Code</a>
+        </section>
+        {% else %}
+        <nav class="insc-stepper" aria-label="Etapas da inscrição">
+            <div class="step-pill active" id="pill-step-1">1. <span>Identificação</span></div>
+            <div class="step-pill" id="pill-step-2">2. <span>Beneficiário</span></div>
+            <div class="step-pill" id="pill-step-3">3. <span>Escolha do Kit</span></div>
+            <div class="step-pill" id="pill-step-4">4. <span>Confirmação</span></div>
+        </nav>
+
+        <div id="insc-alert-box" class="insc-alert hidden"></div>
+
+        <!-- PASSO 1: IDENTIFICAÇÃO -->
+        <section id="step-1" class="insc-card">
+            <h2 class="insc-card-title">Identificação do Colaborador</h2>
+            <p class="insc-card-sub">Informe seu crachá, CPF e data de nascimento para validar sua elegibilidade.</p>
+
+            <form id="form-auth-triplo" onsubmit="autenticarColaborador(event)">
+                <div class="insc-grid">
+                    <div class="insc-field">
+                        <label for="auth-cracha">Nº do Crachá</label>
+                        <input type="text" id="auth-cracha" inputmode="numeric" required placeholder="Ex: 12345">
+                    </div>
+                    <div class="insc-field">
+                        <label for="auth-cpf">CPF (somente números)</label>
+                        <input type="text" id="auth-cpf" inputmode="numeric" maxlength="14" required placeholder="000.000.000-00">
+                    </div>
+                </div>
+
+                <div class="insc-field">
+                    <label for="auth-nascimento">Data de Nascimento</label>
+                    <input type="date" id="auth-nascimento" required>
+                </div>
+
+                <div class="insc-grid">
+                    <div class="insc-field">
+                        <label for="contato-email">E-mail pessoal</label>
+                        <input type="email" id="contato-email" required placeholder="voce@email.com">
+                    </div>
+                    <div class="insc-field">
+                        <label for="contato-telefone">WhatsApp</label>
+                        <input type="tel" id="contato-telefone" required placeholder="(17) 99999-9999">
+                    </div>
+                </div>
+
+                <div class="insc-actions" style="justify-content: flex-end;">
+                    <button type="submit" id="btn-auth-avancar" class="btn-insc btn-insc-primary">Validar e Continuar →</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- PASSO 2: DADOS DO BENEFICIÁRIO / DOCUMENTOS -->
+        <section id="step-2" class="insc-card hidden">
+            <h2 class="insc-card-title" id="step-2-titulo">Dados do Beneficiário</h2>
+            <p class="insc-card-sub" id="step-2-subtitulo">Preencha os dados escolares e envie os documentos obrigatórios.</p>
+
+            <div class="insc-colab-box" id="resumo-colab-box"></div>
+
+            <form id="form-beneficiario" onsubmit="avancarParaEscolhaKit(event)">
+                <div id="bloco-dependente-campos">
+                    <div class="insc-field">
+                        <label for="dep-fluxo">Vínculo / Tipo de Documento</label>
+                        <select id="dep-fluxo" onchange="atualizarCamposDocumento()">
+                            <option value="A1">A1 — Filho(a) na Certidão (Nascido a partir de 2018)</option>
+                            <option value="A2">A2 — Filho(a) com Declaração Escolar</option>
+                            <option value="A3">A3 — Filho(a) com Certidão + Declaração</option>
+                            <option value="B1">B1 — Enteado(a) (União Estável/Casamento + Certidão)</option>
+                            <option value="B2">B2 — Enteado(a) (+ Declaração Escolar)</option>
+                            <option value="C1">C1 — Guarda Judicial / Tutela</option>
+                            <option value="C2">C2 — Guarda Judicial / Tutela (+ Declaração Escolar)</option>
+                            <option value="ESTAGIARIO">Estagiário / Caso Especial</option>
+                        </select>
+                    </div>
+
+                    <div class="insc-grid">
+                        <div class="insc-field">
+                            <label for="dep-nome">Nome completo do(a) dependente</label>
+                            <input type="text" id="dep-nome" placeholder="Igual à certidão de nascimento">
+                        </div>
+                        <div class="insc-field">
+                            <label for="dep-nascimento">Data de nascimento</label>
+                            <input type="date" id="dep-nascimento">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="insc-grid">
+                    <div class="insc-field">
+                        <label for="ben-genero">Gênero</label>
+                        <select id="ben-genero" required>
+                            <option value="">Selecione...</option>
+                            <option value="Feminino">Feminino</option>
+                            <option value="Masculino">Masculino</option>
+                        </select>
+                    </div>
+                    <div class="insc-field">
+                        <label for="ben-escolaridade">Escolaridade ({{ ano_escolar_referencia }})</label>
+                        <select id="ben-escolaridade" required onchange="atualizarAnosEscolares()">
+                            <option value="">Selecione...</option>
+                            <option value="Educação Infantil">Educação Infantil</option>
+                            <option value="Ensino Fundamental I">Ensino Fundamental I</option>
+                            <option value="Ensino Fundamental II">Ensino Fundamental II</option>
+                            <option value="Ensino Médio">Ensino Médio</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="insc-field">
+                    <label for="ben-ano-escola">Série / Ano Escolar ({{ ano_escolar_referencia }})</label>
+                    <select id="ben-ano-escola" required>
+                        <option value="">Selecione a escolaridade primeiro</option>
+                    </select>
+                </div>
+
+                <div class="insc-upload-box" id="bloco-uploads"></div>
+
+                <label class="insc-check-row">
+                    <input type="checkbox" id="chk-aceite-ia" required>
+                    <span>Autorizo a análise dos documentos enviados para validação deste cadastro (automática ou pela equipe de RH).</span>
+                </label>
+                <label class="insc-check-row">
+                    <input type="checkbox" id="chk-aceite-lgpd" required>
+                    <span>Concordo com o tratamento dos dados exclusivamente para gestão do benefício Kit Escolar Funfarme (LGPD).</span>
+                </label>
+
+                <div class="insc-actions">
+                    <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(1)">← Voltar</button>
+                    <button type="submit" id="btn-validar-beneficiario" class="btn-insc btn-insc-primary">Continuar para Kit →</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- PASSO 3: ESCOLHA DO KIT -->
+        <section id="step-3" class="insc-card hidden">
+            <h2 class="insc-card-title">Escolha do Modelo do Kit</h2>
+            <p class="insc-card-sub" id="step-3-subtitulo">Selecione o modelo desejado para o beneficiário.</p>
+
+            <div id="aviso-reserva-pos-aprovacao" class="insc-alert insc-alert-warn hidden">
+                No modo de sobras reais, o modelo escolhido é garantido somente após a aprovação do RH.
+            </div>
+
+            <div id="container-modelos" class="insc-modelos-grid"></div>
+
+            <label class="insc-check-row">
+                <input type="checkbox" id="chk-aceite-variacao" required>
+                <span>Estou ciente de que pequenas variações de estampa/tonalidade podem ocorrer na retirada.</span>
+            </label>
+
+            <div id="resumo-pre-envio" class="hidden" style="margin-top: 14px;"></div>
+
+            <div class="insc-actions">
+                <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(2)">← Voltar</button>
+                <button type="button" id="btn-finalizar-inscricao" class="btn-insc btn-insc-success" onclick="finalizarInscricao()">Confirmar Inscrição</button>
+            </div>
+        </section>
+
+        <!-- PASSO 4: CONFIRMAÇÃO -->
+        <section id="step-4" class="insc-card hidden">
+            <div class="insc-success-box">
+                <div class="insc-success-icon">✓</div>
+                <h2 id="confirmacao-titulo">Inscrição registrada!</h2>
+                <p id="confirmacao-texto"></p>
+                <a href="/meu-qrcode" class="btn-insc btn-insc-primary">Acessar Meu QR Code</a>
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    <script>
+        const ANOS_POR_ESCOLARIDADE = {
+            "Educação Infantil": ["Maternal I", "Maternal II", "Jardim I", "Jardim II"],
+            "Ensino Fundamental I": ["1º Ano", "2º Ano", "3º Ano", "4º Ano", "5º Ano"],
+            "Ensino Fundamental II": ["6º Ano", "7º Ano", "8º Ano", "9º Ano"],
+            "Ensino Médio": ["1º Ano EM", "2º Ano EM", "3º Ano EM"]
+        };
+
+        const DOCS_POR_FLUXO = {
+            "A1": [{ id: "certidao", label: "Certidão de Nascimento (PDF, JPG ou PNG)" }],
+            "A2": [{ id: "declaracao_escolar", label: "Declaração de Matrícula / Escolar" }],
+            "A3": [
+                { id: "certidao", label: "Certidão de Nascimento" },
+                { id: "declaracao_escolar", label: "Declaração de Matrícula / Escolar" }
+            ],
+            "B1": [
+                { id: "comprovante_vinculo", label: "Certidão de Casamento ou União Estável" },
+                { id: "certidao", label: "Certidão de Nascimento do(a) enteado(a)" }
+            ],
+            "B2": [
+                { id: "comprovante_vinculo", label: "Certidão de Casamento ou União Estável" },
+                { id: "certidao", label: "Certidão de Nascimento do(a) enteado(a)" },
+                { id: "declaracao_escolar", label: "Declaração de Matrícula / Escolar" }
+            ],
+            "C1": [{ id: "guarda_judicial", label: "Documento de Guarda Judicial / Tutela" }],
+            "C2": [
+                { id: "guarda_judicial", label: "Documento de Guarda Judicial / Tutela" },
+                { id: "declaracao_escolar", label: "Declaração de Matrícula / Escolar" }
+            ],
+            "ESTAGIARIO": [{ id: "documento_geral", label: "Documento Comprobatório (PDF, JPG ou PNG)" }],
+            "JOVEM_APRENDIZ": [{ id: "declaracao_escolar", label: "Declaração de Matrícula Escolar (obrigatória)" }]
+        };
+
+        let estado = {
+            colaborador: null,
+            email: "",
+            telefone: "",
+            isJovem: false,
+            beneficiario: null,
+            urlsDocumentosS3: [],
+            modeloSelecionado: "",
+            modoEstoque: false
+        };
+
+        function mostrarAlerta(msg, tipo = "error") {
+            const box = document.getElementById("insc-alert-box");
+            if (!box) return;
+            box.className = `insc-alert insc-alert-${tipo}`;
+            box.textContent = msg;
+            box.classList.remove("hidden");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function limparAlerta() {
+            const box = document.getElementById("insc-alert-box");
+            if (!box) return;
+            box.classList.add("hidden");
+            box.textContent = "";
+        }
+
+        function irParaPasso(numero) {
+            limparAlerta();
+            for (let i = 1; i <= 4; i++) {
+                const sec = document.getElementById(`step-${i}`);
+                const pill = document.getElementById(`pill-step-${i}`);
+                if (sec) sec.classList.toggle("hidden", i !== numero);
+                if (pill) {
+                    pill.classList.remove("active", "done");
+                    if (i === numero) pill.classList.add("active");
+                    else if (i < numero) pill.classList.add("done");
+                }
+            }
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function atualizarCamposDocumento() {
+            const container = document.getElementById("bloco-uploads");
+            if (!container) return;
+
+            const chaveFluxo = estado.isJovem
+                ? "JOVEM_APRENDIZ"
+                : document.getElementById("dep-fluxo").value;
+            const docs = DOCS_POR_FLUXO[chaveFluxo] || [];
+
+            container.innerHTML = docs.map(d => `
+                <div class="insc-upload-item">
+                    <label for="file-${d.id}">${d.label}</label>
+                    <input type="file" id="file-${d.id}" data-tipo-doc="${d.id}" accept=".pdf,.png,.jpg,.jpeg" required>
+                </div>
+            `).join("");
+        }
+
+        function atualizarAnosEscolares() {
+            const esc = document.getElementById("ben-escolaridade").value;
+            const selAno = document.getElementById("ben-ano-escola");
+            selAno.innerHTML = "";
+
+            const opcoes = ANOS_POR_ESCOLARIDADE[esc] || [];
+            if (opcoes.length === 0) {
+                selAno.innerHTML = `<option value="">Selecione a escolaridade primeiro</option>`;
+                return;
+            }
+
+            selAno.innerHTML = `<option value="">Selecione...</option>` +
+                opcoes.map(a => `<option value="${a}">${a}</option>`).join("");
+        }
+
+        async function autenticarColaborador(e) {
+            e.preventDefault();
+            limparAlerta();
+
+            const btn = document.getElementById("btn-auth-avancar");
+            btn.disabled = true;
+            btn.textContent = "Validando...";
+
+            const payload = {
+                cracha: document.getElementById("auth-cracha").value.trim(),
+                cpf: document.getElementById("auth-cpf").value.trim(),
+                data_nascimento: document.getElementById("auth-nascimento").value
+            };
+
+            try {
+                const res = await fetch('/api/inscricao/autenticar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+
+                if (!data.sucesso) {
+                    mostrarAlerta(data.mensagem || "Não foi possível validar seus dados.", "error");
+                    return;
+                }
+
+                estado.colaborador = data.colaborador;
+                estado.isJovem = Boolean(data.colaborador.is_jovem_aprendiz);
+                estado.email = document.getElementById("contato-email").value.trim();
+                estado.telefone = document.getElementById("contato-telefone").value.trim();
+
+                const box = document.getElementById("resumo-colab-box");
+                box.innerHTML = `
+                    <strong>${data.colaborador.nome}</strong>
+                    <div class="insc-colab-meta">
+                        Crachá: ${data.colaborador.cracha} • Perfil: ${data.colaborador.tipo_publico} • ${data.colaborador.titulo_reduzido_cargo || 'Sem cargo'}
+                    </div>
+                `;
+
+                const blocoDep = document.getElementById("bloco-dependente-campos");
+                const depNome = document.getElementById("dep-nome");
+                const depNasc = document.getElementById("dep-nascimento");
+
+                if (estado.isJovem) {
+                    blocoDep.classList.add("hidden");
+                    depNome.required = false;
+                    depNasc.required = false;
+                    document.getElementById("step-2-titulo").textContent = "Dados do Jovem Aprendiz";
+                    document.getElementById("step-2-subtitulo").textContent = "Confirme sua escolaridade e anexe sua declaração de matrícula.";
+                } else {
+                    blocoDep.classList.remove("hidden");
+                    depNome.required = true;
+                    depNasc.required = true;
+                    document.getElementById("step-2-titulo").textContent = "Dados do Dependente";
+                    document.getElementById("step-2-subtitulo").textContent = "Preencha os dados do dependente e envie os documentos obrigatórios.";
+                }
+
+                atualizarCamposDocumento();
+                irParaPasso(2);
+            } catch (err) {
+                mostrarAlerta("Erro de conexão ao validar seus dados.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Validar e Continuar →";
+            }
+        }
+
+        async function avancarParaEscolhaKit(e) {
+            e.preventDefault();
+            limparAlerta();
+
+            const btn = document.getElementById("btn-validar-beneficiario");
+            btn.disabled = true;
+            btn.textContent = "Verificando...";
+
+            const escolaridade = document.getElementById("ben-escolaridade").value;
+            const anoEscola = document.getElementById("ben-ano-escola").value;
+            const genero = document.getElementById("ben-genero").value;
+
+            try {
+                if (!estado.isJovem) {
+                    const dupRes = await fetch('/api/inscricao/verificar-duplicidade', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            nome_filho: document.getElementById("dep-nome").value.trim(),
+                            data_nascimento: document.getElementById("dep-nascimento").value
+                        })
+                    });
+                    const dupData = await dupRes.json();
+                    if (!dupData.sucesso) {
+                        mostrarAlerta(dupData.mensagem || "Erro ao validar dependente.", "error");
+                        return;
+                    }
+                    if (dupData.duplicado) {
+                        mostrarAlerta(dupData.mensagem, "error");
+                        return;
+                    }
+                }
+
+                const modRes = await fetch(`/api/inscricao/modelos?escolaridade=${encodeURIComponent(escolaridade)}`);
+                const modData = await modRes.json();
+                if (!modData.sucesso) {
+                    mostrarAlerta(modData.mensagem || "Erro ao carregar modelos.", "error");
+                    return;
+                }
+
+                if (!modData.modelos || modData.modelos.length === 0) {
+                    mostrarAlerta(
+                        `No momento não há sobras disponíveis para ${escolaridade}.`,
+                        "warn"
+                    );
+                    return;
+                }
+
+                estado.modoEstoque = Boolean(modData.modo_estoque);
+                estado.modeloSelecionado = "";
+                estado.urlsDocumentosS3 = [];
+
+                const inputsArquivo = document.querySelectorAll('#bloco-uploads input[type="file"]');
+                for (const input of inputsArquivo) {
+                    if (!input.files || input.files.length === 0) {
+                        mostrarAlerta("Anexe todos os documentos obrigatórios.", "error");
+                        return;
+                    }
+                    const formData = new FormData();
+                    formData.append("arquivo", input.files[0]);
+                    formData.append("tipo_doc", input.dataset.tipoDoc || "documento");
+
+                    const upRes = await fetch('/api/inscricao/upload-documento', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const upData = await upRes.json();
+                    if (!upData.sucesso) {
+                        mostrarAlerta(upData.mensagem || "Erro ao enviar documento.", "error");
+                        return;
+                    }
+                    estado.urlsDocumentosS3.push({
+                        tipo: upData.tipo_doc,
+                        chave_s3: upData.chave_s3,
+                        nome: upData.nome_arquivo
+                    });
+                }
+
+                estado.beneficiario = {
+                    nome_filho: estado.isJovem ? estado.colaborador.nome : document.getElementById("dep-nome").value.trim(),
+                    data_nascimento: estado.isJovem ? estado.colaborador.data_nascimento : document.getElementById("dep-nascimento").value,
+                    fluxo_documento: estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value,
+                    genero,
+                    escolaridade,
+                    ano_escola: anoEscola,
+                    aceite_ia: document.getElementById("chk-aceite-ia").checked,
+                    aceite_lgpd: document.getElementById("chk-aceite-lgpd").checked,
+                    urls_documentos_s3: estado.urlsDocumentosS3
+                };
+
+                renderizarModelos(modData.modelos, modData.modo_estoque);
+                document.getElementById("aviso-reserva-pos-aprovacao").classList.toggle("hidden", !modData.modo_estoque);
+                document.getElementById("step-3-subtitulo").textContent = modData.modo_estoque
+                    ? `Exibindo apenas modelos com sobra disponível para ${escolaridade}.`
+                    : `Escolha qualquer modelo ativo para ${escolaridade} (modo pré-compra).`;
+
+                irParaPasso(3);
+            } catch (err) {
+                mostrarAlerta("Erro de conexão ao processar seus dados.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Continuar para Kit →";
+            }
+        }
+
+        function renderizarModelos(modelos, modoEstoque) {
+            const container = document.getElementById("container-modelos");
+            container.innerHTML = "";
+
+            modelos.forEach(m => {
+                const card = document.createElement("div");
+                card.className = "modelo-option";
+                card.onclick = () => selecionarModelo(m.codigo_kit, card);
+                card.innerHTML = `
+                    <div class="modelo-nome">${m.codigo_kit}</div>
+                    ${modoEstoque ? `<div class="modelo-saldo">${m.sobra_livre} disponível</div>` : `<div class="modelo-saldo">Livre</div>`}
+                `;
+                container.appendChild(card);
+            });
+
+            document.getElementById("resumo-pre-envio").classList.add("hidden");
+        }
+
+        function selecionarModelo(codigoKit, cardEl) {
+            document.querySelectorAll(".modelo-option").forEach(el => el.classList.remove("selected"));
+            cardEl.classList.add("selected");
+            estado.modeloSelecionado = codigoKit;
+
+            const resumo = document.getElementById("resumo-pre-envio");
+            resumo.innerHTML = `
+                <div class="insc-resumo-item">
+                    <div>
+                        <strong>${estado.beneficiario.nome_filho}</strong>
+                        <small>${estado.beneficiario.escolaridade} • ${estado.beneficiario.ano_escola}</small>
+                    </div>
+                    <strong style="color: #0284c7;">${codigoKit}</strong>
+                </div>
+            `;
+            resumo.classList.remove("hidden");
+        }
+
+        async function finalizarInscricao() {
+            limparAlerta();
+
+            if (!estado.modeloSelecionado) {
+                mostrarAlerta("Selecione um modelo de kit antes de confirmar.", "error");
+                return;
+            }
+            if (!document.getElementById("chk-aceite-variacao").checked) {
+                mostrarAlerta("Confirme o termo de ciência sobre variações do kit.", "error");
+                return;
+            }
+
+            const btn = document.getElementById("btn-finalizar-inscricao");
+            btn.disabled = true;
+            btn.textContent = "Enviando...";
+
+            const itemFinal = {
+                ...estado.beneficiario,
+                modelo_kit_escolhido: estado.modeloSelecionado,
+                aceite_variacao_kit: true,
+                status_validacao: "PENDENTE_RH"
+            };
+
+            const payload = estado.isJovem
+                ? { email: estado.email, telefone: estado.telefone, jovem: itemFinal }
+                : { email: estado.email, telefone: estado.telefone, dependentes: [itemFinal] };
+
+            try {
+                const res = await fetch('/api/inscricao/finalizar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+
+                if (!data.sucesso) {
+                    mostrarAlerta(data.mensagem || "Erro ao finalizar inscrição.", "error");
+                    return;
+                }
+
+                const info = data.resultado || {};
+                const titulo = document.getElementById("confirmacao-titulo");
+                const texto = document.getElementById("confirmacao-texto");
+
+                if (info.possui_pendencia_rh) {
+                    titulo.textContent = "Inscrição enviada para revisão do RH!";
+                    texto.textContent = "Seus documentos foram recebidos. Assim que o RH aprovar o cadastro, o modelo será reservado (quando no modo estoque) e o seu QR Code ficará disponível em /meu-qrcode.";
+                } else {
+                    titulo.textContent = "Inscrição aprovada!";
+                    texto.textContent = "Seu QR Code de retirada já está disponível para consulta e apresentação no balcão.";
+                }
+
+                irParaPasso(4);
+            } catch (err) {
+                mostrarAlerta("Erro de conexão ao finalizar inscrição.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Confirmar Inscrição";
+            }
+        }
+    </script>
+</body>
+</html>
