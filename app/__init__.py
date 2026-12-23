@@ -133,4 +133,7 @@ def create_app():
     from app.controllers.portal_qrcode_controller import portal_qrcode_bp
     app.register_blueprint(portal_qrcode_bp)
 
+    from app.controllers.config_campanha_controller import config_campanha_bp
+    app.register_blueprint(config_campanha_bp)
+
     return app
