@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/configuracoes_globais.css') }}">
 </head>
 <body>
-    <div id="cfg-toast" class="cfg-toast hidden"></div>
+    <div id="cfg-toast-container" class="cfg-toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <div class="cfg-container">
         <header class="cfg-header">
@@ -19,7 +19,6 @@
             <a href="/estoque" class="cfg-btn-back">← Voltar para Estoque</a>
         </header>
 
-        <!-- BARRA DA CAMPANHA E EDITAL ATIVO (MOVIDA DO /ESTOQUE) -->
         <section class="campanha-bar" aria-label="Painel da Campanha e Edital">
             <div class="campanha-bar-left">
                 <div class="campanha-edital-group">
@@ -70,7 +69,6 @@
             </div>
         </section>
 
-        <!-- CATÁLOGO DE IMAGENS DOS KITS (UPLOAD DIRETO PARA O S3) -->
         <section class="cfg-section-card">
             <div class="cfg-section-head">
                 <div>
@@ -79,9 +77,9 @@
                 </div>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
-                <div class="cfg-tabs" id="cfg-tabs-escolaridade" style="margin-bottom: 0;"></div>
-                <button type="button" class="btn-campanha-mini" style="background: #0f172a; color: #fff; border: none; padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 700;" onclick="adicionarNovaBolsa()">
+            <div class="cfg-toolbar-row">
+                <div class="cfg-tabs" id="cfg-tabs-escolaridade"></div>
+                <button type="button" class="cfg-btn-add-kit" onclick="abrirModalAdicionarBolsa()">
                     + Adicionar Bolsa
                 </button>
             </div>
@@ -89,8 +87,7 @@
         </section>
     </div>
 
-    <!-- MODAL NOVO EDITAL -->
-    <div id="modal-novo-edital" class="campanha-modal-overlay hidden">
+    <div id="modal-novo-edital" class="campanha-modal-overlay hidden" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-novo-edital')">
         <div class="campanha-modal-card">
             <h3>Criar Novo Edital</h3>
             <p>Cada edital mantém seu próprio catálogo de fotos e inscrições.</p>
@@ -123,9 +120,60 @@
                 </label>
                 <div class="campanha-modal-actions">
                     <button type="button" class="btn-campanha-cancel" onclick="fecharModalNovoEdital()">Cancelar</button>
-                    <button type="submit" class="btn-campanha-save">Criar Edital</button>
+                    <button type="submit" id="btn-salvar-edital" class="btn-campanha-save">Criar Edital</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <div id="modal-adicionar-bolsa" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-add-bolsa" onclick="fecharModalPorBackdrop(event, 'modal-adicionar-bolsa')">
+        <div class="cfg-modal-card">
+            <h3 id="titulo-modal-add-bolsa">Adicionar Nova Bolsa</h3>
+            <p id="sub-modal-add-bolsa">Informe o nome do novo modelo para a etapa selecionada.</p>
+            <form id="form-adicionar-bolsa" onsubmit="confirmarAdicionarBolsa(event)">
+                <input type="text" id="input-nova-bolsa" class="cfg-modal-input" required placeholder="Ex: Mochila Astronauta">
+                <div class="cfg-modal-actions">
+                    <button type="button" class="cfg-btn-cancel" onclick="fecharModal('modal-adicionar-bolsa')">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-add-bolsa" class="cfg-btn-primary">Adicionar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-renomear-bolsa" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-rename-bolsa" onclick="fecharModalPorBackdrop(event, 'modal-renomear-bolsa')">
+        <div class="cfg-modal-card">
+            <h3 id="titulo-modal-rename-bolsa">Renomear Bolsa</h3>
+            <p>A imagem salva no S3 será movida automaticamente para o novo nome.</p>
+            <form id="form-renomear-bolsa" onsubmit="confirmarRenomearBolsa(event)">
+                <input type="text" id="input-renomear-bolsa" class="cfg-modal-input" required placeholder="Novo nome da bolsa">
+                <div class="cfg-modal-actions">
+                    <button type="button" class="cfg-btn-cancel" onclick="fecharModal('modal-renomear-bolsa')">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-rename-bolsa" class="cfg-btn-primary">Salvar Nome</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-remover-bolsa" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-remove-bolsa" onclick="fecharModalPorBackdrop(event, 'modal-remover-bolsa')">
+        <div class="cfg-modal-card">
+            <h3 id="titulo-modal-remove-bolsa">Remover Bolsa</h3>
+            <p id="texto-modal-remove-bolsa">Tem certeza de que deseja remover esta bolsa?</p>
+            <div class="cfg-modal-actions">
+                <button type="button" class="cfg-btn-cancel" onclick="fecharModal('modal-remover-bolsa')">Cancelar</button>
+                <button type="button" id="btn-confirmar-remove-bolsa" class="cfg-btn-danger" onclick="confirmarRemoverBolsa()">Remover Bolsa</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-zoom-kit-cfg" class="cfg-lightbox-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="zoom-kit-cfg-titulo" onclick="fecharModalPorBackdrop(event, 'modal-zoom-kit-cfg')">
+        <div class="cfg-lightbox-card">
+            <div class="cfg-lightbox-header">
+                <h3 id="zoom-kit-cfg-titulo">Visualizar Modelo</h3>
+                <button type="button" class="cfg-lightbox-close" onclick="fecharModal('modal-zoom-kit-cfg')" aria-label="Fechar visualização">×</button>
+            </div>
+            <div class="cfg-lightbox-body">
+                <img id="zoom-kit-cfg-img" src="" alt="Visualização ampliada do kit">
+            </div>
         </div>
     </div>
 
@@ -133,16 +181,117 @@
         let configAtual = null;
         let catalogoAtual = {};
         let escolaridadeAtiva = "Educação Infantil";
+        let bolsaEmEdicao = "";
+        let bolsaParaRemover = "";
+
+        function escaparHtml(valor) {
+            return String(valor || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         function escaparJsAttr(valor) {
             return String(valor || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
 
-        function mostrarToast(msg, tipo = "success") {
-            const el = document.getElementById("cfg-toast");
-            el.textContent = msg;
-            el.className = `cfg-toast ${tipo}`;
-            setTimeout(() => el.classList.add("hidden"), 3500);
+        function mostrarToast(msg, tipo = "success", titulo = "") {
+            const container = document.getElementById("cfg-toast-container");
+            if (!container) return;
+
+            const icones = {
+                success: "✓",
+                error: "!",
+                warn: "!",
+                info: "i"
+            };
+            const titulosPadrao = {
+                success: "Salvo",
+                error: "Atenção",
+                warn: "Aviso",
+                info: "Informação"
+            };
+
+            const toast = document.createElement("div");
+            toast.className = `cfg-toast ${tipo}`;
+            toast.innerHTML = `
+                <div class="cfg-toast-icon">${icones[tipo] || "i"}</div>
+                <div class="cfg-toast-body">
+                    <div class="cfg-toast-title">${escaparHtml(titulo || titulosPadrao[tipo] || "Aviso")}</div>
+                    <div class="cfg-toast-message">${escaparHtml(msg)}</div>
+                </div>
+                <button type="button" class="cfg-toast-close" aria-label="Fechar notificação">×</button>
+            `;
+
+            const remover = () => {
+                if (toast.classList.contains("toast-leaving")) return;
+                toast.classList.add("toast-leaving");
+                setTimeout(() => toast.remove(), 220);
+            };
+
+            toast.querySelector(".cfg-toast-close").addEventListener("click", remover);
+            container.appendChild(toast);
+
+            const tempo = tipo === "error" ? 5500 : 3800;
+            setTimeout(remover, tempo);
+        }
+
+        function abrirModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove("hidden");
+            document.body.style.overflow = "hidden";
+        }
+
+        function fecharModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add("hidden");
+            if (id === "modal-zoom-kit-cfg") {
+                document.getElementById("zoom-kit-cfg-img").src = "";
+            }
+            const algumAberto = document.querySelector(".cfg-modal-overlay:not(.hidden), .cfg-lightbox-overlay:not(.hidden), .campanha-modal-overlay:not(.hidden)");
+            if (!algumAberto) {
+                document.body.style.overflow = "";
+            }
+        }
+
+        function fecharModalPorBackdrop(event, id) {
+            if (event.target.id === id) {
+                fecharModal(id);
+            }
+        }
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape") return;
+            const ids = [
+                "modal-zoom-kit-cfg",
+                "modal-remover-bolsa",
+                "modal-renomear-bolsa",
+                "modal-adicionar-bolsa",
+                "modal-novo-edital"
+            ];
+            for (const id of ids) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains("hidden")) {
+                    fecharModal(id);
+                    break;
+                }
+            }
+        });
+
+        async function parseJsonSeguro(res) {
+            const texto = await res.text();
+            try {
+                return JSON.parse(texto);
+            } catch {
+                if (res.status === 413) {
+                    throw new Error("A imagem enviada excede o limite do servidor.");
+                }
+                throw new Error(`Resposta inesperada do servidor (HTTP ${res.status}).`);
+            }
         }
 
         document.addEventListener("DOMContentLoaded", async () => {
@@ -151,11 +300,18 @@
         });
 
         async function carregarConfig() {
-            const res = await fetch('/api/campanha/config');
-            const data = await res.json();
-            if (!data.sucesso) return;
-            configAtual = data.config;
-            renderizarBarra(data.config, data.editais || []);
+            try {
+                const res = await fetch('/api/campanha/config');
+                const data = await parseJsonSeguro(res);
+                if (!data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao carregar configurações.", "error");
+                    return;
+                }
+                configAtual = data.config;
+                renderizarBarra(data.config, data.editais || []);
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao carregar campanha.", "error");
+            }
         }
 
         function renderizarBarra(config, editais) {
@@ -201,7 +357,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ [campo]: valor }),
                 });
-                const data = await res.json();
+                const data = await parseJsonSeguro(res);
                 if (data.sucesso) {
                     mostrarToast(data.mensagem, "success");
                     await carregarConfig();
@@ -209,9 +365,9 @@
                     el.checked = !valor;
                     mostrarToast(data.mensagem || "Erro ao salvar.", "error");
                 }
-            } catch {
+            } catch (err) {
                 el.checked = !valor;
-                mostrarToast("Erro de conexão.", "error");
+                mostrarToast(err.message || "Erro de conexão.", "error");
             }
         }
 
@@ -219,7 +375,7 @@
             const idEdital = Number(sel.value);
             try {
                 const res = await fetch(`/api/campanha/editais/${idEdital}/ativar`, { method: 'POST' });
-                const data = await res.json();
+                const data = await parseJsonSeguro(res);
                 if (data.sucesso) {
                     mostrarToast(data.mensagem, "success");
                     renderizarBarra(data.config, data.editais || []);
@@ -227,22 +383,26 @@
                 } else {
                     mostrarToast(data.mensagem || "Erro ao trocar edital.", "error");
                 }
-            } catch {
-                mostrarToast("Erro de conexão.", "error");
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão.", "error");
             }
         }
 
         function abrirModalNovoEdital() {
             document.getElementById("form-novo-edital").reset();
-            document.getElementById("modal-novo-edital").classList.remove("hidden");
+            abrirModal("modal-novo-edital");
         }
 
         function fecharModalNovoEdital() {
-            document.getElementById("modal-novo-edital").classList.add("hidden");
+            fecharModal("modal-novo-edital");
         }
 
         async function salvarNovoEdital(e) {
             e.preventDefault();
+            const btn = document.getElementById("btn-salvar-edital");
+            btn.disabled = true;
+            btn.textContent = "Criando...";
+
             const payload = {
                 codigo: document.getElementById("edital-codigo").value.trim(),
                 nome: document.getElementById("edital-nome").value.trim(),
@@ -251,29 +411,48 @@
                 descricao: document.getElementById("edital-descricao").value.trim(),
                 ativar_imediatamente: document.getElementById("edital-ativar-agora").checked,
             };
-            const res = await fetch('/api/campanha/editais', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-            const data = await res.json();
-            if (data.sucesso) {
-                fecharModalNovoEdital();
-                mostrarToast(data.mensagem, "success");
-                renderizarBarra(data.config, data.editais || []);
-                await carregarCatalogoImagens();
-            } else {
-                mostrarToast(data.mensagem || "Erro ao criar edital.", "error");
+
+            try {
+                const res = await fetch('/api/campanha/editais', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await parseJsonSeguro(res);
+                if (data.sucesso) {
+                    fecharModalNovoEdital();
+                    mostrarToast(data.mensagem, "success");
+                    renderizarBarra(data.config, data.editais || []);
+                    await carregarCatalogoImagens();
+                } else {
+                    mostrarToast(data.mensagem || "Erro ao criar edital.", "error");
+                }
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao criar edital.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Criar Edital";
             }
         }
 
         async function carregarCatalogoImagens() {
-            const res = await fetch('/api/campanha/kits-imagens');
-            const data = await res.json();
-            if (!data.sucesso) return;
-            catalogoAtual = data.catalogo || {};
-            renderizarTabs();
-            renderizarGridKits();
+            try {
+                const res = await fetch('/api/campanha/kits-imagens');
+                const data = await parseJsonSeguro(res);
+                if (!data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao carregar catálogo de kits.", "error");
+                    return;
+                }
+                catalogoAtual = data.catalogo || {};
+                const chaves = Object.keys(catalogoAtual);
+                if (chaves.length > 0 && !catalogoAtual[escolaridadeAtiva]) {
+                    escolaridadeAtiva = chaves[0];
+                }
+                renderizarTabs();
+                renderizarGridKits();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao carregar catálogo.", "error");
+            }
         }
 
         function renderizarTabs() {
@@ -281,7 +460,7 @@
             const chaves = Object.keys(catalogoAtual);
             container.innerHTML = chaves.map(esc => `
                 <button type="button" class="cfg-tab-btn ${esc === escolaridadeAtiva ? 'active' : ''}" onclick="selecionarEscolaridade('${escaparJsAttr(esc)}')">
-                    ${esc}
+                    ${escaparHtml(esc)}
                 </button>
             `).join("");
         }
@@ -299,8 +478,17 @@
             grid.innerHTML = itens.map(item => {
                 const safeId = item.codigo_kit.replace(/[^a-zA-Z0-9_-]/g, '_');
                 const safeNome = escaparJsAttr(item.codigo_kit);
+                const safeUrl = escaparJsAttr(item.url_imagem || '');
                 const previewHtml = item.url_imagem
-                    ? `<img id="img-${safeId}" src="${item.url_imagem}" alt="${item.codigo_kit}">`
+                    ? `<img id="img-${safeId}" src="${escaparHtml(item.url_imagem)}" alt="${escaparHtml(item.codigo_kit)}" loading="lazy">
+                       <button type="button" class="btn-zoom-kit-cfg" title="Ampliar imagem" aria-label="Ampliar imagem de ${escaparHtml(item.codigo_kit)}" onclick="abrirZoomKitCfg('${safeNome}', '${safeUrl}')">
+                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                               <circle cx="11" cy="11" r="7"></circle>
+                               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                               <line x1="11" y1="8" x2="11" y2="14"></line>
+                               <line x1="8" y1="11" x2="14" y2="11"></line>
+                           </svg>
+                       </button>`
                     : `<span id="img-${safeId}" class="kit-card-placeholder">Sem imagem<br>no S3</span>`;
 
                 return `
@@ -308,11 +496,11 @@
                         <div class="kit-card-preview" id="preview-${safeId}">
                             ${previewHtml}
                         </div>
-                        <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:6px;">
-                            <span class="kit-card-nome" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.codigo_kit}</span>
-                            <div style="display:flex; gap:4px; flex-shrink:0;">
-                                <button type="button" title="Editar nome" onclick="renomearBolsa('${safeNome}')" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:3px 7px; font-size:0.72rem; cursor:pointer;">✏️</button>
-                                <button type="button" title="Remover bolsa" onclick="removerBolsa('${safeNome}')" style="background:#fee2e2; border:1px solid #fca5a5; border-radius:6px; padding:3px 7px; font-size:0.72rem; cursor:pointer;">🗑️</button>
+                        <div class="kit-card-meta-row">
+                            <span class="kit-card-nome" title="${escaparHtml(item.codigo_kit)}">${escaparHtml(item.codigo_kit)}</span>
+                            <div class="kit-card-actions">
+                                <button type="button" class="kit-icon-btn" title="Editar nome" aria-label="Editar nome de ${escaparHtml(item.codigo_kit)}" onclick="abrirModalRenomearBolsa('${safeNome}')">✏️</button>
+                                <button type="button" class="kit-icon-btn kit-icon-btn-danger" title="Remover bolsa" aria-label="Remover ${escaparHtml(item.codigo_kit)}" onclick="abrirModalRemoverBolsa('${safeNome}')">🗑️</button>
                             </div>
                         </div>
                         <label class="kit-upload-label" id="lbl-${safeId}">
@@ -324,31 +512,77 @@
             }).join("");
         }
 
-        async function adicionarNovaBolsa() {
-            const nome = prompt(`Nome da nova bolsa para "${escolaridadeAtiva}":`);
-            if (!nome || !nome.trim()) return;
+        function abrirZoomKitCfg(codigoKit, urlImagem) {
+            if (!urlImagem) return;
+            document.getElementById("zoom-kit-cfg-titulo").textContent = codigoKit;
+            document.getElementById("zoom-kit-cfg-img").src = urlImagem;
+            document.getElementById("zoom-kit-cfg-img").alt = `Foto ampliada de ${codigoKit}`;
+            abrirModal("modal-zoom-kit-cfg");
+        }
+
+        function abrirModalAdicionarBolsa() {
+            const input = document.getElementById("input-nova-bolsa");
+            document.getElementById("sub-modal-add-bolsa").textContent =
+                `Informe o nome do novo modelo para "${escolaridadeAtiva}".`;
+            input.value = "";
+            abrirModal("modal-adicionar-bolsa");
+            setTimeout(() => input.focus(), 80);
+        }
+
+        async function confirmarAdicionarBolsa(e) {
+            e.preventDefault();
+            const input = document.getElementById("input-nova-bolsa");
+            const nome = input.value.trim();
+            if (!nome) return;
+
+            const btn = document.getElementById("btn-confirmar-add-bolsa");
+            btn.disabled = true;
+            btn.textContent = "Salvando...";
 
             try {
                 const res = await fetch('/api/campanha/kits-catalogo/adicionar', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ escolaridade: escolaridadeAtiva, nome_kit: nome.trim() }),
+                    body: JSON.stringify({ escolaridade: escolaridadeAtiva, nome_kit: nome }),
                 });
-                const data = await res.json();
+                const data = await parseJsonSeguro(res);
                 if (data.sucesso) {
+                    fecharModal("modal-adicionar-bolsa");
                     mostrarToast(data.mensagem, "success");
                     await carregarCatalogoImagens();
                 } else {
                     mostrarToast(data.mensagem || "Erro ao adicionar.", "error");
                 }
-            } catch {
-                mostrarToast("Erro de conexão ao adicionar bolsa.", "error");
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao adicionar bolsa.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Adicionar";
             }
         }
 
-        async function renomearBolsa(nomeAntigo) {
-            const nomeNovo = prompt(`Novo nome para "${nomeAntigo}":`, nomeAntigo);
-            if (!nomeNovo || !nomeNovo.trim() || nomeNovo.trim() === nomeAntigo) return;
+        function abrirModalRenomearBolsa(nomeAntigo) {
+            bolsaEmEdicao = nomeAntigo;
+            const input = document.getElementById("input-renomear-bolsa");
+            input.value = nomeAntigo;
+            abrirModal("modal-renomear-bolsa");
+            setTimeout(() => {
+                input.focus();
+                input.select();
+            }, 80);
+        }
+
+        async function confirmarRenomearBolsa(e) {
+            e.preventDefault();
+            const nomeNovo = document.getElementById("input-renomear-bolsa").value.trim();
+            if (!nomeNovo || nomeNovo === bolsaEmEdicao) {
+                fecharModal("modal-renomear-bolsa");
+                return;
+            }
+
+            const btn = document.getElementById("btn-confirmar-rename-bolsa");
+            btn.disabled = true;
+            btn.textContent = "Renomeando...";
 
             try {
                 const res = await fetch('/api/campanha/kits-catalogo/renomear', {
@@ -356,40 +590,59 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         escolaridade: escolaridadeAtiva,
-                        nome_antigo: nomeAntigo,
-                        nome_novo: nomeNovo.trim(),
+                        nome_antigo: bolsaEmEdicao,
+                        nome_novo: nomeNovo,
                     }),
                 });
-                const data = await res.json();
+                const data = await parseJsonSeguro(res);
                 if (data.sucesso) {
+                    fecharModal("modal-renomear-bolsa");
                     mostrarToast(data.mensagem, "success");
                     await carregarCatalogoImagens();
                 } else {
                     mostrarToast(data.mensagem || "Erro ao renomear.", "error");
                 }
-            } catch {
-                mostrarToast("Erro de conexão ao renomear bolsa.", "error");
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao renomear bolsa.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Salvar Nome";
             }
         }
 
-        async function removerBolsa(nomeKit) {
-            if (!confirm(`Remover a bolsa "${nomeKit}" de ${escolaridadeAtiva}? A foto dela neste edital também será apagada do S3.`)) return;
+        function abrirModalRemoverBolsa(nomeKit) {
+            bolsaParaRemover = nomeKit;
+            document.getElementById("texto-modal-remove-bolsa").textContent =
+                `Remover a bolsa "${nomeKit}" de ${escolaridadeAtiva}? A foto dela neste edital também será apagada do S3.`;
+            abrirModal("modal-remover-bolsa");
+        }
+
+        async function confirmarRemoverBolsa() {
+            if (!bolsaParaRemover) return;
+
+            const btn = document.getElementById("btn-confirmar-remove-bolsa");
+            btn.disabled = true;
+            btn.textContent = "Removendo...";
 
             try {
                 const res = await fetch('/api/campanha/kits-catalogo/remover', {
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ escolaridade: escolaridadeAtiva, nome_kit: nomeKit }),
+                    body: JSON.stringify({ escolaridade: escolaridadeAtiva, nome_kit: bolsaParaRemover }),
                 });
-                const data = await res.json();
+                const data = await parseJsonSeguro(res);
                 if (data.sucesso) {
+                    fecharModal("modal-remover-bolsa");
                     mostrarToast(data.mensagem, "success");
                     await carregarCatalogoImagens();
                 } else {
                     mostrarToast(data.mensagem || "Erro ao remover.", "error");
                 }
-            } catch {
-                mostrarToast("Erro de conexão ao remover bolsa.", "error");
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao remover bolsa.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Remover Bolsa";
             }
         }
 
@@ -408,7 +661,7 @@
                     method: 'POST',
                     body: formData,
                 });
-                const data = await res.json();
+                const data = await parseJsonSeguro(res);
                 if (data.sucesso) {
                     mostrarToast(data.mensagem, "success");
                     const lista = catalogoAtual[escolaridadeAtiva] || [];
@@ -418,8 +671,8 @@
                 } else {
                     mostrarToast(data.mensagem || "Erro no upload.", "error");
                 }
-            } catch {
-                mostrarToast("Erro de conexão ao enviar imagem.", "error");
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao enviar imagem.", "error");
             } finally {
                 lbl.classList.remove("uploading");
                 inputEl.value = "";
