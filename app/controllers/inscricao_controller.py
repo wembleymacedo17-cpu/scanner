@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, render_template, request, session
 
+from app.controllers.config_campanha_controller import CATALOGO_PADRAO_KITS
 from app.services.campanha_config_service import obter_configuracao_campanha
 from app.services.inscricao_service import (
     autenticar_colaborador_triplo,
@@ -10,6 +11,8 @@ from app.services.inscricao_service import (
     verificar_duplicidade_dependente,
 )
 from app.services.s3_docs_service import (
+    carregar_catalogo_edital,
+    listar_urls_imagens_kits,
     upload_documento_privado,
     validar_arquivo_upload,
 )
@@ -82,12 +85,35 @@ def get_modelos_disponiveis():
     if not escolaridade:
         return jsonify({'sucesso': False, 'mensagem': 'Escolaridade não informada.'}), 400
 
+    config = obter_configuracao_campanha()
     resultado = listar_modelos_por_escolaridade(escolaridade)
+    urls_mapa = listar_urls_imagens_kits(config.campanha_atual)
+
+    if not resultado['modo_estoque']:
+        catalogo_edital = carregar_catalogo_edital(config.campanha_atual, CATALOGO_PADRAO_KITS)
+        nomes = catalogo_edital.get(escolaridade, [])
+        modelos = [
+            {
+                'codigo_kit': nome,
+                'sobra_livre': None,
+                'url_imagem': urls_mapa.get(nome.replace(' ', '')),
+            }
+            for nome in nomes
+        ]
+    else:
+        modelos = [
+            {
+                **m,
+                'url_imagem': urls_mapa.get(m['codigo_kit'].replace(' ', '')),
+            }
+            for m in resultado['modelos']
+        ]
+
     return jsonify({
         'sucesso': True,
         'escolaridade': escolaridade,
         'modo_estoque': resultado['modo_estoque'],
-        'modelos': resultado['modelos'],
+        'modelos': modelos,
     }), 200
 
 
