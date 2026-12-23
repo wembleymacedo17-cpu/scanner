@@ -31,10 +31,11 @@
         </section>
         {% else %}
         <nav class="insc-stepper" aria-label="Etapas da inscrição">
-            <div class="step-pill active" id="pill-step-1">1. <span>Identificação</span></div>
-            <div class="step-pill" id="pill-step-2">2. <span>Beneficiário(s)</span></div>
-            <div class="step-pill" id="pill-step-3">3. <span>Escolha do Kit</span></div>
-            <div class="step-pill" id="pill-step-4">4. <span>Confirmação</span></div>
+            <div class="step-pill active" id="pill-step-1"><span class="step-num">1</span><span class="step-label">Identificação</span></div>
+            <div class="step-pill" id="pill-step-2"><span class="step-num">2</span><span class="step-label">Vínculo e Dados</span></div>
+            <div class="step-pill" id="pill-step-3"><span class="step-num">3</span><span class="step-label">Documentos</span></div>
+            <div class="step-pill" id="pill-step-4"><span class="step-num">4</span><span class="step-label">Escolha do Kit</span></div>
+            <div class="step-pill" id="pill-step-5"><span class="step-num">5</span><span class="step-label">Confirmação</span></div>
         </nav>
 
         <div id="insc-alert-box" class="insc-alert hidden" role="alert"></div>
@@ -45,7 +46,7 @@
                     <h2 class="insc-card-title">Identificação do Colaborador</h2>
                     <p class="insc-card-sub">Informe seu crachá, CPF e data de nascimento para validar sua elegibilidade.</p>
 
-                    <form id="form-auth-triplo" onsubmit="autenticarColaborador(event)">
+                    <form id="form-auth-triplo" novalidate onsubmit="autenticarColaborador(event)">
                         <div class="insc-grid">
                             <div class="insc-field">
                                 <label for="auth-cracha">Nº do Crachá</label>
@@ -74,18 +75,18 @@
                         </div>
 
                         <div class="insc-actions" style="justify-content: flex-end;">
-                            <button type="submit" id="btn-auth-avancar" class="btn-insc btn-insc-primary">Validar e Continuar →</button>
+                            <button type="submit" id="btn-auth-avancar" class="btn-insc btn-insc-primary">Validar e Continuar</button>
                         </div>
                     </form>
                 </section>
 
                 <section id="step-2" class="insc-card hidden">
-                    <h2 class="insc-card-title" id="step-2-titulo">Dados do Beneficiário</h2>
-                    <p class="insc-card-sub" id="step-2-subtitulo">Preencha os dados escolares e envie os documentos obrigatórios. Você pode adicionar mais de um dependente, inclusive com fluxos diferentes.</p>
+                    <h2 class="insc-card-title" id="step-2-titulo">Vínculo e Dados do Dependente</h2>
+                    <p class="insc-card-sub" id="step-2-subtitulo">Escolha o tipo de vínculo e preencha os dados escolares antes de anexar os documentos.</p>
 
                     <div class="insc-colab-box" id="resumo-colab-box"></div>
 
-                    <form id="form-beneficiario" onsubmit="adicionarAoCarrinhoOuAvancar(event)">
+                    <form id="form-dados-beneficiario" novalidate onsubmit="avancarParaDocumentos(event)">
                         <div id="bloco-dependente-campos">
                             <input type="hidden" id="dep-fluxo" value="A1">
 
@@ -138,27 +139,41 @@
                             </select>
                         </div>
 
-                        <div class="insc-upload-box" id="bloco-uploads"></div>
-
-                        <label class="insc-check-row">
-                            <input type="checkbox" id="chk-aceite-ia" required>
-                            <span>Estou ciente de que os documentos enviados serão processados e analisados para fins de validação cadastral (automática ou pela equipe de RH).</span>
-                        </label>
-                        <label class="insc-check-row">
-                            <input type="checkbox" id="chk-aceite-lgpd" required>
-                            <span>Concordo com o tratamento, armazenamento e uso dos dados para a concessão do Kit Escolar, em conformidade com a LGPD e as normas de compliance da instituição.</span>
-                        </label>
-
                         <div class="insc-actions">
-                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(1)">← Voltar</button>
-                            <button type="submit" id="btn-validar-beneficiario" class="btn-insc btn-insc-primary">Adicionar ao Carrinho</button>
+                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(1)">Voltar</button>
+                            <button type="submit" id="btn-avancar-documentos" class="btn-insc btn-insc-primary">Continuar para Documentos</button>
                         </div>
                     </form>
                 </section>
 
                 <section id="step-3" class="insc-card hidden">
+                    <h2 class="insc-card-title">Envio de Documentos</h2>
+                    <p class="insc-card-sub">Toque em cada card ou arraste o arquivo (PDF, JPG ou PNG). Quando anexado corretamente, o card ficará verde.</p>
+
+                    <div class="insc-step-summary" id="resumo-beneficiario-docs"></div>
+
+                    <form id="form-documentos" novalidate onsubmit="adicionarAoCarrinhoOuAvancar(event)">
+                        <div class="dropzone-list" id="bloco-uploads"></div>
+
+                        <label class="insc-check-row" id="wrap-chk-ia">
+                            <input type="checkbox" id="chk-aceite-ia" required>
+                            <span>Estou ciente de que os documentos enviados serão processados e analisados para fins de validação cadastral (automática ou pela equipe de RH).</span>
+                        </label>
+                        <label class="insc-check-row" id="wrap-chk-lgpd">
+                            <input type="checkbox" id="chk-aceite-lgpd" required>
+                            <span>Concordo com o tratamento, armazenamento e uso dos dados para a concessão do Kit Escolar, em conformidade com a LGPD e as normas de compliance da instituição.</span>
+                        </label>
+
+                        <div class="insc-actions">
+                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(2)">Voltar</button>
+                            <button type="submit" id="btn-validar-beneficiario" class="btn-insc btn-insc-primary">Adicionar ao Carrinho</button>
+                        </div>
+                    </form>
+                </section>
+
+                <section id="step-4" class="insc-card hidden">
                     <h2 class="insc-card-title">Escolha dos Kits Escolares</h2>
-                    <p class="insc-card-sub" id="step-3-subtitulo">Selecione o modelo desejado para cada beneficiário abaixo. Clique na lupa para ampliar a foto.</p>
+                    <p class="insc-card-sub" id="step-4-subtitulo">Selecione o modelo desejado para cada beneficiário abaixo. Clique na lupa para ampliar a foto.</p>
 
                     <div id="aviso-reserva-pos-aprovacao" class="insc-alert insc-alert-warn hidden">
                         No modo de sobras reais, o modelo escolhido é garantido somente após a aprovação do RH.
@@ -166,20 +181,24 @@
 
                     <div id="container-escolhas-dependentes"></div>
 
-                    <label class="insc-check-row">
+                    <label class="insc-check-row" id="wrap-chk-variacao">
                         <input type="checkbox" id="chk-aceite-variacao" required>
                         <span>As mochilas apresentadas possuem variações de cores e acabamentos. Estou ciente de que a distribuição estará condicionada ao estoque disponível na data de entrega.</span>
                     </label>
 
                     <div class="insc-actions">
-                        <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(2)">← Voltar / Adicionar Dependente</button>
+                        <button type="button" class="btn-insc btn-insc-secondary" onclick="novoDependenteNoFormulario()">Voltar / Adicionar Dependente</button>
                         <button type="button" id="btn-finalizar-inscricao" class="btn-insc btn-insc-success" onclick="finalizarInscricao()">Confirmar Inscrição</button>
                     </div>
                 </section>
 
-                <section id="step-4" class="insc-card hidden">
+                <section id="step-5" class="insc-card hidden">
                     <div class="insc-success-box">
-                        <div class="insc-success-icon">✓</div>
+                        <div class="insc-success-icon" aria-hidden="true">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </div>
                         <h2 id="confirmacao-titulo">Inscrição registrada!</h2>
                         <p id="confirmacao-texto"></p>
                         <a href="/meu-qrcode" class="btn-insc btn-insc-primary">Acessar Meu QR Code</a>
@@ -202,7 +221,7 @@
                     + Adicionar Outro Dependente
                 </button>
                 <button type="button" id="btn-sidebar-ir-kits" class="btn-insc btn-insc-primary cart-btn-finish hidden" onclick="irParaEscolhaDosKits()">
-                    Escolher Kits →
+                    Escolher Kits
                 </button>
             </aside>
         </div>
@@ -213,7 +232,12 @@
         <div class="insc-lightbox-card">
             <div class="insc-lightbox-header">
                 <h3 id="zoom-kit-titulo">Visualizar Modelo</h3>
-                <button type="button" class="insc-lightbox-close" onclick="fecharZoomKit()" aria-label="Fechar visualização">×</button>
+                <button type="button" class="insc-lightbox-close" onclick="fecharZoomKit()" aria-label="Fechar visualização">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
             <div class="insc-lightbox-body">
                 <img id="zoom-kit-img" src="" alt="Visualização ampliada do kit">
@@ -226,6 +250,22 @@
     </div>
 
     <script>
+        const SVGS = {
+            filho: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>`,
+            enteado: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`,
+            guarda: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"></path><path d="m3 7 9-4 9 4"></path><path d="m3 7 3 8a4 4 0 0 0 6 0"></path><path d="m15 15 3-8 3 8a4 4 0 0 1-6 0Z"></path></svg>`,
+            estagiario: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>`,
+            check: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+            checkLg: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+            upload: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>`,
+            alert: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`,
+            info: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
+            close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
+            trash: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>`,
+            refresh: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`,
+            zoom: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`
+        };
+
         const ANOS_POR_ESCOLARIDADE = {
             "Educação Infantil": ["Maternal I", "Maternal II", "Etapa I", "Etapa II"],
             "Ensino Fundamental I": ["1º Ano", "2º Ano", "3º Ano", "4º Ano", "5º Ano"],
@@ -237,7 +277,7 @@
             {
                 id: "FILHO",
                 titulo: "Filho(a)",
-                icone: "🧒",
+                icone: SVGS.filho,
                 opcoes: [
                     { codigo: "A1", titulo: "Filho(a) Biológico(a)", desc: "Certidão ou RG + Comprovante Escolar" },
                     { codigo: "A2", titulo: "Adoção (Averbada)", desc: "Certidão averbada + Comprovante Escolar" },
@@ -247,7 +287,7 @@
             {
                 id: "ENTEADO",
                 titulo: "Enteado(a)",
-                icone: "👨‍👩‍👧",
+                icone: SVGS.enteado,
                 opcoes: [
                     { codigo: "B1", titulo: "União Estável", desc: "Certidão/RG + União Estável + Escolar" },
                     { codigo: "B2", titulo: "Casamento", desc: "Certidão/RG + Casamento + Escolar" }
@@ -256,7 +296,7 @@
             {
                 id: "GUARDA",
                 titulo: "Guarda / Tutela",
-                icone: "⚖️",
+                icone: SVGS.guarda,
                 opcoes: [
                     { codigo: "C1", titulo: "Guarda Judicial", desc: "Certidão/RG + Termo de Guarda + Escolar" },
                     { codigo: "C2", titulo: "Tutela Judicial", desc: "Certidão/RG + Termo de Tutela + Escolar" }
@@ -265,7 +305,7 @@
             {
                 id: "ESTAGIARIO",
                 titulo: "Estagiário",
-                icone: "🎓",
+                icone: SVGS.estagiario,
                 opcoes: [
                     { codigo: "ESTAGIARIO", titulo: "Estagiário", desc: "Seu RG + Declaração Escolar" }
                 ]
@@ -331,6 +371,8 @@
             email: "",
             telefone: "",
             isJovem: false,
+            beneficiarioEmEdicao: null,
+            arquivosSelecionados: {},
             carrinho: [],
             cacheModelosPorEscolaridade: {},
             passoAtual: 1,
@@ -355,6 +397,12 @@
             return String(valor || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
 
+        function formatarTamanhoArquivo(bytes) {
+            if (!bytes) return "0 KB";
+            if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
+        }
+
         function aplicarMascaraCpf(input) {
             let v = input.value.replace(/\D/g, '').slice(0, 11);
             if (v.length > 9) v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4');
@@ -370,6 +418,43 @@
             else if (v.length > 2) v = v.replace(/(\d{2})(\d{1,5})/, '($1) $2');
             input.value = v;
         }
+
+        function limparErrosVisuais() {
+            document.querySelectorAll('.input-error, .dropzone-error').forEach(el => {
+                el.classList.remove('input-error', 'dropzone-error');
+            });
+        }
+
+        function focarComErro(el, mensagem) {
+            if (el) {
+                if (el.classList.contains('dropzone-card')) {
+                    el.classList.add('dropzone-error');
+                } else {
+                    el.classList.add('input-error');
+                }
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (typeof el.focus === 'function' && !el.classList.contains('dropzone-card') && el.tagName !== 'LABEL') {
+                    setTimeout(() => el.focus({ preventScroll: true }), 260);
+                }
+            }
+            mostrarAlerta(mensagem, "error");
+        }
+
+        document.addEventListener('input', (e) => {
+            if (e.target.classList && e.target.classList.contains('input-error')) {
+                e.target.classList.remove('input-error');
+            }
+        });
+
+        document.addEventListener('change', (e) => {
+            if (e.target.classList && e.target.classList.contains('input-error')) {
+                e.target.classList.remove('input-error');
+            }
+            if (e.target.type === 'checkbox') {
+                const labelWrap = e.target.closest('.insc-check-row');
+                if (labelWrap) labelWrap.classList.remove('input-error');
+            }
+        });
 
         function renderizarSeletorFluxo() {
             const catGrid = document.getElementById("fluxo-cat-grid");
@@ -395,7 +480,7 @@
                 <button type="button" class="fluxo-sub-card ${op.codigo === fluxoAtual ? 'active' : ''}" onclick="selecionarSubFluxo('${op.codigo}')">
                     <div class="fluxo-sub-top">
                         <span class="fluxo-sub-code">${op.codigo === 'ESTAGIARIO' ? 'EST' : op.codigo}</span>
-                        <span class="fluxo-sub-check" aria-hidden="true">✓</span>
+                        <span class="fluxo-sub-check" aria-hidden="true">${SVGS.check}</span>
                     </div>
                     <span class="fluxo-sub-title">${escaparHtml(op.titulo)}</span>
                     <span class="fluxo-sub-desc">${escaparHtml(op.desc)}</span>
@@ -411,7 +496,7 @@
                 const jaPertence = categoriaObj.opcoes.some(op => op.codigo === inputHidden.value);
                 if (!jaPertence) {
                     inputHidden.value = categoriaObj.opcoes[0].codigo;
-                    atualizarCamposDocumento();
+                    estado.arquivosSelecionados = {};
                 }
             }
             renderizarSeletorFluxo();
@@ -420,9 +505,11 @@
         function selecionarSubFluxo(codigoFluxo) {
             const inputHidden = document.getElementById("dep-fluxo");
             if (!inputHidden) return;
+            if (inputHidden.value !== codigoFluxo) {
+                estado.arquivosSelecionados = {};
+            }
             inputHidden.value = codigoFluxo;
             renderizarSeletorFluxo();
-            atualizarCamposDocumento();
         }
 
         function mostrarToast(msg, tipo = "info", titulo = "") {
@@ -430,10 +517,10 @@
             if (!container) return;
 
             const icones = {
-                success: "✓",
-                error: "!",
-                warn: "!",
-                info: "i"
+                success: SVGS.check,
+                error: SVGS.alert,
+                warn: SVGS.alert,
+                info: SVGS.info
             };
             const titulosPadrao = {
                 success: "Tudo certo",
@@ -445,12 +532,12 @@
             const toast = document.createElement("div");
             toast.className = `insc-toast insc-toast-${tipo}`;
             toast.innerHTML = `
-                <div class="insc-toast-icon">${icones[tipo] || "i"}</div>
+                <div class="insc-toast-icon" aria-hidden="true">${icones[tipo] || SVGS.info}</div>
                 <div class="insc-toast-body">
                     <div class="insc-toast-title">${escaparHtml(titulo || titulosPadrao[tipo] || "Aviso")}</div>
                     <div class="insc-toast-message">${escaparHtml(msg)}</div>
                 </div>
-                <button type="button" class="insc-toast-close" aria-label="Fechar notificação">×</button>
+                <button type="button" class="insc-toast-close" aria-label="Fechar notificação">${SVGS.close}</button>
             `;
 
             const remover = () => {
@@ -515,8 +602,9 @@
 
         function irParaPasso(numero) {
             limparAlerta();
+            limparErrosVisuais();
             estado.passoAtual = numero;
-            for (let i = 1; i <= 4; i++) {
+            for (let i = 1; i <= 5; i++) {
                 const sec = document.getElementById(`step-${i}`);
                 const pill = document.getElementById(`pill-step-${i}`);
                 if (sec) sec.classList.toggle("hidden", i !== numero);
@@ -528,7 +616,7 @@
             }
             const sidebar = document.getElementById("sidebar-carrinho");
             if (sidebar) {
-                const mostrarSidebar = estado.colaborador && !estado.isJovem && (numero === 2 || numero === 3);
+                const mostrarSidebar = estado.colaborador && !estado.isJovem && (numero === 2 || numero === 3 || numero === 4);
                 sidebar.classList.toggle("hidden", !mostrarSidebar);
             }
             atualizarSidebar();
@@ -569,8 +657,8 @@
                 </div>
             `).join('')}</div>`;
 
-            btnAddMais.classList.toggle("hidden", estado.passoAtual === 2);
-            btnIrKits.classList.toggle("hidden", estado.passoAtual === 3);
+            btnAddMais.classList.toggle("hidden", estado.passoAtual === 2 || estado.passoAtual === 3);
+            btnIrKits.classList.toggle("hidden", estado.passoAtual === 4);
         }
 
         function removerDoCarrinho(index) {
@@ -580,7 +668,7 @@
             if (removido) {
                 mostrarToast(`${removido.nome_filho} removido(a) do carrinho.`, "info");
             }
-            if (estado.passoAtual === 3) {
+            if (estado.passoAtual === 4) {
                 if (estado.carrinho.length === 0) {
                     irParaPasso(2);
                 } else {
@@ -590,30 +678,105 @@
         }
 
         function novoDependenteNoFormulario() {
-            document.getElementById("form-beneficiario").reset();
+            document.getElementById("form-dados-beneficiario").reset();
+            document.getElementById("form-documentos").reset();
+            estado.beneficiarioEmEdicao = null;
+            estado.arquivosSelecionados = {};
             estado.categoriaFluxoAtiva = "FILHO";
-            document.getElementById("dep-fluxo").value = "A1";
+            const hiddenFluxo = document.getElementById("dep-fluxo");
+            if (hiddenFluxo) hiddenFluxo.value = "A1";
             renderizarSeletorFluxo();
             atualizarAnosEscolares();
-            atualizarCamposDocumento();
             irParaPasso(2);
         }
 
-        function atualizarCamposDocumento() {
+        function renderizarDropzones() {
             const container = document.getElementById("bloco-uploads");
             if (!container) return;
 
-            const chaveFluxo = estado.isJovem
-                ? "JOVEM_APRENDIZ"
-                : document.getElementById("dep-fluxo").value;
+            const chaveFluxo = estado.beneficiarioEmEdicao
+                ? estado.beneficiarioEmEdicao.fluxo_codigo
+                : (estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value);
             const docs = DOCS_POR_FLUXO[chaveFluxo] || [];
 
-            container.innerHTML = docs.map(d => `
-                <div class="insc-upload-item">
-                    <label for="file-${d.id}">${escaparHtml(d.label)}</label>
-                    <input type="file" id="file-${d.id}" data-tipo-doc="${d.id}" accept=".pdf,.png,.jpg,.jpeg" required>
-                </div>
-            `).join("");
+            container.innerHTML = docs.map(d => {
+                const arquivo = estado.arquivosSelecionados[d.id] || null;
+                const temArquivo = Boolean(arquivo);
+                const subtexto = temArquivo
+                    ? `${arquivo.name} (${formatarTamanhoArquivo(arquivo.size)})`
+                    : "Toque para selecionar ou arraste o arquivo • PDF, JPG ou PNG (máx. 10 MB)";
+
+                return `
+                    <div class="dropzone-card ${temArquivo ? 'has-file' : ''}" id="dropzone-${d.id}" data-doc-id="${d.id}">
+                        <input type="file" class="dropzone-native-input" id="file-${d.id}" data-tipo-doc="${d.id}" accept=".pdf,.png,.jpg,.jpeg" onchange="aoSelecionarArquivoDropzone('${d.id}', this)">
+                        <label class="dropzone-trigger" for="file-${d.id}">
+                            <span class="dropzone-icon-circle" aria-hidden="true">${temArquivo ? SVGS.checkLg : SVGS.upload}</span>
+                            <span class="dropzone-content">
+                                <span class="dropzone-title">${escaparHtml(d.label)}</span>
+                                <span class="dropzone-subtitle">${escaparHtml(subtexto)}</span>
+                            </span>
+                            <span class="dropzone-status-badge">${temArquivo ? 'Anexado' : 'Selecionar'}</span>
+                        </label>
+                        <div class="dropzone-file-actions">
+                            <button type="button" class="dropzone-action-btn" onclick="acionarTrocaArquivo('${d.id}')">
+                                ${SVGS.refresh}<span>Trocar arquivo</span>
+                            </button>
+                            <button type="button" class="dropzone-action-btn dropzone-action-btn-remove" onclick="removerArquivoDropzone('${d.id}')">
+                                ${SVGS.trash}<span>Remover</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            container.querySelectorAll('.dropzone-card').forEach(card => {
+                const docId = card.dataset.docId;
+                card.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    card.classList.add('dragover');
+                });
+                card.addEventListener('dragleave', () => {
+                    card.classList.remove('dragover');
+                });
+                card.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    card.classList.remove('dragover');
+                    const files = e.dataTransfer && e.dataTransfer.files;
+                    if (!files || files.length === 0) return;
+                    processarArquivoNoSlot(docId, files[0]);
+                });
+            });
+        }
+
+        function processarArquivoNoSlot(docId, file) {
+            const extensoes = ['pdf', 'png', 'jpg', 'jpeg'];
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            if (!extensoes.includes(ext)) {
+                mostrarAlerta("Formato inválido. Envie apenas arquivos PDF, JPG ou PNG.", "error");
+                return;
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                mostrarAlerta("O arquivo excede o limite máximo de 10 MB.", "error");
+                return;
+            }
+            estado.arquivosSelecionados[docId] = file;
+            renderizarDropzones();
+            mostrarToast(`Arquivo "${file.name}" anexado com sucesso.`, "success", "Documento pronto");
+        }
+
+        function aoSelecionarArquivoDropzone(docId, inputEl) {
+            if (!inputEl.files || inputEl.files.length === 0) return;
+            processarArquivoNoSlot(docId, inputEl.files[0]);
+        }
+
+        function acionarTrocaArquivo(docId) {
+            const input = document.getElementById(`file-${docId}`);
+            if (input) input.click();
+        }
+
+        function removerArquivoDropzone(docId) {
+            delete estado.arquivosSelecionados[docId];
+            renderizarDropzones();
         }
 
         function atualizarAnosEscolares() {
@@ -634,14 +797,27 @@
         async function autenticarColaborador(e) {
             e.preventDefault();
             limparAlerta();
+            limparErrosVisuais();
+
+            const crachaEl = document.getElementById("auth-cracha");
+            const cpfEl = document.getElementById("auth-cpf");
+            const nascEl = document.getElementById("auth-nascimento");
+            const emailEl = document.getElementById("contato-email");
+            const telEl = document.getElementById("contato-telefone");
+
+            if (!crachaEl.value.trim()) return focarComErro(crachaEl, "Informe o número do seu crachá.");
+            if (cpfEl.value.replace(/\D/g, '').length !== 11) return focarComErro(cpfEl, "Informe um CPF válido com 11 dígitos.");
+            if (!nascEl.value) return focarComErro(nascEl, "Informe sua data de nascimento.");
+            if (!emailEl.value.trim() || !emailEl.value.includes('@')) return focarComErro(emailEl, "Informe um e-mail pessoal válido.");
+            if (telEl.value.replace(/\D/g, '').length < 10) return focarComErro(telEl, "Informe um WhatsApp válido com DDD.");
 
             const btn = document.getElementById("btn-auth-avancar");
-            definirEstadoBotao(btn, true, "Validando...", "Validar e Continuar →");
+            definirEstadoBotao(btn, true, "Validando...", "Validar e Continuar");
 
             const payload = {
-                cracha: document.getElementById("auth-cracha").value.trim(),
-                cpf: document.getElementById("auth-cpf").value.trim(),
-                data_nascimento: document.getElementById("auth-nascimento").value
+                cracha: crachaEl.value.trim(),
+                cpf: cpfEl.value.trim(),
+                data_nascimento: nascEl.value
             };
 
             try {
@@ -659,9 +835,11 @@
 
                 estado.colaborador = data.colaborador;
                 estado.isJovem = Boolean(data.colaborador.is_jovem_aprendiz);
-                estado.email = document.getElementById("contato-email").value.trim();
-                estado.telefone = document.getElementById("contato-telefone").value.trim();
+                estado.email = emailEl.value.trim();
+                estado.telefone = telEl.value.trim();
                 estado.carrinho = [];
+                estado.beneficiarioEmEdicao = null;
+                estado.arquivosSelecionados = {};
                 estado.categoriaFluxoAtiva = "FILHO";
                 const hiddenFluxo = document.getElementById("dep-fluxo");
                 if (hiddenFluxo) hiddenFluxo.value = "A1";
@@ -675,34 +853,27 @@
                 `;
 
                 const blocoDep = document.getElementById("bloco-dependente-campos");
-                const depNome = document.getElementById("dep-nome");
-                const depNasc = document.getElementById("dep-nascimento");
                 const btnBenef = document.getElementById("btn-validar-beneficiario");
 
                 if (estado.isJovem) {
                     blocoDep.classList.add("hidden");
-                    depNome.required = false;
-                    depNasc.required = false;
-                    btnBenef.textContent = "Continuar para Kit →";
+                    btnBenef.textContent = "Continuar para Kit";
                     document.getElementById("step-2-titulo").textContent = "Dados do Jovem Aprendiz";
-                    document.getElementById("step-2-subtitulo").textContent = "Confirme sua escolaridade e anexe sua declaração de matrícula.";
+                    document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
                 } else {
                     blocoDep.classList.remove("hidden");
-                    depNome.required = true;
-                    depNasc.required = true;
                     btnBenef.textContent = "Adicionar ao Carrinho";
-                    document.getElementById("step-2-titulo").textContent = "Adicionar Dependente";
-                    document.getElementById("step-2-subtitulo").textContent = "Adicione um ou mais dependentes. Cada um pode usar um fluxo de comprovação diferente.";
+                    document.getElementById("step-2-titulo").textContent = "Vínculo e Dados do Dependente";
+                    document.getElementById("step-2-subtitulo").textContent = "Escolha o tipo de vínculo e preencha os dados escolares antes de anexar os documentos.";
                     renderizarSeletorFluxo();
                 }
 
-                atualizarCamposDocumento();
                 irParaPasso(2);
                 mostrarToast(`Bem-vindo(a), ${data.colaborador.nome}!`, "success", "Identificação confirmada");
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao validar seus dados.", "error");
             } finally {
-                definirEstadoBotao(btn, false, "", "Validar e Continuar →");
+                definirEstadoBotao(btn, false, "", "Validar e Continuar");
             }
         }
 
@@ -719,20 +890,32 @@
             return data;
         }
 
-        async function adicionarAoCarrinhoOuAvancar(e) {
+        async function avancarParaDocumentos(e) {
             e.preventDefault();
             limparAlerta();
+            limparErrosVisuais();
 
-            const btn = document.getElementById("btn-validar-beneficiario");
-            const textoOriginal = estado.isJovem ? "Continuar para Kit →" : "Adicionar ao Carrinho";
-            definirEstadoBotao(btn, true, "Enviando documentos...", textoOriginal);
+            const nomeEl = document.getElementById("dep-nome");
+            const nascEl = document.getElementById("dep-nascimento");
+            const generoEl = document.getElementById("ben-genero");
+            const escEl = document.getElementById("ben-escolaridade");
+            const anoEl = document.getElementById("ben-ano-escola");
 
-            const escolaridade = document.getElementById("ben-escolaridade").value;
-            const anoEscola = document.getElementById("ben-ano-escola").value;
-            const genero = document.getElementById("ben-genero").value;
+            if (!estado.isJovem) {
+                if (!nomeEl.value.trim()) return focarComErro(nomeEl, "Informe o nome completo do(a) dependente.");
+                if (!nascEl.value) return focarComErro(nascEl, "Informe a data de nascimento do(a) dependente.");
+            }
+            if (!generoEl.value) return focarComErro(generoEl, "Selecione o gênero.");
+            if (!escEl.value) return focarComErro(escEl, "Selecione a escolaridade.");
+            if (!anoEl.value) return focarComErro(anoEl, "Selecione o ano escolar.");
+
+            const btn = document.getElementById("btn-avancar-documentos");
+            definirEstadoBotao(btn, true, "Verificando...", "Continuar para Documentos");
+
             const fluxoCodigo = estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value;
-            const nomeFilho = estado.isJovem ? estado.colaborador.nome : document.getElementById("dep-nome").value.trim();
-            const dataNasc = estado.isJovem ? estado.colaborador.data_nascimento : document.getElementById("dep-nascimento").value;
+            const nomeFilho = estado.isJovem ? estado.colaborador.nome : nomeEl.value.trim();
+            const dataNasc = estado.isJovem ? estado.colaborador.data_nascimento : nascEl.value;
+            const escolaridade = escEl.value;
 
             try {
                 if (!estado.isJovem) {
@@ -741,7 +924,7 @@
                         item.data_nascimento === dataNasc
                     );
                     if (jaNoCarrinho) {
-                        mostrarAlerta("Este dependente já está no seu carrinho.", "error");
+                        focarComErro(nomeEl, "Este dependente já está no seu carrinho.");
                         return;
                     }
 
@@ -767,16 +950,67 @@
                     return;
                 }
 
+                estado.beneficiarioEmEdicao = {
+                    nome_filho: nomeFilho,
+                    data_nascimento: dataNasc,
+                    fluxo_codigo: fluxoCodigo,
+                    fluxo_documento: NOMES_FLUXO_LEGADO[fluxoCodigo] || fluxoCodigo,
+                    genero: generoEl.value,
+                    escolaridade,
+                    ano_escola: anoEl.value
+                };
+
+                const resumoDocs = document.getElementById("resumo-beneficiario-docs");
+                resumoDocs.innerHTML = `
+                    <div>
+                        <strong>${escaparHtml(nomeFilho)}</strong>
+                        <span>${escaparHtml(escolaridade)} • ${escaparHtml(anoEl.value)} • Fluxo ${escaparHtml(fluxoCodigo)}</span>
+                    </div>
+                    <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(2)">Editar dados</button>
+                `;
+
+                renderizarDropzones();
+                irParaPasso(3);
+            } catch (err) {
+                mostrarAlerta(err.message || "Erro de conexão ao validar os dados.", "error");
+            } finally {
+                definirEstadoBotao(btn, false, "", "Continuar para Documentos");
+            }
+        }
+
+        async function adicionarAoCarrinhoOuAvancar(e) {
+            e.preventDefault();
+            limparAlerta();
+            limparErrosVisuais();
+
+            if (!estado.beneficiarioEmEdicao) {
+                irParaPasso(2);
+                return;
+            }
+
+            const docs = DOCS_POR_FLUXO[estado.beneficiarioEmEdicao.fluxo_codigo] || [];
+            for (const d of docs) {
+                if (!estado.arquivosSelecionados[d.id]) {
+                    const card = document.getElementById(`dropzone-${d.id}`);
+                    return focarComErro(card, `Anexe o documento obrigatório: ${d.label}`);
+                }
+            }
+
+            const chkIa = document.getElementById("chk-aceite-ia");
+            const chkLgpd = document.getElementById("chk-aceite-lgpd");
+            if (!chkIa.checked) return focarComErro(document.getElementById("wrap-chk-ia"), "Confirme o aceite de análise dos documentos.");
+            if (!chkLgpd.checked) return focarComErro(document.getElementById("wrap-chk-lgpd"), "Confirme o aceite da LGPD para continuar.");
+
+            const btn = document.getElementById("btn-validar-beneficiario");
+            const textoOriginal = estado.isJovem ? "Continuar para Kit" : "Adicionar ao Carrinho";
+            definirEstadoBotao(btn, true, "Enviando documentos...", textoOriginal);
+
+            try {
                 const urlsDocumentosS3 = [];
-                const inputsArquivo = document.querySelectorAll('#bloco-uploads input[type="file"]');
-                for (const input of inputsArquivo) {
-                    if (!input.files || input.files.length === 0) {
-                        mostrarAlerta("Anexe todos os documentos obrigatórios.", "error");
-                        return;
-                    }
+                for (const d of docs) {
                     const formData = new FormData();
-                    formData.append("arquivo", input.files[0]);
-                    formData.append("tipo_doc", input.dataset.tipoDoc || "documento");
+                    formData.append("arquivo", estado.arquivosSelecionados[d.id]);
+                    formData.append("tipo_doc", d.id);
 
                     const upRes = await fetch('/api/inscricao/upload-documento', {
                         method: 'POST',
@@ -795,35 +1029,32 @@
                 }
 
                 const novoItem = {
-                    nome_filho: nomeFilho,
-                    data_nascimento: dataNasc,
-                    fluxo_codigo: fluxoCodigo,
-                    fluxo_documento: NOMES_FLUXO_LEGADO[fluxoCodigo] || fluxoCodigo,
-                    genero,
-                    escolaridade,
-                    ano_escola: anoEscola,
-                    aceite_ia: document.getElementById("chk-aceite-ia").checked,
-                    aceite_lgpd: document.getElementById("chk-aceite-lgpd").checked,
+                    ...estado.beneficiarioEmEdicao,
+                    aceite_ia: true,
+                    aceite_lgpd: true,
                     urls_documentos_s3: urlsDocumentosS3,
                     modelo_kit_escolhido: ""
                 };
+
+                estado.beneficiarioEmEdicao = null;
+                estado.arquivosSelecionados = {};
+                document.getElementById("form-documentos").reset();
 
                 if (estado.isJovem) {
                     estado.carrinho = [novoItem];
                     await irParaEscolhaDosKits();
                 } else {
                     estado.carrinho.push(novoItem);
-                    document.getElementById("form-beneficiario").reset();
+                    document.getElementById("form-dados-beneficiario").reset();
                     estado.categoriaFluxoAtiva = "FILHO";
                     document.getElementById("dep-fluxo").value = "A1";
                     renderizarSeletorFluxo();
                     atualizarAnosEscolares();
-                    atualizarCamposDocumento();
-                    atualizarSidebar();
-                    mostrarToast(`${nomeFilho} foi adicionado(a) ao carrinho. Adicione outro dependente ou clique em "Escolher Kits →".`, "success", "Dependente adicionado");
+                    irParaPasso(2);
+                    mostrarToast(`${novoItem.nome_filho} adicionado(a) ao carrinho! Adicione outro dependente ou clique em "Escolher Kits".`, "success", "Dependente adicionado");
                 }
             } catch (err) {
-                mostrarAlerta(err.message || "Erro de conexão ao processar seus dados.", "error");
+                mostrarAlerta(err.message || "Erro de conexão ao enviar documentos.", "error");
             } finally {
                 definirEstadoBotao(btn, false, "", textoOriginal);
             }
@@ -843,12 +1074,12 @@
                 }
 
                 document.getElementById("aviso-reserva-pos-aprovacao").classList.toggle("hidden", !algumModoEstoque);
-                document.getElementById("step-3-subtitulo").textContent = algumModoEstoque
+                document.getElementById("step-4-subtitulo").textContent = algumModoEstoque
                     ? "Exibindo apenas modelos com sobra disponível. Clique na lupa para ampliar a foto."
                     : "Escolha qualquer modelo ativo para cada dependente (modo pré-compra). Clique na lupa para ampliar a foto.";
 
                 renderizarBlocosEscolhaKits();
-                irParaPasso(3);
+                irParaPasso(4);
             } catch (err) {
                 mostrarAlerta(err.message || "Erro ao carregar catálogo de kits.", "error");
             }
@@ -871,14 +1102,7 @@
                     const imgHtml = m.url_imagem
                         ? `<div class="modelo-img-wrap">
                                <img src="${escaparHtml(m.url_imagem)}" alt="${escaparHtml(m.codigo_kit)}" loading="lazy">
-                               <button type="button" class="btn-zoom-kit" title="Ampliar imagem" aria-label="Ampliar imagem de ${escaparHtml(m.codigo_kit)}" onclick="event.stopPropagation(); abrirZoomKit(${depIdx}, '${safeKit}', '${safeUrl}')">
-                                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                       <circle cx="11" cy="11" r="7"></circle>
-                                       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                                       <line x1="11" y1="8" x2="11" y2="14"></line>
-                                       <line x1="8" y1="11" x2="14" y2="11"></line>
-                                   </svg>
-                               </button>
+                               <button type="button" class="btn-zoom-kit" title="Ampliar imagem" aria-label="Ampliar imagem de ${escaparHtml(m.codigo_kit)}" onclick="event.stopPropagation(); abrirZoomKit(${depIdx}, '${safeKit}', '${safeUrl}')">${SVGS.zoom}</button>
                            </div>`
                         : `<div class="modelo-img-placeholder">Sem foto</div>`;
 
@@ -956,21 +1180,22 @@
 
         async function finalizarInscricao() {
             limparAlerta();
+            limparErrosVisuais();
 
             if (estado.carrinho.length === 0) {
                 mostrarAlerta("Seu carrinho está vazio.", "error");
                 return;
             }
 
-            const semKit = estado.carrinho.find(i => !i.modelo_kit_escolhido);
-            if (semKit) {
-                mostrarAlerta(`Selecione um modelo de kit para ${semKit.nome_filho}.`, "error");
-                return;
+            const semKitIdx = estado.carrinho.findIndex(i => !i.modelo_kit_escolhido);
+            if (semKitIdx !== -1) {
+                const bloco = document.querySelectorAll('.dep-escolha-bloco')[semKitIdx];
+                return focarComErro(bloco, `Selecione um modelo de kit para ${estado.carrinho[semKitIdx].nome_filho}.`);
             }
 
-            if (!document.getElementById("chk-aceite-variacao").checked) {
-                mostrarAlerta("Confirme o termo de ciência sobre variações do kit.", "error");
-                return;
+            const chkVar = document.getElementById("chk-aceite-variacao");
+            if (!chkVar.checked) {
+                return focarComErro(document.getElementById("wrap-chk-variacao"), "Confirme o termo de ciência sobre variações do kit.");
             }
 
             const btn = document.getElementById("btn-finalizar-inscricao");
@@ -1011,7 +1236,7 @@
                     texto.textContent = "Seu QR Code de retirada já está disponível para consulta e apresentação no balcão.";
                 }
 
-                irParaPasso(4);
+                irParaPasso(5);
                 mostrarToast("Sua inscrição foi registrada com sucesso.", "success", "Inscrição concluída");
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao finalizar inscrição.", "error");
