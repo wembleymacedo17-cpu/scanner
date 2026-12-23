@@ -223,6 +223,165 @@ body {
     box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
 }
 
+.fluxo-selector-box {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    margin-bottom: 18px;
+}
+
+.fluxo-selector-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.81rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 10px;
+}
+
+.fluxo-ativo-pill {
+    font-size: 0.7rem;
+    font-weight: 800;
+    background: var(--brand-soft);
+    color: var(--brand-hover);
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.fluxo-cat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.fluxo-cat-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-height: 58px;
+    justify-content: center;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.fluxo-cat-card:hover {
+    border-color: var(--brand);
+    background: #f0f9ff;
+}
+
+.fluxo-cat-card.active {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+}
+
+.fluxo-cat-card:focus-visible {
+    outline: 3px solid rgba(2, 132, 199, 0.35);
+    outline-offset: 2px;
+}
+
+.fluxo-cat-icon {
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.fluxo-cat-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.2;
+}
+
+.fluxo-sub-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 8px;
+}
+
+.fluxo-sub-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fluxo-sub-card:hover {
+    border-color: var(--brand);
+    background: #f0f9ff;
+}
+
+.fluxo-sub-card.active {
+    border-color: var(--brand);
+    background: #ffffff;
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.26);
+}
+
+.fluxo-sub-card:focus-visible {
+    outline: 3px solid rgba(2, 132, 199, 0.35);
+    outline-offset: 2px;
+}
+
+.fluxo-sub-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.fluxo-sub-code {
+    font-size: 0.68rem;
+    font-weight: 800;
+    background: #e2e8f0;
+    color: var(--text-primary);
+    padding: 2px 7px;
+    border-radius: 6px;
+}
+
+.fluxo-sub-card.active .fluxo-sub-code {
+    background: var(--brand);
+    color: #ffffff;
+}
+
+.fluxo-sub-check {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--brand);
+    opacity: 0;
+}
+
+.fluxo-sub-card.active .fluxo-sub-check {
+    opacity: 1;
+}
+
+.fluxo-sub-title {
+    font-size: 0.83rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.fluxo-sub-desc {
+    font-size: 0.73rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
 .insc-alert {
     display: flex;
     align-items: flex-start;
@@ -1037,6 +1196,10 @@ body {
 @media (max-width: 560px) {
     .insc-grid {
         grid-template-columns: 1fr;
+    }
+
+    .fluxo-cat-grid {
+        grid-template-columns: repeat(2, 1fr);
     }
 
     .insc-modelos-grid {

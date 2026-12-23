@@ -87,26 +87,15 @@
 
                     <form id="form-beneficiario" onsubmit="adicionarAoCarrinhoOuAvancar(event)">
                         <div id="bloco-dependente-campos">
-                            <div class="insc-field">
-                                <label for="dep-fluxo">Validação de Vínculo do Dependente (Fluxo)</label>
-                                <select id="dep-fluxo" onchange="atualizarCamposDocumento()">
-                                    <optgroup label="A) Filho(a)">
-                                        <option value="A1">A1: Certidão de Nascimento ou RG - Filho(a) Biológico(a)</option>
-                                        <option value="A2">A2: Certidão de Nascimento com averbação de adoção</option>
-                                        <option value="A3">A3: Documento judicial que comprove a guarda para fins de adoção</option>
-                                    </optgroup>
-                                    <optgroup label="B) Enteado(a) (Registrado no nome do cônjuge/companheiro)">
-                                        <option value="B1">B1: Documento comprobatório de união estável + Certidão de Nascimento ou RG do Filho(a)</option>
-                                        <option value="B2">B2: Certidão de Casamento + Certidão de Nascimento ou RG do Filho(a)</option>
-                                    </optgroup>
-                                    <optgroup label="C) Criança ou Adolescente sob Guarda ou Tutela">
-                                        <option value="C1">C1: Termo/Certidão de Guarda Judicial + Certidão de Nascimento ou RG</option>
-                                        <option value="C2">C2: Termo de Tutela Judicial + Certidão de Nascimento ou RG</option>
-                                    </optgroup>
-                                    <optgroup label="Outros">
-                                        <option value="ESTAGIARIO">Estagiário - RG + Declaração Escolar</option>
-                                    </optgroup>
-                                </select>
+                            <input type="hidden" id="dep-fluxo" value="A1">
+
+                            <div class="fluxo-selector-box">
+                                <div class="fluxo-selector-label">
+                                    <span>Qual é o vínculo com a criança / dependente?</span>
+                                    <span class="fluxo-ativo-pill" id="fluxo-ativo-badge">A1 selecionado</span>
+                                </div>
+                                <div class="fluxo-cat-grid" id="fluxo-cat-grid"></div>
+                                <div class="fluxo-sub-list" id="fluxo-sub-list"></div>
                             </div>
 
                             <div class="insc-grid">
@@ -244,6 +233,45 @@
             "Ensino Médio": ["1º Ano", "2º Ano", "3º Ano"]
         };
 
+        const CATEGORIAS_FLUXO = [
+            {
+                id: "FILHO",
+                titulo: "Filho(a)",
+                icone: "🧒",
+                opcoes: [
+                    { codigo: "A1", titulo: "Filho(a) Biológico(a)", desc: "Certidão ou RG + Comprovante Escolar" },
+                    { codigo: "A2", titulo: "Adoção (Averbada)", desc: "Certidão averbada + Comprovante Escolar" },
+                    { codigo: "A3", titulo: "Guarda p/ Adoção", desc: "Doc. Judicial + Comprovante Escolar" }
+                ]
+            },
+            {
+                id: "ENTEADO",
+                titulo: "Enteado(a)",
+                icone: "👨‍👩‍👧",
+                opcoes: [
+                    { codigo: "B1", titulo: "União Estável", desc: "Certidão/RG + União Estável + Escolar" },
+                    { codigo: "B2", titulo: "Casamento", desc: "Certidão/RG + Casamento + Escolar" }
+                ]
+            },
+            {
+                id: "GUARDA",
+                titulo: "Guarda / Tutela",
+                icone: "⚖️",
+                opcoes: [
+                    { codigo: "C1", titulo: "Guarda Judicial", desc: "Certidão/RG + Termo de Guarda + Escolar" },
+                    { codigo: "C2", titulo: "Tutela Judicial", desc: "Certidão/RG + Termo de Tutela + Escolar" }
+                ]
+            },
+            {
+                id: "ESTAGIARIO",
+                titulo: "Estagiário",
+                icone: "🎓",
+                opcoes: [
+                    { codigo: "ESTAGIARIO", titulo: "Estagiário", desc: "Seu RG + Declaração Escolar" }
+                ]
+            }
+        ];
+
         const NOMES_FLUXO_LEGADO = {
             "A1": "A1 - Identidade (Cert/RG) + Declaração Escolar (Filho Biológico)",
             "A2": "A2 - Certidão de Nascimento com Averbação de Adoção",
@@ -305,7 +333,8 @@
             isJovem: false,
             carrinho: [],
             cacheModelosPorEscolaridade: {},
-            passoAtual: 1
+            passoAtual: 1,
+            categoriaFluxoAtiva: "FILHO"
         };
 
         let zoomContexto = {
@@ -340,6 +369,60 @@
             else if (v.length > 6) v = v.replace(/(\d{2})(\d{4})(\d{1,4})/, '($1) $2-$3');
             else if (v.length > 2) v = v.replace(/(\d{2})(\d{1,5})/, '($1) $2');
             input.value = v;
+        }
+
+        function renderizarSeletorFluxo() {
+            const catGrid = document.getElementById("fluxo-cat-grid");
+            const subList = document.getElementById("fluxo-sub-list");
+            const inputHidden = document.getElementById("dep-fluxo");
+            const badge = document.getElementById("fluxo-ativo-badge");
+            if (!catGrid || !subList || !inputHidden) return;
+
+            const fluxoAtual = inputHidden.value || "A1";
+            if (badge) {
+                badge.textContent = fluxoAtual === "ESTAGIARIO" ? "Estagiário selecionado" : `${fluxoAtual} selecionado`;
+            }
+
+            catGrid.innerHTML = CATEGORIAS_FLUXO.map(cat => `
+                <button type="button" class="fluxo-cat-card ${cat.id === estado.categoriaFluxoAtiva ? 'active' : ''}" onclick="selecionarCategoriaFluxo('${cat.id}')">
+                    <span class="fluxo-cat-icon" aria-hidden="true">${cat.icone}</span>
+                    <span class="fluxo-cat-title">${escaparHtml(cat.titulo)}</span>
+                </button>
+            `).join("");
+
+            const categoriaObj = CATEGORIAS_FLUXO.find(c => c.id === estado.categoriaFluxoAtiva) || CATEGORIAS_FLUXO[0];
+            subList.innerHTML = categoriaObj.opcoes.map(op => `
+                <button type="button" class="fluxo-sub-card ${op.codigo === fluxoAtual ? 'active' : ''}" onclick="selecionarSubFluxo('${op.codigo}')">
+                    <div class="fluxo-sub-top">
+                        <span class="fluxo-sub-code">${op.codigo === 'ESTAGIARIO' ? 'EST' : op.codigo}</span>
+                        <span class="fluxo-sub-check" aria-hidden="true">✓</span>
+                    </div>
+                    <span class="fluxo-sub-title">${escaparHtml(op.titulo)}</span>
+                    <span class="fluxo-sub-desc">${escaparHtml(op.desc)}</span>
+                </button>
+            `).join("");
+        }
+
+        function selecionarCategoriaFluxo(catId) {
+            estado.categoriaFluxoAtiva = catId;
+            const categoriaObj = CATEGORIAS_FLUXO.find(c => c.id === catId);
+            if (categoriaObj && categoriaObj.opcoes.length > 0) {
+                const inputHidden = document.getElementById("dep-fluxo");
+                const jaPertence = categoriaObj.opcoes.some(op => op.codigo === inputHidden.value);
+                if (!jaPertence) {
+                    inputHidden.value = categoriaObj.opcoes[0].codigo;
+                    atualizarCamposDocumento();
+                }
+            }
+            renderizarSeletorFluxo();
+        }
+
+        function selecionarSubFluxo(codigoFluxo) {
+            const inputHidden = document.getElementById("dep-fluxo");
+            if (!inputHidden) return;
+            inputHidden.value = codigoFluxo;
+            renderizarSeletorFluxo();
+            atualizarCamposDocumento();
         }
 
         function mostrarToast(msg, tipo = "info", titulo = "") {
@@ -508,6 +591,9 @@
 
         function novoDependenteNoFormulario() {
             document.getElementById("form-beneficiario").reset();
+            estado.categoriaFluxoAtiva = "FILHO";
+            document.getElementById("dep-fluxo").value = "A1";
+            renderizarSeletorFluxo();
             atualizarAnosEscolares();
             atualizarCamposDocumento();
             irParaPasso(2);
@@ -576,6 +662,9 @@
                 estado.email = document.getElementById("contato-email").value.trim();
                 estado.telefone = document.getElementById("contato-telefone").value.trim();
                 estado.carrinho = [];
+                estado.categoriaFluxoAtiva = "FILHO";
+                const hiddenFluxo = document.getElementById("dep-fluxo");
+                if (hiddenFluxo) hiddenFluxo.value = "A1";
 
                 const box = document.getElementById("resumo-colab-box");
                 box.innerHTML = `
@@ -604,6 +693,7 @@
                     btnBenef.textContent = "Adicionar ao Carrinho";
                     document.getElementById("step-2-titulo").textContent = "Adicionar Dependente";
                     document.getElementById("step-2-subtitulo").textContent = "Adicione um ou mais dependentes. Cada um pode usar um fluxo de comprovação diferente.";
+                    renderizarSeletorFluxo();
                 }
 
                 atualizarCamposDocumento();
@@ -724,6 +814,9 @@
                 } else {
                     estado.carrinho.push(novoItem);
                     document.getElementById("form-beneficiario").reset();
+                    estado.categoriaFluxoAtiva = "FILHO";
+                    document.getElementById("dep-fluxo").value = "A1";
+                    renderizarSeletorFluxo();
                     atualizarAnosEscolares();
                     atualizarCamposDocumento();
                     atualizarSidebar();
