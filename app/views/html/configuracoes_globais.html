@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurações Globais — Kit Escolar</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/config_campanha.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/configuracoes_globais.css') }}">
+</head>
+<body>
+    <div id="cfg-toast" class="cfg-toast hidden"></div>
+
+    <div class="cfg-container">
+        <header class="cfg-header">
+            <div>
+                <h1>Configurações Globais</h1>
+                <p>Gerencie o edital ativo, regras da campanha e fotos dos kits no Amazon S3</p>
+            </div>
+            <a href="/estoque" class="cfg-btn-back">← Voltar para Estoque</a>
+        </header>
+
+        <!-- BARRA DA CAMPANHA E EDITAL ATIVO (MOVIDA DO /ESTOQUE) -->
+        <section class="campanha-bar" aria-label="Painel da Campanha e Edital">
+            <div class="campanha-bar-left">
+                <div class="campanha-edital-group">
+                    <span class="campanha-label">Edital Ativo (Folha de Dados)</span>
+                    <div class="campanha-select-row">
+                        <select id="select-edital-ativo" class="campanha-select" onchange="trocarEdital(this)">
+                            <option value="">Carregando editais...</option>
+                        </select>
+                        <button type="button" class="btn-campanha-mini" onclick="abrirModalNovoEdital()">+ Novo Edital</button>
+                        <a id="btn-exportar-precompra" href="/api/campanha/exportar-precompra" class="btn-campanha-mini btn-campanha-export">Exportar Pré-Compra</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="campanha-toggles">
+                <div class="campanha-toggle-item">
+                    <label class="switch-campanha">
+                        <input type="checkbox" id="toggle-inscricoes-abertas" onchange="alterarToggle('inscricoes_abertas', this)">
+                        <span class="slider-campanha"></span>
+                    </label>
+                    <div class="campanha-toggle-text">
+                        <span class="campanha-toggle-title">Inscrições</span>
+                        <span class="campanha-toggle-status" id="status-inscricoes-abertas">FECHADAS</span>
+                    </div>
+                </div>
+
+                <div class="campanha-toggle-item">
+                    <label class="switch-campanha">
+                        <input type="checkbox" id="toggle-controlar-estoque" onchange="alterarToggle('controlar_estoque_inscricao', this)">
+                        <span class="slider-campanha slider-amber"></span>
+                    </label>
+                    <div class="campanha-toggle-text">
+                        <span class="campanha-toggle-title">Modo Estoque</span>
+                        <span class="campanha-toggle-status" id="status-controlar-estoque">SOBRAS REAIS</span>
+                    </div>
+                </div>
+
+                <div class="campanha-toggle-item">
+                    <label class="switch-campanha">
+                        <input type="checkbox" id="toggle-usar-ia" onchange="alterarToggle('usar_ia_automatica', this)">
+                        <span class="slider-campanha"></span>
+                    </label>
+                    <div class="campanha-toggle-text">
+                        <span class="campanha-toggle-title">Validação IA</span>
+                        <span class="campanha-toggle-status" id="status-usar-ia">ATIVA</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CATÁLOGO DE IMAGENS DOS KITS (UPLOAD DIRETO PARA O S3) -->
+        <section class="cfg-section-card">
+            <div class="cfg-section-head">
+                <div>
+                    <h2>Imagens dos Kits (Catálogo do Edital)</h2>
+                    <p>As fotos enviadas aqui ficam salvas no S3 para o edital <strong id="lbl-edital-fotos">---</strong> e aparecem direto em <code>/inscricao</code>.</p>
+                </div>
+            </div>
+
+            <div class="cfg-tabs" id="cfg-tabs-escolaridade"></div>
+            <div class="cfg-kits-grid" id="cfg-kits-grid"></div>
+        </section>
+    </div>
+
+    <!-- MODAL NOVO EDITAL -->
+    <div id="modal-novo-edital" class="campanha-modal-overlay hidden">
+        <div class="campanha-modal-card">
+            <h3>Criar Novo Edital</h3>
+            <p>Cada edital mantém seu próprio catálogo de fotos e inscrições.</p>
+            <form id="form-novo-edital" onsubmit="salvarNovoEdital(event)">
+                <div class="campanha-form-grid">
+                    <div class="campanha-form-group">
+                        <label for="edital-codigo">Código</label>
+                        <input type="text" id="edital-codigo" required placeholder="Ex: 2027_ETAPA_1">
+                    </div>
+                    <div class="campanha-form-group">
+                        <label for="edital-ciclo">Ciclo (Ano)</label>
+                        <input type="number" id="edital-ciclo" required min="2026" max="2100" value="2027">
+                    </div>
+                </div>
+                <div class="campanha-form-group">
+                    <label for="edital-nome">Nome do Edital</label>
+                    <input type="text" id="edital-nome" required placeholder="Ex: Kit Escolar 2027 — Etapa 1">
+                </div>
+                <div class="campanha-form-group">
+                    <label for="edital-ano-escolar">Ano Escolar de Referência</label>
+                    <input type="text" id="edital-ano-escolar" required value="2028">
+                </div>
+                <div class="campanha-form-group">
+                    <label for="edital-descricao">Descrição (opcional)</label>
+                    <textarea id="edital-descricao" rows="2"></textarea>
+                </div>
+                <label class="campanha-checkbox-row">
+                    <input type="checkbox" id="edital-ativar-agora">
+                    Ativar imediatamente após criar
+                </label>
+                <div class="campanha-modal-actions">
+                    <button type="button" class="btn-campanha-cancel" onclick="fecharModalNovoEdital()">Cancelar</button>
+                    <button type="submit" class="btn-campanha-save">Criar Edital</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let configAtual = null;
+        let catalogoAtual = {};
+        let escolaridadeAtiva = "Educação Infantil";
+
+        function mostrarToast(msg, tipo = "success") {
+            const el = document.getElementById("cfg-toast");
+            el.textContent = msg;
+            el.className = `cfg-toast ${tipo}`;
+            setTimeout(() => el.classList.add("hidden"), 3500);
+        }
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            await carregarConfig();
+            await carregarCatalogoImagens();
+        });
+
+        async function carregarConfig() {
+            const res = await fetch('/api/campanha/config');
+            const data = await res.json();
+            if (!data.sucesso) return;
+            configAtual = data.config;
+            renderizarBarra(data.config, data.editais || []);
+        }
+
+        function renderizarBarra(config, editais) {
+            const sel = document.getElementById("select-edital-ativo");
+            sel.innerHTML = "";
+            editais.forEach(ed => {
+                const opt = document.createElement("option");
+                opt.value = ed.id_edital;
+                opt.textContent = `${ed.codigo} — ${ed.nome} (${ed.status})`;
+                if (Number(ed.id_edital) === Number(config.id_edital_ativo)) opt.selected = true;
+                sel.appendChild(opt);
+            });
+
+            document.getElementById("lbl-edital-fotos").textContent = config.campanha_atual;
+
+            const chkInsc = document.getElementById("toggle-inscricoes-abertas");
+            const lblInsc = document.getElementById("status-inscricoes-abertas");
+            chkInsc.checked = Boolean(config.inscricoes_abertas);
+            lblInsc.textContent = config.inscricoes_abertas ? "ABERTAS" : "FECHADAS";
+            lblInsc.className = `campanha-toggle-status ${config.inscricoes_abertas ? "status-on" : ""}`;
+
+            const chkEst = document.getElementById("toggle-controlar-estoque");
+            const lblEst = document.getElementById("status-controlar-estoque");
+            chkEst.checked = Boolean(config.controlar_estoque_inscricao);
+            lblEst.textContent = config.controlar_estoque_inscricao ? "SOBRAS REAIS" : "LIVRE (PRÉ-COMPRA)";
+            lblEst.className = `campanha-toggle-status ${config.controlar_estoque_inscricao ? "status-estoque" : "status-on"}`;
+
+            const chkIa = document.getElementById("toggle-usar-ia");
+            const lblIa = document.getElementById("status-usar-ia");
+            chkIa.checked = Boolean(config.usar_ia_automatica);
+            lblIa.textContent = config.usar_ia_automatica ? "ATIVA" : "FILA MANUAL RH";
+            lblIa.className = `campanha-toggle-status ${config.usar_ia_automatica ? "status-on" : ""}`;
+
+            document.getElementById("btn-exportar-precompra").href =
+                `/api/campanha/exportar-precompra?id_edital=${config.id_edital_ativo}`;
+        }
+
+        async function alterarToggle(campo, el) {
+            const valor = el.checked;
+            try {
+                const res = await fetch('/api/campanha/config', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ [campo]: valor }),
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    mostrarToast(data.mensagem, "success");
+                    await carregarConfig();
+                } else {
+                    el.checked = !valor;
+                    mostrarToast(data.mensagem || "Erro ao salvar.", "error");
+                }
+            } catch {
+                el.checked = !valor;
+                mostrarToast("Erro de conexão.", "error");
+            }
+        }
+
+        async function trocarEdital(sel) {
+            const idEdital = Number(sel.value);
+            try {
+                const res = await fetch(`/api/campanha/editais/${idEdital}/ativar`, { method: 'POST' });
+                const data = await res.json();
+                if (data.sucesso) {
+                    mostrarToast(data.mensagem, "success");
+                    renderizarBarra(data.config, data.editais || []);
+                    await carregarCatalogoImagens();
+                } else {
+                    mostrarToast(data.mensagem || "Erro ao trocar edital.", "error");
+                }
+            } catch {
+                mostrarToast("Erro de conexão.", "error");
+            }
+        }
+
+        function abrirModalNovoEdital() {
+            document.getElementById("form-novo-edital").reset();
+            document.getElementById("modal-novo-edital").classList.remove("hidden");
+        }
+
+        function fecharModalNovoEdital() {
+            document.getElementById("modal-novo-edital").classList.add("hidden");
+        }
+
+        async function salvarNovoEdital(e) {
+            e.preventDefault();
+            const payload = {
+                codigo: document.getElementById("edital-codigo").value.trim(),
+                nome: document.getElementById("edital-nome").value.trim(),
+                ciclo_ano: Number(document.getElementById("edital-ciclo").value),
+                ano_escolar_referencia: document.getElementById("edital-ano-escolar").value.trim(),
+                descricao: document.getElementById("edital-descricao").value.trim(),
+                ativar_imediatamente: document.getElementById("edital-ativar-agora").checked,
+            };
+            const res = await fetch('/api/campanha/editais', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (data.sucesso) {
+                fecharModalNovoEdital();
+                mostrarToast(data.mensagem, "success");
+                renderizarBarra(data.config, data.editais || []);
+                await carregarCatalogoImagens();
+            } else {
+                mostrarToast(data.mensagem || "Erro ao criar edital.", "error");
+            }
+        }
+
+        async function carregarCatalogoImagens() {
+            const res = await fetch('/api/campanha/kits-imagens');
+            const data = await res.json();
+            if (!data.sucesso) return;
+            catalogoAtual = data.catalogo || {};
+            renderizarTabs();
+            renderizarGridKits();
+        }
+
+        function renderizarTabs() {
+            const container = document.getElementById("cfg-tabs-escolaridade");
+            const chaves = Object.keys(catalogoAtual);
+            container.innerHTML = chaves.map(esc => `
+                <button type="button" class="cfg-tab-btn ${esc === escolaridadeAtiva ? 'active' : ''}" onclick="selecionarEscolaridade('${esc}')">
+                    ${esc}
+                </button>
+            `).join("");
+        }
+
+        function selecionarEscolaridade(esc) {
+            escolaridadeAtiva = esc;
+            renderizarTabs();
+            renderizarGridKits();
+        }
+
+        function renderizarGridKits() {
+            const grid = document.getElementById("cfg-kits-grid");
+            const itens = catalogoAtual[escolaridadeAtiva] || [];
+
+            grid.innerHTML = itens.map(item => {
+                const safeId = item.codigo_kit.replace(/[^a-zA-Z0-9_-]/g, '_');
+                const previewHtml = item.url_imagem
+                    ? `<img id="img-${safeId}" src="${item.url_imagem}" alt="${item.codigo_kit}">`
+                    : `<span id="img-${safeId}" class="kit-card-placeholder">Sem imagem<br>no S3</span>`;
+
+                return `
+                    <div class="kit-card-cfg">
+                        <div class="kit-card-preview" id="preview-${safeId}">
+                            ${previewHtml}
+                        </div>
+                        <div class="kit-card-nome">${item.codigo_kit}</div>
+                        <label class="kit-upload-label" id="lbl-${safeId}">
+                            ${item.url_imagem ? 'Trocar Foto' : 'Enviar Foto'}
+                            <input type="file" class="kit-upload-input" accept=".png,.jpg,.jpeg,.webp" onchange="enviarImagemKit('${item.codigo_kit}', '${safeId}', this)">
+                        </label>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        async function enviarImagemKit(codigoKit, safeId, inputEl) {
+            if (!inputEl.files || inputEl.files.length === 0) return;
+
+            const lbl = document.getElementById(`lbl-${safeId}`);
+            lbl.classList.add("uploading");
+
+            const formData = new FormData();
+            formData.append("codigo_kit", codigoKit);
+            formData.append("arquivo", inputEl.files[0]);
+
+            try {
+                const res = await fetch('/api/campanha/kits-imagens/upload', {
+                    method: 'POST',
+                    body: formData,
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    mostrarToast(data.mensagem, "success");
+                    const lista = catalogoAtual[escolaridadeAtiva] || [];
+                    const alvo = lista.find(x => x.codigo_kit === codigoKit);
+                    if (alvo) alvo.url_imagem = data.url_imagem;
+                    renderizarGridKits();
+                } else {
+                    mostrarToast(data.mensagem || "Erro no upload.", "error");
+                }
+            } catch {
+                mostrarToast("Erro de conexão ao enviar imagem.", "error");
+            } finally {
+                lbl.classList.remove("uploading");
+                inputEl.value = "";
+            }
+        }
+    </script>
+</body>
+</html>

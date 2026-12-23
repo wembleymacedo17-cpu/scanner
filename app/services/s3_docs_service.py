@@ -1,9 +1,11 @@
 import os
+import re
 import uuid
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError
 
 EXTENSOES_PERMITIDAS = {'pdf', 'png', 'jpg', 'jpeg'}
+EXTENSOES_IMAGEM_KIT = {'.png', '.jpg', '.jpeg', '.webp'}
 TAMANHO_MAXIMO_BYTES = 10 * 1024 * 1024
 
 
@@ -16,6 +18,14 @@ def _obter_bucket_docs() -> str:
     if not bucket:
         raise ValueError('Variável S3_BUCKET_DOCS não configurada.')
     return bucket
+
+
+def _normalizar_nome_kit(codigo_kit: str) -> str:
+    return re.sub(r'\s+', '', (codigo_kit or '').strip())
+
+
+def _normalizar_codigo_edital(codigo_edital: str) -> str:
+    return re.sub(r'[^A-Za-z0-9_-]', '_', (codigo_edital or 'PADRAO').strip())
 
 
 def validar_arquivo_upload(file_storage) -> tuple[bool, str]:
@@ -73,3 +83,61 @@ def gerar_url_assinada_documento(chave_s3: str, expiracao_segundos: int = 3600) 
         )
     except (ClientError, NoCredentialsError, ValueError):
         return None
+
+
+def upload_imagem_kit(file_bytes: bytes, nome_original: str, mime_type: str, codigo_edital: str, codigo_kit: str) -> str | None:
+    ext = os.path.splitext(nome_original or '')[1].lower()
+    if ext not in EXTENSOES_IMAGEM_KIT:
+        ext = '.png'
+
+    edital_limpo = _normalizar_codigo_edital(codigo_edital)
+    kit_limpo = _normalizar_nome_kit(codigo_kit)
+    prefixo = f'kits/{edital_limpo}/{kit_limpo}'
+    chave_s3 = f'{prefixo}{ext}'
+
+    try:
+        bucket = _obter_bucket_docs()
+        cliente = _obter_cliente_s3()
+
+        for old_ext in EXTENSOES_IMAGEM_KIT:
+            old_key = f'{prefixo}{old_ext}'
+            if old_key != chave_s3:
+                try:
+                    cliente.delete_object(Bucket=bucket, Key=old_key)
+                except (ClientError, NoCredentialsError):
+                    pass
+
+        cliente.put_object(
+            Bucket=bucket,
+            Key=chave_s3,
+            Body=file_bytes,
+            ContentType=mime_type or 'image/png',
+        )
+        return chave_s3
+    except (ClientError, NoCredentialsError, ValueError) as e:
+        print(f'Erro ao subir imagem do kit no S3: {e}')
+        return None
+
+
+def listar_urls_imagens_kits(codigo_edital: str, expires_in: int = 3600) -> dict:
+    edital_limpo = _normalizar_codigo_edital(codigo_edital)
+    prefixo = f'kits/{edital_limpo}/'
+
+    try:
+        bucket = _obter_bucket_docs()
+        cliente = _obter_cliente_s3()
+        resp = cliente.list_objects_v2(Bucket=bucket, Prefix=prefixo)
+        mapa = {}
+        for obj in resp.get('Contents', []):
+            chave = obj['Key']
+            arquivo = os.path.basename(chave)
+            nome_sem_ext = os.path.splitext(arquivo)[0]
+            mapa[nome_sem_ext] = cliente.generate_presigned_url(
+                'get_object',
+                Params={'Bucket': bucket, 'Key': chave},
+                ExpiresIn=expires_in,
+            )
+        return mapa
+    except (ClientError, NoCredentialsError, ValueError) as e:
+        print(f'Erro ao listar imagens de kits no S3: {e}')
+        return {}

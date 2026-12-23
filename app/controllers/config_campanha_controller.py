@@ -1,8 +1,9 @@
 import csv
+import os
 from collections import Counter
 from io import StringIO
 
-from flask import Blueprint, Response, jsonify, request, session
+from flask import Blueprint, Response, jsonify, render_template, request, session
 
 from app.models import InscricaoDependente, InscricaoJovemAprendiz
 from app.services.campanha_config_service import (
@@ -13,8 +14,20 @@ from app.services.campanha_config_service import (
     obter_configuracao_campanha,
     obter_resumo_pre_virada,
 )
+from app.services.s3_docs_service import (
+    EXTENSOES_IMAGEM_KIT,
+    listar_urls_imagens_kits,
+    upload_imagem_kit,
+)
 
 config_campanha_bp = Blueprint('config_campanha', __name__)
+
+CATALOGO_PADRAO_KITS = {
+    'Educação Infantil': ['Dinossauro', 'Abelha', 'Borboleta', 'Unicornio', 'Cachorro'],
+    'Ensino Fundamental I': [f'EFI-{i}' for i in range(1, 12)],
+    'Ensino Fundamental II': [f'EFII-{i}' for i in range(1, 17)],
+    'Ensino Médio': [f'EM-{i}' for i in range(1, 14)],
+}
 
 
 def _usuario_eh_admin() -> bool:
@@ -23,6 +36,13 @@ def _usuario_eh_admin() -> bool:
 
 def _nome_usuario_logado() -> str:
     return session.get('usuario_nome') or session.get('usuario_email') or 'admin'
+
+
+@config_campanha_bp.route('/configuracoes', methods=['GET'])
+def pagina_configuracoes_globais():
+    if not _usuario_eh_admin():
+        return render_template('login.html'), 403
+    return render_template('configuracoes_globais.html')
 
 
 @config_campanha_bp.route('/api/campanha/config', methods=['GET'])
@@ -162,3 +182,70 @@ def exportar_precompra():
         mimetype='text/csv; charset=utf-8',
         headers={'Content-Disposition': f'attachment; filename="{nome_arquivo}"'},
     )
+
+
+@config_campanha_bp.route('/api/campanha/kits-imagens', methods=['GET'])
+def get_kits_imagens():
+    if not _usuario_eh_admin():
+        return jsonify({'sucesso': False, 'mensagem': 'Acesso restrito a administradores.'}), 403
+
+    config = obter_configuracao_campanha()
+    codigo_edital = request.args.get('codigo_edital') or config.campanha_atual
+    urls_mapa = listar_urls_imagens_kits(codigo_edital)
+
+    catalogo_resposta = {}
+    for escolaridade, modelos in CATALOGO_PADRAO_KITS.items():
+        catalogo_resposta[escolaridade] = [
+            {
+                'codigo_kit': nome,
+                'url_imagem': urls_mapa.get(nome.replace(' ', '')),
+            }
+            for nome in modelos
+        ]
+
+    return jsonify({
+        'sucesso': True,
+        'codigo_edital': codigo_edital,
+        'catalogo': catalogo_resposta,
+    }), 200
+
+
+@config_campanha_bp.route('/api/campanha/kits-imagens/upload', methods=['POST'])
+def post_upload_imagem_kit():
+    if not _usuario_eh_admin():
+        return jsonify({'sucesso': False, 'mensagem': 'Acesso restrito a administradores.'}), 403
+
+    if 'arquivo' not in request.files:
+        return jsonify({'sucesso': False, 'mensagem': 'Nenhum arquivo enviado.'}), 400
+
+    arquivo = request.files['arquivo']
+    codigo_kit = (request.form.get('codigo_kit') or '').strip()
+    if not codigo_kit:
+        return jsonify({'sucesso': False, 'mensagem': 'Código do kit não informado.'}), 400
+
+    ext = os.path.splitext(arquivo.filename or '')[1].lower()
+    if ext not in EXTENSOES_IMAGEM_KIT:
+        return jsonify({'sucesso': False, 'mensagem': 'Envie apenas imagem PNG, JPG, JPEG ou WEBP.'}), 400
+
+    config = obter_configuracao_campanha()
+    codigo_edital = (request.form.get('codigo_edital') or config.campanha_atual).strip()
+
+    chave = upload_imagem_kit(
+        file_bytes=arquivo.read(),
+        nome_original=arquivo.filename,
+        mime_type=arquivo.mimetype,
+        codigo_edital=codigo_edital,
+        codigo_kit=codigo_kit,
+    )
+
+    if not chave:
+        return jsonify({'sucesso': False, 'mensagem': 'Erro ao enviar imagem para o S3.'}), 500
+
+    urls_mapa = listar_urls_imagens_kits(codigo_edital)
+    return jsonify({
+        'sucesso': True,
+        'mensagem': f'Imagem de "{codigo_kit}" atualizada no edital {codigo_edital}.',
+        'codigo_kit': codigo_kit,
+        'chave_s3': chave,
+        'url_imagem': urls_mapa.get(codigo_kit.replace(' ', '')),
+    }), 200

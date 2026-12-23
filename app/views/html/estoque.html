@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestão de Estoque - Kits</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/cartao_retirada.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/config_campanha.css') }}">
     <style>
         .main-container { max-width: 1240px !important; width: 96% !important; margin: 15px auto !important; padding-bottom: 90px !important; }
 
@@ -53,6 +52,7 @@
             gap: 8px;
             transition: all 0.2s ease;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            text-decoration: none;
         }
 
         .btn-modern-action svg {
@@ -1135,46 +1135,6 @@
         </div>
     </div>
 
-    <!-- MODAL DE CRIAÇÃO DE NOVO EDITAL -->
-    <div id="modal-novo-edital" class="campanha-modal-overlay hidden">
-        <div class="campanha-modal-card">
-            <h3>Criar Novo Edital</h3>
-            <p>Cada edital funciona como uma nova folha independente dentro do sistema.</p>
-            <form id="form-novo-edital" onsubmit="salvarNovoEdital(event)">
-                <div class="campanha-form-grid">
-                    <div class="campanha-form-group">
-                        <label for="edital-codigo">Código</label>
-                        <input type="text" id="edital-codigo" required placeholder="Ex: 2027_ETAPA_1">
-                    </div>
-                    <div class="campanha-form-group">
-                        <label for="edital-ciclo">Ciclo (Ano)</label>
-                        <input type="number" id="edital-ciclo" required min="2026" max="2100" value="2027">
-                    </div>
-                </div>
-                <div class="campanha-form-group">
-                    <label for="edital-nome">Nome do Edital</label>
-                    <input type="text" id="edital-nome" required placeholder="Ex: Kit Escolar 2027 — Etapa 1">
-                </div>
-                <div class="campanha-form-group">
-                    <label for="edital-ano-escolar">Ano Escolar de Referência</label>
-                    <input type="text" id="edital-ano-escolar" required value="2028" placeholder="Ex: 2028">
-                </div>
-                <div class="campanha-form-group">
-                    <label for="edital-descricao">Descrição (opcional)</label>
-                    <textarea id="edital-descricao" rows="2" placeholder="Observações deste edital"></textarea>
-                </div>
-                <label class="campanha-checkbox-row">
-                    <input type="checkbox" id="edital-ativar-agora">
-                    Ativar este edital imediatamente após criar
-                </label>
-                <div class="campanha-modal-actions">
-                    <button type="button" class="btn-campanha-cancel" onclick="fecharModalNovoEdital()">Cancelar</button>
-                    <button type="submit" class="btn-campanha-save">Criar Edital</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <div class="main-container">
         <!-- 1. CABEÇALHO COM TÍTULO E BOTÕES NO TOPO -->
         <header class="app-header-top">
@@ -1210,59 +1170,16 @@
                     </svg>
                     Relatório Movimentações
                 </button>
+
+                <a href="/configuracoes" class="btn-modern-action">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    Config. Global
+                </a>
             </div>
         </header>
-
-        <!-- PAINEL DA CAMPANHA E EDITAL ATIVO -->
-        <section class="campanha-bar" aria-label="Painel da Campanha e Edital">
-            <div class="campanha-bar-left">
-                <div class="campanha-edital-group">
-                    <span class="campanha-label">Edital Ativo (Folha de Dados)</span>
-                    <div class="campanha-select-row">
-                        <select id="select-edital-ativo" class="campanha-select" onchange="solicitarTrocaEdital(this)">
-                            <option value="">Carregando editais...</option>
-                        </select>
-                        <button type="button" class="btn-campanha-mini" onclick="abrirModalNovoEdital()">+ Novo Edital</button>
-                        <a id="btn-exportar-precompra" href="/api/campanha/exportar-precompra" class="btn-campanha-mini btn-campanha-export">Exportar Pré-Compra</a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="campanha-toggles">
-                <div class="campanha-toggle-item">
-                    <label class="switch-campanha">
-                        <input type="checkbox" id="toggle-inscricoes-abertas" onchange="solicitarToggleCampanha('inscricoes_abertas', this)">
-                        <span class="slider-campanha"></span>
-                    </label>
-                    <div class="campanha-toggle-text">
-                        <span class="campanha-toggle-title">Inscrições</span>
-                        <span class="campanha-toggle-status" id="status-inscricoes-abertas">FECHADAS</span>
-                    </div>
-                </div>
-
-                <div class="campanha-toggle-item">
-                    <label class="switch-campanha">
-                        <input type="checkbox" id="toggle-controlar-estoque" onchange="solicitarToggleCampanha('controlar_estoque_inscricao', this)">
-                        <span class="slider-campanha slider-amber"></span>
-                    </label>
-                    <div class="campanha-toggle-text">
-                        <span class="campanha-toggle-title">Modo Estoque</span>
-                        <span class="campanha-toggle-status" id="status-controlar-estoque">SOBRAS REAIS</span>
-                    </div>
-                </div>
-
-                <div class="campanha-toggle-item">
-                    <label class="switch-campanha">
-                        <input type="checkbox" id="toggle-usar-ia" onchange="solicitarToggleCampanha('usar_ia_automatica', this)">
-                        <span class="slider-campanha"></span>
-                    </label>
-                    <div class="campanha-toggle-text">
-                        <span class="campanha-toggle-title">Validação IA</span>
-                        <span class="campanha-toggle-status" id="status-usar-ia">ATIVA</span>
-                    </div>
-                </div>
-            </div>
-        </section>
 
         <!-- 2. CARDS DE RESUMO CLICÁVEIS -->
         <div class="cards-summary">
@@ -1474,7 +1391,7 @@
             const pctComprometido = loteTotal > 0 ? Math.min(100, Math.round((totalComprometido / loteTotal) * 100)) : 0;
 
             let bannerClass = "alert-ok";
-            let bannerTexto = `Estoque saudável: todas as ${reservas} reservas estão 100% garantidas e há ${sobraOrfaos} unidades livres para escolha presencial.`;
+            let bannerTexto = `Estoque saudável: todas as ${reservas} reservas estão garantidas e há ${sobraOrfaos} unidades livres para escolha presencial.`;
 
             if (!isAtivo) {
                 bannerClass = "alert-danger";
@@ -2685,224 +2602,6 @@
                 btnSubmit.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Dar Entrada`;
             }
         }
-    </script>
-
-    <script>
-        (function () {
-            let configAtual = null;
-            let resumoViradaAtual = null;
-
-            document.addEventListener("DOMContentLoaded", () => {
-                carregarConfigCampanha();
-            });
-
-            async function carregarConfigCampanha() {
-                try {
-                    const res = await fetch('/api/campanha/config');
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    if (!data.sucesso) return;
-
-                    configAtual = data.config;
-                    resumoViradaAtual = data.resumo_virada || {};
-                    renderizarBarraCampanha(data.config, data.editais || []);
-                } catch (err) {
-                    console.error("Erro ao carregar configurações da campanha:", err);
-                }
-            }
-
-            function renderizarBarraCampanha(config, editais) {
-                const selectEdital = document.getElementById("select-edital-ativo");
-                const chkInscricoes = document.getElementById("toggle-inscricoes-abertas");
-                const chkEstoque = document.getElementById("toggle-controlar-estoque");
-                const chkIa = document.getElementById("toggle-usar-ia");
-
-                const lblInscricoes = document.getElementById("status-inscricoes-abertas");
-                const lblEstoque = document.getElementById("status-controlar-estoque");
-                const lblIa = document.getElementById("status-usar-ia");
-
-                if (selectEdital) {
-                    selectEdital.innerHTML = "";
-                    editais.forEach((ed) => {
-                        const opt = document.createElement("option");
-                        opt.value = ed.id_edital;
-                        opt.textContent = `${ed.codigo} — ${ed.nome} (${ed.status})`;
-                        if (Number(ed.id_edital) === Number(config.id_edital_ativo)) {
-                            opt.selected = true;
-                        }
-                        selectEdital.appendChild(opt);
-                    });
-                }
-
-                if (chkInscricoes && lblInscricoes) {
-                    chkInscricoes.checked = Boolean(config.inscricoes_abertas);
-                    lblInscricoes.textContent = config.inscricoes_abertas ? "ABERTAS" : "FECHADAS";
-                    lblInscricoes.className = `campanha-toggle-status ${config.inscricoes_abertas ? "status-on" : ""}`;
-                }
-
-                if (chkEstoque && lblEstoque) {
-                    chkEstoque.checked = Boolean(config.controlar_estoque_inscricao);
-                    lblEstoque.textContent = config.controlar_estoque_inscricao ? "SOBRAS REAIS" : "LIVRE (PRÉ-COMPRA)";
-                    lblEstoque.className = `campanha-toggle-status ${config.controlar_estoque_inscricao ? "status-estoque" : "status-on"}`;
-                }
-
-                if (chkIa && lblIa) {
-                    chkIa.checked = Boolean(config.usar_ia_automatica);
-                    lblIa.textContent = config.usar_ia_automatica ? "ATIVA" : "FILA MANUAL RH";
-                    lblIa.className = `campanha-toggle-status ${config.usar_ia_automatica ? "status-on" : ""}`;
-                }
-
-                const btnExport = document.getElementById("btn-exportar-precompra");
-                if (btnExport && config.id_edital_ativo) {
-                    btnExport.href = `/api/campanha/exportar-precompra?id_edital=${config.id_edital_ativo}`;
-                }
-            }
-
-            window.solicitarToggleCampanha = function (campo, checkboxEl) {
-                const novoValor = checkboxEl.checked;
-                checkboxEl.checked = !novoValor;
-
-                let titulo = "Confirmar Alteração";
-                let subtitulo = "Insira sua senha de administrador para aplicar a alteração.";
-
-                if (campo === "controlar_estoque_inscricao") {
-                    if (novoValor) {
-                        const sobras = resumoViradaAtual?.total_sobra_livre ?? 0;
-                        const modelos = resumoViradaAtual?.modelos_com_sobra ?? 0;
-                        const pend = resumoViradaAtual?.retiradas_pendentes ?? 0;
-                        titulo = "Ativar Modo Estoque Real (Sobras)";
-                        subtitulo = `Resumo: ${sobras} unidade(s) livre(s) em ${modelos} modelo(s) | ${pend} retirada(s) pendente(s). Confirmar?`;
-                    } else {
-                        titulo = "Ativar Modo Livre (Pré-Compra)";
-                        subtitulo = "A inscrição deixará de consultar o saldo do estoque. Confirme se o ciclo/edital está correto.";
-                    }
-                } else if (campo === "inscricoes_abertas") {
-                    titulo = novoValor ? "Abrir Inscrições" : "Fechar Inscrições";
-                    subtitulo = novoValor
-                        ? "O portal /inscricao ficará acessível imediatamente para os colaboradores."
-                        : "O portal /inscricao será bloqueado para novos cadastros.";
-                } else if (campo === "usar_ia_automatica") {
-                    titulo = novoValor ? "Ativar Validação por IA" : "Desativar IA (Modo Manual RH)";
-                    subtitulo = novoValor
-                        ? "Os documentos voltarão a ser validados automaticamente pelo Gemini."
-                        : "Todos os novos cadastros irão direto para a fila de revisão do RH.";
-                }
-
-                const executar = () => salvarToggleCampanha(campo, novoValor);
-                if (typeof window.abrirModalSenha === "function") {
-                    window.abrirModalSenha(titulo, subtitulo, executar);
-                } else {
-                    executar();
-                }
-            };
-
-            async function salvarToggleCampanha(campo, valor) {
-                try {
-                    const res = await fetch('/api/campanha/config', {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ [campo]: valor }),
-                    });
-                    const data = await res.json();
-                    if (data.sucesso) {
-                        configAtual = data.config;
-                        resumoViradaAtual = data.resumo_virada || resumoViradaAtual;
-                        if (typeof window.mostrarToast === "function") {
-                            window.mostrarToast(data.mensagem, "success");
-                        }
-                        await carregarConfigCampanha();
-                    } else if (typeof window.mostrarToast === "function") {
-                        window.mostrarToast(data.mensagem || "Erro ao salvar.", "error");
-                    }
-                } catch (err) {
-                    if (typeof window.mostrarToast === "function") {
-                        window.mostrarToast("Erro de conexão ao atualizar campanha.", "error");
-                    }
-                }
-            }
-
-            window.solicitarTrocaEdital = function (selectEl) {
-                const novoId = Number(selectEl.value);
-                if (!configAtual || novoId === Number(configAtual.id_edital_ativo)) return;
-
-                selectEl.value = configAtual.id_edital_ativo;
-
-                const executar = () => ativarEditalServidor(novoId);
-                if (typeof window.abrirModalSenha === "function") {
-                    window.abrirModalSenha(
-                        "Trocar Edital Ativo",
-                        "Novas inscrições e retiradas serão vinculadas ao novo edital selecionado. Confirmar?",
-                        executar
-                    );
-                } else {
-                    executar();
-                }
-            };
-
-            async function ativarEditalServidor(idEdital) {
-                try {
-                    const res = await fetch(`/api/campanha/editais/${idEdital}/ativar`, { method: 'POST' });
-                    const data = await res.json();
-                    if (data.sucesso) {
-                        configAtual = data.config;
-                        resumoViradaAtual = data.resumo_virada || resumoViradaAtual;
-                        renderizarBarraCampanha(data.config, data.editais || []);
-                        if (typeof window.mostrarToast === "function") {
-                            window.mostrarToast(data.mensagem, "success");
-                        }
-                    } else if (typeof window.mostrarToast === "function") {
-                        window.mostrarToast(data.mensagem || "Erro ao trocar edital.", "error");
-                    }
-                } catch (err) {
-                    if (typeof window.mostrarToast === "function") {
-                        window.mostrarToast("Erro de conexão ao trocar edital.", "error");
-                    }
-                }
-            }
-
-            window.abrirModalNovoEdital = function () {
-                document.getElementById("form-novo-edital").reset();
-                document.getElementById("modal-novo-edital").classList.remove("hidden");
-            };
-
-            window.fecharModalNovoEdital = function () {
-                document.getElementById("modal-novo-edital").classList.add("hidden");
-            };
-
-            window.salvarNovoEdital = async function (event) {
-                event.preventDefault();
-                const payload = {
-                    codigo: document.getElementById("edital-codigo").value.trim(),
-                    nome: document.getElementById("edital-nome").value.trim(),
-                    ciclo_ano: Number(document.getElementById("edital-ciclo").value),
-                    ano_escolar_referencia: document.getElementById("edital-ano-escolar").value.trim(),
-                    descricao: document.getElementById("edital-descricao").value.trim(),
-                    ativar_imediatamente: document.getElementById("edital-ativar-agora").checked,
-                };
-
-                try {
-                    const res = await fetch('/api/campanha/editais', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload),
-                    });
-                    const data = await res.json();
-                    if (data.sucesso) {
-                        fecharModalNovoEdital();
-                        renderizarBarraCampanha(data.config, data.editais || []);
-                        if (typeof window.mostrarToast === "function") {
-                            window.mostrarToast(data.mensagem, "success");
-                        }
-                    } else if (typeof window.mostrarToast === "function") {
-                        window.mostrarToast(data.mensagem || "Erro ao criar edital.", "error");
-                    }
-                } catch (err) {
-                    if (typeof window.mostrarToast === "function") {
-                        window.mostrarToast("Erro de conexão ao criar edital.", "error");
-                    }
-                }
-            };
-        })();
     </script>
 </body>
 </html>
