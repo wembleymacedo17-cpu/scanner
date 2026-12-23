@@ -136,4 +136,8 @@ def create_app():
     from app.controllers.config_campanha_controller import config_campanha_bp
     app.register_blueprint(config_campanha_bp)
 
+    from app.controllers.inscricao_controller import inscricao_bp
+    app.register_blueprint(inscricao_bp)
+
     return app
+
