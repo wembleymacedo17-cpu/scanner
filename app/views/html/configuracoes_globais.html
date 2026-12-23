@@ -79,7 +79,12 @@
                 </div>
             </div>
 
-            <div class="cfg-tabs" id="cfg-tabs-escolaridade"></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
+                <div class="cfg-tabs" id="cfg-tabs-escolaridade" style="margin-bottom: 0;"></div>
+                <button type="button" class="btn-campanha-mini" style="background: #0f172a; color: #fff; border: none; padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 700;" onclick="adicionarNovaBolsa()">
+                    + Adicionar Bolsa
+                </button>
+            </div>
             <div class="cfg-kits-grid" id="cfg-kits-grid"></div>
         </section>
     </div>
@@ -128,6 +133,10 @@
         let configAtual = null;
         let catalogoAtual = {};
         let escolaridadeAtiva = "Educação Infantil";
+
+        function escaparJsAttr(valor) {
+            return String(valor || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
 
         function mostrarToast(msg, tipo = "success") {
             const el = document.getElementById("cfg-toast");
@@ -271,7 +280,7 @@
             const container = document.getElementById("cfg-tabs-escolaridade");
             const chaves = Object.keys(catalogoAtual);
             container.innerHTML = chaves.map(esc => `
-                <button type="button" class="cfg-tab-btn ${esc === escolaridadeAtiva ? 'active' : ''}" onclick="selecionarEscolaridade('${esc}')">
+                <button type="button" class="cfg-tab-btn ${esc === escolaridadeAtiva ? 'active' : ''}" onclick="selecionarEscolaridade('${escaparJsAttr(esc)}')">
                     ${esc}
                 </button>
             `).join("");
@@ -289,6 +298,7 @@
 
             grid.innerHTML = itens.map(item => {
                 const safeId = item.codigo_kit.replace(/[^a-zA-Z0-9_-]/g, '_');
+                const safeNome = escaparJsAttr(item.codigo_kit);
                 const previewHtml = item.url_imagem
                     ? `<img id="img-${safeId}" src="${item.url_imagem}" alt="${item.codigo_kit}">`
                     : `<span id="img-${safeId}" class="kit-card-placeholder">Sem imagem<br>no S3</span>`;
@@ -298,14 +308,89 @@
                         <div class="kit-card-preview" id="preview-${safeId}">
                             ${previewHtml}
                         </div>
-                        <div class="kit-card-nome">${item.codigo_kit}</div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:6px;">
+                            <span class="kit-card-nome" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.codigo_kit}</span>
+                            <div style="display:flex; gap:4px; flex-shrink:0;">
+                                <button type="button" title="Editar nome" onclick="renomearBolsa('${safeNome}')" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:3px 7px; font-size:0.72rem; cursor:pointer;">✏️</button>
+                                <button type="button" title="Remover bolsa" onclick="removerBolsa('${safeNome}')" style="background:#fee2e2; border:1px solid #fca5a5; border-radius:6px; padding:3px 7px; font-size:0.72rem; cursor:pointer;">🗑️</button>
+                            </div>
+                        </div>
                         <label class="kit-upload-label" id="lbl-${safeId}">
                             ${item.url_imagem ? 'Trocar Foto' : 'Enviar Foto'}
-                            <input type="file" class="kit-upload-input" accept=".png,.jpg,.jpeg,.webp" onchange="enviarImagemKit('${item.codigo_kit}', '${safeId}', this)">
+                            <input type="file" class="kit-upload-input" accept=".png,.jpg,.jpeg,.webp" onchange="enviarImagemKit('${safeNome}', '${safeId}', this)">
                         </label>
                     </div>
                 `;
             }).join("");
+        }
+
+        async function adicionarNovaBolsa() {
+            const nome = prompt(`Nome da nova bolsa para "${escolaridadeAtiva}":`);
+            if (!nome || !nome.trim()) return;
+
+            try {
+                const res = await fetch('/api/campanha/kits-catalogo/adicionar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ escolaridade: escolaridadeAtiva, nome_kit: nome.trim() }),
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    mostrarToast(data.mensagem, "success");
+                    await carregarCatalogoImagens();
+                } else {
+                    mostrarToast(data.mensagem || "Erro ao adicionar.", "error");
+                }
+            } catch {
+                mostrarToast("Erro de conexão ao adicionar bolsa.", "error");
+            }
+        }
+
+        async function renomearBolsa(nomeAntigo) {
+            const nomeNovo = prompt(`Novo nome para "${nomeAntigo}":`, nomeAntigo);
+            if (!nomeNovo || !nomeNovo.trim() || nomeNovo.trim() === nomeAntigo) return;
+
+            try {
+                const res = await fetch('/api/campanha/kits-catalogo/renomear', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        escolaridade: escolaridadeAtiva,
+                        nome_antigo: nomeAntigo,
+                        nome_novo: nomeNovo.trim(),
+                    }),
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    mostrarToast(data.mensagem, "success");
+                    await carregarCatalogoImagens();
+                } else {
+                    mostrarToast(data.mensagem || "Erro ao renomear.", "error");
+                }
+            } catch {
+                mostrarToast("Erro de conexão ao renomear bolsa.", "error");
+            }
+        }
+
+        async function removerBolsa(nomeKit) {
+            if (!confirm(`Remover a bolsa "${nomeKit}" de ${escolaridadeAtiva}? A foto dela neste edital também será apagada do S3.`)) return;
+
+            try {
+                const res = await fetch('/api/campanha/kits-catalogo/remover', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ escolaridade: escolaridadeAtiva, nome_kit: nomeKit }),
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    mostrarToast(data.mensagem, "success");
+                    await carregarCatalogoImagens();
+                } else {
+                    mostrarToast(data.mensagem || "Erro ao remover.", "error");
+                }
+            } catch {
+                mostrarToast("Erro de conexão ao remover bolsa.", "error");
+            }
         }
 
         async function enviarImagemKit(codigoKit, safeId, inputEl) {

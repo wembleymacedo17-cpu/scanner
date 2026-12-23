@@ -3,6 +3,9 @@ import re
 import uuid
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError
+import json
+
+
 
 EXTENSOES_PERMITIDAS = {'pdf', 'png', 'jpg', 'jpeg'}
 EXTENSOES_IMAGEM_KIT = {'.png', '.jpg', '.jpeg', '.webp'}
@@ -141,3 +144,87 @@ def listar_urls_imagens_kits(codigo_edital: str, expires_in: int = 3600) -> dict
     except (ClientError, NoCredentialsError, ValueError) as e:
         print(f'Erro ao listar imagens de kits no S3: {e}')
         return {}
+
+
+def _chave_catalogo_edital(codigo_edital: str) -> str:
+    edital_limpo = _normalizar_codigo_edital(codigo_edital)
+    return f'kits/{edital_limpo}/_catalogo.json'
+
+
+def carregar_catalogo_edital(codigo_edital: str, catalogo_padrao: dict) -> dict:
+    chave = _chave_catalogo_edital(codigo_edital)
+    try:
+        bucket = _obter_bucket_docs()
+        cliente = _obter_cliente_s3()
+        resp = cliente.get_object(Bucket=bucket, Key=chave)
+        conteudo = json.loads(resp['Body'].read().decode('utf-8'))
+        if isinstance(conteudo, dict) and conteudo:
+            return conteudo
+    except (ClientError, NoCredentialsError, ValueError, json.JSONDecodeError):
+        pass
+    return {k: list(v) for k, v in catalogo_padrao.items()}
+
+
+def salvar_catalogo_edital(codigo_edital: str, catalogo: dict) -> bool:
+    chave = _chave_catalogo_edital(codigo_edital)
+    try:
+        bucket = _obter_bucket_docs()
+        cliente = _obter_cliente_s3()
+        cliente.put_object(
+            Bucket=bucket,
+            Key=chave,
+            Body=json.dumps(catalogo, ensure_ascii=False, indent=2).encode('utf-8'),
+            ContentType='application/json; charset=utf-8',
+        )
+        return True
+    except (ClientError, NoCredentialsError, ValueError) as e:
+        print(f'Erro ao salvar catálogo do edital no S3: {e}')
+        return False
+
+
+def renomear_imagem_kit(codigo_edital: str, nome_antigo: str, nome_novo: str) -> bool:
+    edital_limpo = _normalizar_codigo_edital(codigo_edital)
+    antigo_limpo = _normalizar_nome_kit(nome_antigo)
+    novo_limpo = _normalizar_nome_kit(nome_novo)
+
+    if antigo_limpo == novo_limpo:
+        return True
+
+    try:
+        bucket = _obter_bucket_docs()
+        cliente = _obter_cliente_s3()
+        prefixo_antigo = f'kits/{edital_limpo}/{antigo_limpo}'
+
+        for ext in EXTENSOES_IMAGEM_KIT:
+            chave_antiga = f'{prefixo_antigo}{ext}'
+            try:
+                cliente.head_object(Bucket=bucket, Key=chave_antiga)
+                chave_nova = f'kits/{edital_limpo}/{novo_limpo}{ext}'
+                cliente.copy_object(
+                    Bucket=bucket,
+                    CopySource={'Bucket': bucket, 'Key': chave_antiga},
+                    Key=chave_nova,
+                )
+                cliente.delete_object(Bucket=bucket, Key=chave_antiga)
+                return True
+            except ClientError:
+                continue
+        return False
+    except (ClientError, NoCredentialsError, ValueError) as e:
+        print(f'Erro ao renomear imagem no S3: {e}')
+        return False
+
+
+def excluir_imagem_kit(codigo_edital: str, codigo_kit: str) -> None:
+    edital_limpo = _normalizar_codigo_edital(codigo_edital)
+    kit_limpo = _normalizar_nome_kit(codigo_kit)
+    try:
+        bucket = _obter_bucket_docs()
+        cliente = _obter_cliente_s3()
+        for ext in EXTENSOES_IMAGEM_KIT:
+            try:
+                cliente.delete_object(Bucket=bucket, Key=f'kits/{edital_limpo}/{kit_limpo}{ext}')
+            except ClientError:
+                pass
+    except (ClientError, NoCredentialsError, ValueError):
+        pass    

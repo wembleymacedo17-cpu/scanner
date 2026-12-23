@@ -481,7 +481,15 @@
                 const card = document.createElement("div");
                 card.className = "modelo-option";
                 card.onclick = () => selecionarModelo(m.codigo_kit, card);
+
+                const imgHtml = m.url_imagem
+                    ? `<div style="width:100%; height:110px; display:flex; align-items:center; justify-content:center; background:#fff; border-radius:8px; margin-bottom:8px; padding:4px; overflow:hidden;">
+                         <img src="${m.url_imagem}" alt="${m.codigo_kit}" style="max-width:100%; max-height:100%; object-fit:contain;">
+                       </div>`
+                    : `<div style="width:100%; height:70px; display:flex; align-items:center; justify-content:center; background:#f1f5f9; border-radius:8px; margin-bottom:8px; font-size:0.72rem; color:#94a3b8; font-weight:700;">Sem foto</div>`;
+
                 card.innerHTML = `
+                    ${imgHtml}
                     <div class="modelo-nome">${m.codigo_kit}</div>
                     ${modoEstoque ? `<div class="modelo-saldo">${m.sobra_livre} disponível</div>` : `<div class="modelo-saldo">Livre</div>`}
                 `;

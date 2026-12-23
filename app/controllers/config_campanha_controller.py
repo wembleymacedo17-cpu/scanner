@@ -16,7 +16,11 @@ from app.services.campanha_config_service import (
 )
 from app.services.s3_docs_service import (
     EXTENSOES_IMAGEM_KIT,
+    carregar_catalogo_edital,
+    excluir_imagem_kit,
     listar_urls_imagens_kits,
+    renomear_imagem_kit,
+    salvar_catalogo_edital,
     upload_imagem_kit,
 )
 
@@ -191,10 +195,11 @@ def get_kits_imagens():
 
     config = obter_configuracao_campanha()
     codigo_edital = request.args.get('codigo_edital') or config.campanha_atual
+    catalogo_edital = carregar_catalogo_edital(codigo_edital, CATALOGO_PADRAO_KITS)
     urls_mapa = listar_urls_imagens_kits(codigo_edital)
 
     catalogo_resposta = {}
-    for escolaridade, modelos in CATALOGO_PADRAO_KITS.items():
+    for escolaridade, modelos in catalogo_edital.items():
         catalogo_resposta[escolaridade] = [
             {
                 'codigo_kit': nome,
@@ -249,3 +254,92 @@ def post_upload_imagem_kit():
         'chave_s3': chave,
         'url_imagem': urls_mapa.get(codigo_kit.replace(' ', '')),
     }), 200
+
+
+@config_campanha_bp.route('/api/campanha/kits-catalogo/adicionar', methods=['POST'])
+def post_adicionar_kit_catalogo():
+    if not _usuario_eh_admin():
+        return jsonify({'sucesso': False, 'mensagem': 'Acesso restrito a administradores.'}), 403
+
+    dados = request.get_json(silent=True) or {}
+    escolaridade = (dados.get('escolaridade') or '').strip()
+    nome_kit = (dados.get('nome_kit') or '').strip()
+
+    if not escolaridade or not nome_kit:
+        return jsonify({'sucesso': False, 'mensagem': 'Informe a escolaridade e o nome da bolsa.'}), 400
+
+    config = obter_configuracao_campanha()
+    codigo_edital = (dados.get('codigo_edital') or config.campanha_atual).strip()
+    catalogo = carregar_catalogo_edital(codigo_edital, CATALOGO_PADRAO_KITS)
+
+    lista = catalogo.setdefault(escolaridade, [])
+    if any(x.lower() == nome_kit.lower() for x in lista):
+        return jsonify({'sucesso': False, 'mensagem': f'Já existe uma bolsa chamada "{nome_kit}" nesta etapa.'}), 400
+
+    lista.append(nome_kit)
+    if not salvar_catalogo_edital(codigo_edital, catalogo):
+        return jsonify({'sucesso': False, 'mensagem': 'Erro ao salvar catálogo no S3.'}), 500
+
+    return jsonify({'sucesso': True, 'mensagem': f'Bolsa "{nome_kit}" adicionada em {escolaridade}.'}), 201
+
+
+@config_campanha_bp.route('/api/campanha/kits-catalogo/renomear', methods=['PUT'])
+def put_renomear_kit_catalogo():
+    if not _usuario_eh_admin():
+        return jsonify({'sucesso': False, 'mensagem': 'Acesso restrito a administradores.'}), 403
+
+    dados = request.get_json(silent=True) or {}
+    escolaridade = (dados.get('escolaridade') or '').strip()
+    nome_antigo = (dados.get('nome_antigo') or '').strip()
+    nome_novo = (dados.get('nome_novo') or '').strip()
+
+    if not escolaridade or not nome_antigo or not nome_novo:
+        return jsonify({'sucesso': False, 'mensagem': 'Informe escolaridade, nome atual e novo nome.'}), 400
+
+    config = obter_configuracao_campanha()
+    codigo_edital = (dados.get('codigo_edital') or config.campanha_atual).strip()
+    catalogo = carregar_catalogo_edital(codigo_edital, CATALOGO_PADRAO_KITS)
+
+    lista = catalogo.get(escolaridade, [])
+    if nome_antigo not in lista:
+        return jsonify({'sucesso': False, 'mensagem': 'Bolsa não encontrada nesta etapa.'}), 404
+
+    if nome_antigo.lower() != nome_novo.lower() and any(x.lower() == nome_novo.lower() for x in lista):
+        return jsonify({'sucesso': False, 'mensagem': f'Já existe uma bolsa chamada "{nome_novo}".'}), 400
+
+    idx = lista.index(nome_antigo)
+    lista[idx] = nome_novo
+
+    if not salvar_catalogo_edital(codigo_edital, catalogo):
+        return jsonify({'sucesso': False, 'mensagem': 'Erro ao salvar catálogo no S3.'}), 500
+
+    renomear_imagem_kit(codigo_edital, nome_antigo, nome_novo)
+    return jsonify({'sucesso': True, 'mensagem': f'Bolsa renomeada para "{nome_novo}".'}), 200
+
+
+@config_campanha_bp.route('/api/campanha/kits-catalogo/remover', methods=['DELETE'])
+def delete_remover_kit_catalogo():
+    if not _usuario_eh_admin():
+        return jsonify({'sucesso': False, 'mensagem': 'Acesso restrito a administradores.'}), 403
+
+    dados = request.get_json(silent=True) or {}
+    escolaridade = (dados.get('escolaridade') or '').strip()
+    nome_kit = (dados.get('nome_kit') or '').strip()
+
+    if not escolaridade or not nome_kit:
+        return jsonify({'sucesso': False, 'mensagem': 'Informe escolaridade e nome da bolsa.'}), 400
+
+    config = obter_configuracao_campanha()
+    codigo_edital = (dados.get('codigo_edital') or config.campanha_atual).strip()
+    catalogo = carregar_catalogo_edital(codigo_edital, CATALOGO_PADRAO_KITS)
+
+    lista = catalogo.get(escolaridade, [])
+    if nome_kit not in lista:
+        return jsonify({'sucesso': False, 'mensagem': 'Bolsa não encontrada.'}), 404
+
+    lista.remove(nome_kit)
+    if not salvar_catalogo_edital(codigo_edital, catalogo):
+        return jsonify({'sucesso': False, 'mensagem': 'Erro ao atualizar catálogo no S3.'}), 500
+
+    excluir_imagem_kit(codigo_edital, nome_kit)
+    return jsonify({'sucesso': True, 'mensagem': f'Bolsa "{nome_kit}" removida.'}), 200
