@@ -3,9 +3,163 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Configurações Globais — Kit Escolar</title>
+    <title>Configuração Global do Sistema — Kit Escolar</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/config_campanha.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/configuracoes_globais.css') }}">
+    <style>
+        .cfg-hub-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 28px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+            margin-bottom: 20px;
+        }
+
+        .cfg-hub-header {
+            margin-bottom: 22px;
+        }
+
+        .cfg-hub-header h1 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 6px 0;
+        }
+
+        .cfg-hub-header p {
+            font-size: 0.9rem;
+            color: #64748b;
+            margin: 0;
+        }
+
+        .cfg-hub-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 18px;
+        }
+
+        .cfg-option-card {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            text-align: left;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 22px;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+            font-family: inherit;
+        }
+
+        .cfg-option-card:hover {
+            background: #ffffff;
+            border-color: #cbd5e1;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+        }
+
+        .cfg-option-card:focus-visible {
+            outline: 2px solid #0284c7;
+            outline-offset: 2px;
+        }
+
+        .cfg-option-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .cfg-option-icon.is-blue {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .cfg-option-icon.is-emerald {
+            background: #ecfdf5;
+            color: #059669;
+        }
+
+        .cfg-option-title {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 8px 0;
+        }
+
+        .cfg-option-desc {
+            font-size: 0.85rem;
+            line-height: 1.5;
+            color: #64748b;
+            margin: 0 0 18px 0;
+            flex: 1;
+        }
+
+        .cfg-option-cta {
+            font-size: 0.86rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cfg-option-cta.is-blue {
+            color: #2563eb;
+        }
+
+        .cfg-option-cta.is-emerald {
+            color: #059669;
+        }
+
+        .cfg-subview-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        .cfg-btn-hub-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-size: 0.86rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .cfg-btn-hub-back:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+
+        .cfg-btn-hub-back:focus-visible {
+            outline: 2px solid #0284c7;
+            outline-offset: 2px;
+        }
+
+        .cfg-subview-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #334155;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
 </head>
 <body>
     <div id="cfg-toast-container" class="cfg-toast-container" aria-live="polite" aria-atomic="true"></div>
@@ -13,13 +167,54 @@
     <div class="cfg-container">
         <header class="cfg-header">
             <div>
-                <h1>Configurações Globais</h1>
-                <p>Gerencie o edital ativo, regras da campanha e fotos dos kits no Amazon S3</p>
+                <h1>Configuração Global do Sistema</h1>
+                <p>Gerencie editais ativos, regras da campanha e catálogo de imagens das bolsas no Amazon S3</p>
             </div>
             <a href="/estoque" class="cfg-btn-back">← Voltar para Estoque</a>
         </header>
 
-        <section class="campanha-bar" aria-label="Painel da Campanha e Edital">
+        <section id="cfg-hub-view" class="cfg-hub-card" aria-label="Menu de Configuração Global">
+            <div class="cfg-hub-header">
+                <h1>Configuração Global do Sistema</h1>
+                <p>Selecione o módulo que deseja gerenciar abaixo.</p>
+            </div>
+
+            <div class="cfg-hub-grid">
+                <button type="button" class="cfg-option-card" onclick="abrirSecaoConfig('editais')">
+                    <span class="cfg-option-icon is-blue" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                    </span>
+                    <span class="cfg-option-title">Editais &amp; Regras da Campanha</span>
+                    <span class="cfg-option-desc">Selecione o edital ativo, crie novos ciclos, exporte a planilha de pré-compra e controle as chaves globais (Inscrições, Modo Estoque e Validação IA).</span>
+                    <span class="cfg-option-cta is-blue">Gerenciar editais e regras <span aria-hidden="true">→</span></span>
+                </button>
+
+                <button type="button" class="cfg-option-card" onclick="abrirSecaoConfig('bolsas')">
+                    <span class="cfg-option-icon is-emerald" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                    </span>
+                    <span class="cfg-option-title">Catálogo e Imagens das Bolsas</span>
+                    <span class="cfg-option-desc">Adicione, renomeie ou remova modelos por escolaridade e faça o upload das fotos salvas no S3 para o edital <strong id="lbl-edital-hub">---</strong>.</span>
+                    <span class="cfg-option-cta is-emerald">Gerenciar imagens das bolsas <span aria-hidden="true">→</span></span>
+                </button>
+            </div>
+        </section>
+
+        <div id="cfg-subview-bar" class="cfg-subview-bar hidden">
+            <button type="button" class="cfg-btn-hub-back" onclick="voltarAoHubConfig()">← Voltar para Configuração Global</button>
+            <span id="cfg-subview-label" class="cfg-subview-title"></span>
+        </div>
+
+        <section id="cfg-secao-editais" class="campanha-bar hidden" aria-label="Painel da Campanha e Edital">
             <div class="campanha-bar-left">
                 <div class="campanha-edital-group">
                     <span class="campanha-label">Edital Ativo (Folha de Dados)</span>
@@ -69,10 +264,10 @@
             </div>
         </section>
 
-        <section class="cfg-section-card">
+        <section id="cfg-secao-bolsas" class="cfg-section-card hidden">
             <div class="cfg-section-head">
                 <div>
-                    <h2>Imagens dos Kits (Catálogo do Edital)</h2>
+                    <h2>Catálogo e Imagens das Bolsas</h2>
                     <p>As fotos enviadas aqui ficam salvas no S3 para o edital <strong id="lbl-edital-fotos">---</strong> e aparecem direto em <code>/inscricao</code>.</p>
                 </div>
             </div>
@@ -183,6 +378,30 @@
         let escolaridadeAtiva = "Educação Infantil";
         let bolsaEmEdicao = "";
         let bolsaParaRemover = "";
+
+        function abrirSecaoConfig(secao) {
+            const hub = document.getElementById("cfg-hub-view");
+            const subBar = document.getElementById("cfg-subview-bar");
+            const subLabel = document.getElementById("cfg-subview-label");
+            const secEditais = document.getElementById("cfg-secao-editais");
+            const secBolsas = document.getElementById("cfg-secao-bolsas");
+
+            hub.classList.add("hidden");
+            subBar.classList.remove("hidden");
+            secEditais.classList.toggle("hidden", secao !== "editais");
+            secBolsas.classList.toggle("hidden", secao !== "bolsas");
+
+            subLabel.textContent = secao === "editais"
+                ? "Editais & Regras da Campanha"
+                : "Catálogo e Imagens das Bolsas";
+        }
+
+        function voltarAoHubConfig() {
+            document.getElementById("cfg-hub-view").classList.remove("hidden");
+            document.getElementById("cfg-subview-bar").classList.add("hidden");
+            document.getElementById("cfg-secao-editais").classList.add("hidden");
+            document.getElementById("cfg-secao-bolsas").classList.add("hidden");
+        }
 
         function escaparHtml(valor) {
             return String(valor || '')
@@ -326,6 +545,8 @@
             });
 
             document.getElementById("lbl-edital-fotos").textContent = config.campanha_atual;
+            const lblHub = document.getElementById("lbl-edital-hub");
+            if (lblHub) lblHub.textContent = config.campanha_atual;
 
             const chkInsc = document.getElementById("toggle-inscricoes-abertas");
             const lblInsc = document.getElementById("status-inscricoes-abertas");

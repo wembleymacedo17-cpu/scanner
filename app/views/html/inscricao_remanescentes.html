@@ -5,6 +5,175 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Inscrição — Kit Escolar Funfarme</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/inscricao_remanescentes.css') }}">
+    <style>
+        .insc-choice-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 12000;
+        }
+
+        .insc-choice-card {
+            width: 100%;
+            max-width: 480px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 26px 24px 22px;
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+            text-align: center;
+            animation: inscChoiceIn 0.2s ease-out;
+        }
+
+        @keyframes inscChoiceIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .insc-choice-badge {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+        }
+
+        .insc-choice-card h3 {
+            margin: 0 0 6px;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .insc-choice-card p {
+            margin: 0 0 20px;
+            font-size: 0.9rem;
+            line-height: 1.45;
+            color: #64748b;
+        }
+
+        .insc-choice-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .insc-choice-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 120px;
+            padding: 18px 14px;
+            border-radius: 14px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+        }
+
+        .insc-choice-btn:active {
+            transform: scale(0.98);
+        }
+
+        .insc-choice-btn:focus-visible {
+            outline: 2px solid #0284c7;
+            outline-offset: 2px;
+        }
+
+        .insc-choice-btn.is-primary {
+            background: #0284c7;
+            border: 1px solid #0284c7;
+            color: #ffffff;
+            box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25);
+        }
+
+        .insc-choice-btn.is-primary:hover {
+            background: #0369a1;
+            border-color: #0369a1;
+            transform: translateY(-2px);
+        }
+
+        .insc-choice-btn.is-secondary {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #0f172a;
+        }
+
+        .insc-choice-btn.is-secondary:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            transform: translateY(-2px);
+        }
+
+        .insc-choice-btn-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .insc-choice-btn.is-primary .insc-choice-btn-icon {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+
+        .insc-choice-btn.is-secondary .insc-choice-btn-icon {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .insc-choice-btn-title {
+            font-size: 0.94rem;
+            font-weight: 800;
+            line-height: 1.25;
+        }
+
+        .insc-choice-btn-sub {
+            font-size: 0.76rem;
+            opacity: 0.85;
+            line-height: 1.3;
+        }
+
+        @media (max-width: 480px) {
+            .insc-choice-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .insc-choice-btn {
+                min-height: 92px;
+                flex-direction: row;
+                justify-content: flex-start;
+                text-align: left;
+                padding: 14px 16px;
+            }
+
+            .insc-choice-btn-text {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+            }
+        }
+    </style>
 </head>
 <body>
     <div id="insc-toast-container" class="insc-toast-container" aria-live="polite" aria-atomic="true"></div>
@@ -32,10 +201,11 @@
         {% else %}
         <nav class="insc-stepper" aria-label="Etapas da inscrição">
             <div class="step-pill active" id="pill-step-1"><span class="step-num">1</span><span class="step-label">Identificação</span></div>
-            <div class="step-pill" id="pill-step-2"><span class="step-num">2</span><span class="step-label">Vínculo e Dados</span></div>
-            <div class="step-pill" id="pill-step-3"><span class="step-num">3</span><span class="step-label">Documentos</span></div>
-            <div class="step-pill" id="pill-step-4"><span class="step-num">4</span><span class="step-label">Escolha do Kit</span></div>
-            <div class="step-pill" id="pill-step-5"><span class="step-num">5</span><span class="step-label">Confirmação</span></div>
+            <div class="step-pill" id="pill-step-2"><span class="step-num">2</span><span class="step-label">Vínculo</span></div>
+            <div class="step-pill" id="pill-step-3"><span class="step-num">3</span><span class="step-label">Dados</span></div>
+            <div class="step-pill" id="pill-step-4"><span class="step-num">4</span><span class="step-label">Documentos</span></div>
+            <div class="step-pill" id="pill-step-5"><span class="step-num">5</span><span class="step-label">Escolha do Kit</span></div>
+            <div class="step-pill" id="pill-step-6"><span class="step-num">6</span><span class="step-label">Confirmação</span></div>
         </nav>
 
         <div id="insc-alert-box" class="insc-alert hidden" role="alert"></div>
@@ -81,24 +251,38 @@
                 </section>
 
                 <section id="step-2" class="insc-card hidden">
-                    <h2 class="insc-card-title" id="step-2-titulo">Vínculo e Dados do Dependente</h2>
-                    <p class="insc-card-sub" id="step-2-subtitulo">Escolha o tipo de vínculo e preencha os dados escolares antes de anexar os documentos.</p>
+                    <h2 class="insc-card-title">Vínculo com o Dependente</h2>
+                    <p class="insc-card-sub">Selecione a categoria e o tipo de vínculo para definirmos exatamente os documentos necessários.</p>
 
                     <div class="insc-colab-box" id="resumo-colab-box"></div>
 
+                    <div id="bloco-fluxo-vinculo">
+                        <input type="hidden" id="dep-fluxo" value="A1">
+
+                        <div class="fluxo-selector-box">
+                            <div class="fluxo-selector-label">
+                                <span>Qual é o vínculo com a criança / dependente?</span>
+                                <span class="fluxo-ativo-pill" id="fluxo-ativo-badge">A1 selecionado</span>
+                            </div>
+                            <div class="fluxo-cat-grid" id="fluxo-cat-grid"></div>
+                            <div class="fluxo-sub-list" id="fluxo-sub-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="insc-actions">
+                        <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(1)">Voltar</button>
+                        <button type="button" id="btn-avancar-dados" class="btn-insc btn-insc-primary" onclick="avancarParaDados()">Continuar para Dados</button>
+                    </div>
+                </section>
+
+                <section id="step-3" class="insc-card hidden">
+                    <h2 class="insc-card-title" id="step-3-titulo">Dados do Dependente</h2>
+                    <p class="insc-card-sub" id="step-3-subtitulo">Preencha os dados pessoais e escolares antes de anexar os documentos.</p>
+
+                    <div class="insc-step-summary" id="resumo-fluxo-dados"></div>
+
                     <form id="form-dados-beneficiario" novalidate onsubmit="avancarParaDocumentos(event)">
                         <div id="bloco-dependente-campos">
-                            <input type="hidden" id="dep-fluxo" value="A1">
-
-                            <div class="fluxo-selector-box">
-                                <div class="fluxo-selector-label">
-                                    <span>Qual é o vínculo com a criança / dependente?</span>
-                                    <span class="fluxo-ativo-pill" id="fluxo-ativo-badge">A1 selecionado</span>
-                                </div>
-                                <div class="fluxo-cat-grid" id="fluxo-cat-grid"></div>
-                                <div class="fluxo-sub-list" id="fluxo-sub-list"></div>
-                            </div>
-
                             <div class="insc-grid">
                                 <div class="insc-field">
                                     <label for="dep-nome">Nome completo da criança / dependente</label>
@@ -140,13 +324,13 @@
                         </div>
 
                         <div class="insc-actions">
-                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(1)">Voltar</button>
+                            <button type="button" class="btn-insc btn-insc-secondary" onclick="voltarDeDados()">Voltar</button>
                             <button type="submit" id="btn-avancar-documentos" class="btn-insc btn-insc-primary">Continuar para Documentos</button>
                         </div>
                     </form>
                 </section>
 
-                <section id="step-3" class="insc-card hidden">
+                <section id="step-4" class="insc-card hidden">
                     <h2 class="insc-card-title">Envio de Documentos</h2>
                     <p class="insc-card-sub">Toque em cada card ou arraste o arquivo (PDF, JPG ou PNG). Quando anexado corretamente, o card ficará verde.</p>
 
@@ -165,15 +349,15 @@
                         </label>
 
                         <div class="insc-actions">
-                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(2)">Voltar</button>
+                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(3)">Voltar</button>
                             <button type="submit" id="btn-validar-beneficiario" class="btn-insc btn-insc-primary">Adicionar ao Carrinho</button>
                         </div>
                     </form>
                 </section>
 
-                <section id="step-4" class="insc-card hidden">
+                <section id="step-5" class="insc-card hidden">
                     <h2 class="insc-card-title">Escolha dos Kits Escolares</h2>
-                    <p class="insc-card-sub" id="step-4-subtitulo">Selecione o modelo desejado para cada beneficiário abaixo. Clique na lupa para ampliar a foto.</p>
+                    <p class="insc-card-sub" id="step-5-subtitulo">Selecione o modelo desejado para cada beneficiário abaixo. Clique na lupa para ampliar a foto.</p>
 
                     <div id="aviso-reserva-pos-aprovacao" class="insc-alert insc-alert-warn hidden">
                         No modo de sobras reais, o modelo escolhido é garantido somente após a aprovação do RH.
@@ -192,7 +376,7 @@
                     </div>
                 </section>
 
-                <section id="step-5" class="insc-card hidden">
+                <section id="step-6" class="insc-card hidden">
                     <div class="insc-success-box">
                         <div class="insc-success-icon" aria-hidden="true">
                             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -227,6 +411,49 @@
         </div>
         {% endif %}
     </main>
+
+    <div id="modal-pos-carrinho" class="insc-choice-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pos-carrinho">
+        <div class="insc-choice-card">
+            <div class="insc-choice-badge" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            </div>
+            <h3 id="titulo-modal-pos-carrinho">Dependente adicionado!</h3>
+            <p id="texto-modal-pos-carrinho">O que você deseja fazer agora?</p>
+
+            <div class="insc-choice-grid">
+                <button type="button" class="insc-choice-btn is-primary" onclick="escolherKitPeloModal()">
+                    <span class="insc-choice-btn-icon" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <path d="M16 10a4 4 0 0 1-8 0"></path>
+                        </svg>
+                    </span>
+                    <span class="insc-choice-btn-text">
+                        <span class="insc-choice-btn-title">Escolher kit</span>
+                        <span class="insc-choice-btn-sub">Ir para a seleção de modelos</span>
+                    </span>
+                </button>
+
+                <button type="button" class="insc-choice-btn is-secondary" onclick="adicionarOutroDependentePeloModal()">
+                    <span class="insc-choice-btn-icon" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="8.5" cy="7" r="4"></circle>
+                            <line x1="20" y1="8" x2="20" y2="14"></line>
+                            <line x1="23" y1="11" x2="17" y2="11"></line>
+                        </svg>
+                    </span>
+                    <span class="insc-choice-btn-text">
+                        <span class="insc-choice-btn-title">Adicionar outro dependente</span>
+                        <span class="insc-choice-btn-sub">Cadastrar mais uma criança</span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
 
     <div id="modal-zoom-kit" class="insc-lightbox-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="zoom-kit-titulo" onclick="fecharZoomPorBackdrop(event)">
         <div class="insc-lightbox-card">
@@ -384,6 +611,38 @@
             codigoKit: ""
         };
 
+        function abrirModalPosCarrinho(nomeDependente) {
+            const modal = document.getElementById("modal-pos-carrinho");
+            const texto = document.getElementById("texto-modal-pos-carrinho");
+            if (!modal) return;
+            if (texto) {
+                const total = estado.carrinho.length;
+                texto.textContent = `${nomeDependente} foi adicionado(a) ao carrinho (${total} no total). O que você deseja fazer agora?`;
+            }
+            modal.classList.remove("hidden");
+            document.body.style.overflow = "hidden";
+        }
+
+        function fecharModalPosCarrinho() {
+            const modal = document.getElementById("modal-pos-carrinho");
+            if (!modal) return;
+            modal.classList.add("hidden");
+            const zoomAberto = document.getElementById("modal-zoom-kit");
+            if (!zoomAberto || zoomAberto.classList.contains("hidden")) {
+                document.body.style.overflow = "";
+            }
+        }
+
+        async function escolherKitPeloModal() {
+            fecharModalPosCarrinho();
+            await irParaEscolhaDosKits();
+        }
+
+        function adicionarOutroDependentePeloModal() {
+            fecharModalPosCarrinho();
+            novoDependenteNoFormulario();
+        }
+
         function escaparHtml(valor) {
             return String(valor || '')
                 .replace(/&/g, '&amp;')
@@ -512,6 +771,39 @@
             renderizarSeletorFluxo();
         }
 
+        function atualizarResumoFluxoNoStepDados() {
+            const resumoFluxo = document.getElementById("resumo-fluxo-dados");
+            if (!resumoFluxo) return;
+
+            if (estado.isJovem) {
+                resumoFluxo.innerHTML = `
+                    <div>
+                        <strong>${escaparHtml(estado.colaborador ? estado.colaborador.nome : '')}</strong>
+                        <span>Perfil: Jovem Aprendiz • Declaração Escolar obrigatória</span>
+                    </div>
+                `;
+                return;
+            }
+
+            const fluxoCodigo = document.getElementById("dep-fluxo").value || "A1";
+            resumoFluxo.innerHTML = `
+                <div>
+                    <strong>Vínculo selecionado: ${escaparHtml(fluxoCodigo === 'ESTAGIARIO' ? 'Estagiário' : fluxoCodigo)}</strong>
+                    <span>${escaparHtml(NOMES_FLUXO_LEGADO[fluxoCodigo] || fluxoCodigo)}</span>
+                </div>
+                <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(2)">Alterar vínculo</button>
+            `;
+        }
+
+        function avancarParaDados() {
+            atualizarResumoFluxoNoStepDados();
+            irParaPasso(3);
+        }
+
+        function voltarDeDados() {
+            irParaPasso(estado.isJovem ? 1 : 2);
+        }
+
         function mostrarToast(msg, tipo = "info", titulo = "") {
             const container = document.getElementById("insc-toast-container");
             if (!container) return;
@@ -604,7 +896,7 @@
             limparAlerta();
             limparErrosVisuais();
             estado.passoAtual = numero;
-            for (let i = 1; i <= 5; i++) {
+            for (let i = 1; i <= 6; i++) {
                 const sec = document.getElementById(`step-${i}`);
                 const pill = document.getElementById(`pill-step-${i}`);
                 if (sec) sec.classList.toggle("hidden", i !== numero);
@@ -616,7 +908,7 @@
             }
             const sidebar = document.getElementById("sidebar-carrinho");
             if (sidebar) {
-                const mostrarSidebar = estado.colaborador && !estado.isJovem && (numero === 2 || numero === 3 || numero === 4);
+                const mostrarSidebar = estado.colaborador && !estado.isJovem && numero >= 2 && numero <= 5;
                 sidebar.classList.toggle("hidden", !mostrarSidebar);
             }
             atualizarSidebar();
@@ -657,8 +949,8 @@
                 </div>
             `).join('')}</div>`;
 
-            btnAddMais.classList.toggle("hidden", estado.passoAtual === 2 || estado.passoAtual === 3);
-            btnIrKits.classList.toggle("hidden", estado.passoAtual === 4);
+            btnAddMais.classList.toggle("hidden", estado.passoAtual === 2 || estado.passoAtual === 3 || estado.passoAtual === 4);
+            btnIrKits.classList.toggle("hidden", estado.passoAtual === 5);
         }
 
         function removerDoCarrinho(index) {
@@ -668,7 +960,7 @@
             if (removido) {
                 mostrarToast(`${removido.nome_filho} removido(a) do carrinho.`, "info");
             }
-            if (estado.passoAtual === 4) {
+            if (estado.passoAtual === 5) {
                 if (estado.carrinho.length === 0) {
                     irParaPasso(2);
                 } else {
@@ -687,7 +979,7 @@
             if (hiddenFluxo) hiddenFluxo.value = "A1";
             renderizarSeletorFluxo();
             atualizarAnosEscolares();
-            irParaPasso(2);
+            irParaPasso(estado.isJovem ? 3 : 2);
         }
 
         function renderizarDropzones() {
@@ -858,17 +1150,19 @@
                 if (estado.isJovem) {
                     blocoDep.classList.add("hidden");
                     btnBenef.textContent = "Continuar para Kit";
-                    document.getElementById("step-2-titulo").textContent = "Dados do Jovem Aprendiz";
-                    document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
+                    document.getElementById("step-3-titulo").textContent = "Dados do Jovem Aprendiz";
+                    document.getElementById("step-3-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
+                    atualizarResumoFluxoNoStepDados();
+                    irParaPasso(3);
                 } else {
                     blocoDep.classList.remove("hidden");
                     btnBenef.textContent = "Adicionar ao Carrinho";
-                    document.getElementById("step-2-titulo").textContent = "Vínculo e Dados do Dependente";
-                    document.getElementById("step-2-subtitulo").textContent = "Escolha o tipo de vínculo e preencha os dados escolares antes de anexar os documentos.";
+                    document.getElementById("step-3-titulo").textContent = "Dados do Dependente";
+                    document.getElementById("step-3-subtitulo").textContent = "Preencha os dados pessoais e escolares antes de anexar os documentos.";
                     renderizarSeletorFluxo();
+                    irParaPasso(2);
                 }
 
-                irParaPasso(2);
                 mostrarToast(`Bem-vindo(a), ${data.colaborador.nome}!`, "success", "Identificação confirmada");
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao validar seus dados.", "error");
@@ -966,11 +1260,11 @@
                         <strong>${escaparHtml(nomeFilho)}</strong>
                         <span>${escaparHtml(escolaridade)} • ${escaparHtml(anoEl.value)} • Fluxo ${escaparHtml(fluxoCodigo)}</span>
                     </div>
-                    <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(2)">Editar dados</button>
+                    <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(3)">Editar dados</button>
                 `;
 
                 renderizarDropzones();
-                irParaPasso(3);
+                irParaPasso(4);
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao validar os dados.", "error");
             } finally {
@@ -984,7 +1278,7 @@
             limparErrosVisuais();
 
             if (!estado.beneficiarioEmEdicao) {
-                irParaPasso(2);
+                irParaPasso(3);
                 return;
             }
 
@@ -1050,8 +1344,8 @@
                     document.getElementById("dep-fluxo").value = "A1";
                     renderizarSeletorFluxo();
                     atualizarAnosEscolares();
-                    irParaPasso(2);
-                    mostrarToast(`${novoItem.nome_filho} adicionado(a) ao carrinho! Adicione outro dependente ou clique em "Escolher Kits".`, "success", "Dependente adicionado");
+                    atualizarSidebar();
+                    abrirModalPosCarrinho(novoItem.nome_filho);
                 }
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao enviar documentos.", "error");
@@ -1074,12 +1368,12 @@
                 }
 
                 document.getElementById("aviso-reserva-pos-aprovacao").classList.toggle("hidden", !algumModoEstoque);
-                document.getElementById("step-4-subtitulo").textContent = algumModoEstoque
+                document.getElementById("step-5-subtitulo").textContent = algumModoEstoque
                     ? "Exibindo apenas modelos com sobra disponível. Clique na lupa para ampliar a foto."
                     : "Escolha qualquer modelo ativo para cada dependente (modo pré-compra). Clique na lupa para ampliar a foto.";
 
                 renderizarBlocosEscolhaKits();
-                irParaPasso(4);
+                irParaPasso(5);
             } catch (err) {
                 mostrarAlerta(err.message || "Erro ao carregar catálogo de kits.", "error");
             }
@@ -1152,7 +1446,10 @@
         function fecharZoomKit() {
             document.getElementById("modal-zoom-kit").classList.add("hidden");
             document.getElementById("zoom-kit-img").src = "";
-            document.body.style.overflow = "";
+            const modalPos = document.getElementById("modal-pos-carrinho");
+            if (!modalPos || modalPos.classList.contains("hidden")) {
+                document.body.style.overflow = "";
+            }
         }
 
         function fecharZoomPorBackdrop(event) {
@@ -1171,6 +1468,11 @@
 
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
+                const modalPos = document.getElementById("modal-pos-carrinho");
+                if (modalPos && !modalPos.classList.contains("hidden")) {
+                    adicionarOutroDependentePeloModal();
+                    return;
+                }
                 const modal = document.getElementById("modal-zoom-kit");
                 if (modal && !modal.classList.contains("hidden")) {
                     fecharZoomKit();
@@ -1236,7 +1538,7 @@
                     texto.textContent = "Seu QR Code de retirada já está disponível para consulta e apresentação no balcão.";
                 }
 
-                irParaPasso(5);
+                irParaPasso(6);
                 mostrarToast("Sua inscrição foi registrada com sucesso.", "success", "Inscrição concluída");
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao finalizar inscrição.", "error");
