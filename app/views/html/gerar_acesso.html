@@ -3,189 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestão de Acessos</title>
+    <title>Gestão de Acessos — Kit Escolar</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/cartao_retirada.css') }}">
-    <style>
-        .main-container {
-            max-width: 960px !important;
-            width: 95% !important;
-            margin: 15px auto !important;
-            padding-bottom: 90px !important;
-        }
-
-        .tabs-header {
-            display: flex;
-            gap: 12px;
-            margin-top: 16px;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 10px;
-        }
-
-        .tab-btn {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            padding: 10px 18px;
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: #475569;
-            cursor: pointer;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: all 0.2s ease;
-        }
-
-        .tab-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
-
-        .tab-btn.active {
-            background: #0284c7;
-            color: #ffffff;
-            border-color: #0284c7;
-            box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
-        }
-
-        .section-box {
-            background: #ffffff;
-            padding: 24px;
-            border-radius: 16px;
-            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05);
-            border: 1px solid #e2e8f0;
-        }
-
-        .hidden-tab { display: none !important; }
-
-        .form-group { margin-bottom: 16px; }
-        .form-group label { display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
-        .form-group input, .form-group select {
-            width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid #cbd5e1; outline: none; font-size: 0.9rem; box-sizing: border-box; background: #ffffff; transition: all 0.2s ease;
-        }
-        .form-group input:focus, .form-group select:focus {
-            border-color: #0284c7;
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
-        }
-
-        .table-responsive { width: 100%; overflow-x: auto; margin-top: 10px; }
-        table { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-size: 0.9rem; }
-        th { padding: 8px 14px; text-align: left; color: #64748b; font-weight: 700; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.8px; border-bottom: 1px solid #f1f5f9; }
-        td { padding: 14px; text-align: left; vertical-align: middle; background: #ffffff; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
-
-        .badge-perfil { padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.7rem; letter-spacing: 0.4px; display: inline-block; }
-        .badge-ADMIN { background: #fee2e2; color: #991b1b; }
-        .badge-OPERADOR { background: #e0f2fe; color: #0369a1; }
-        
-        .badge-protected {
-            background: #f8fafc;
-            color: #64748b;
-            padding: 5px 12px;
-            border-radius: 8px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            border: 1px solid #cbd5e1;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        /* BOTÕES DE AÇÃO COM SVG VETORIZADO (PADRÃO DO SITE) */
-        .action-btns-group {
-            display: flex;
-            gap: 6px;
-            justify-content: flex-end;
-            align-items: center;
-        }
-
-        .btn-acao-admin {
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            border: 1px solid transparent;
-            transition: all 0.2s ease;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-            text-decoration: none;
-        }
-        .btn-acao-admin svg {
-            width: 13px;
-            height: 13px;
-            flex-shrink: 0;
-        }
-
-        .btn-edit-usuario {
-            background: #fffbeb;
-            color: #b45309;
-            border-color: #fde68a;
-        }
-        .btn-edit-usuario:hover {
-            background: #fef3c7;
-            border-color: #f59e0b;
-        }
-
-        .btn-delete-usuario {
-            background: #fef2f2;
-            color: #b91c1c;
-            border-color: #fecaca;
-        }
-        .btn-delete-usuario:hover {
-            background: #fee2e2;
-            border-color: #ef4444;
-        }
-
-        .form-actions { display: flex; gap: 10px; margin-top: 24px; }
-
-        /* MODAL DE CONFIRMAÇÃO DE SENHA COM NOTIFICAÇÃO INTERNA */
-        .modal-overlay {
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(15, 23, 42, 0.6);
-            backdrop-filter: blur(4px);
-            display: flex; align-items: center; justify-content: center;
-            z-index: 10000;
-        }
-        .modal-box {
-            background: #ffffff;
-            padding: 24px;
-            border-radius: 14px;
-            width: 90%;
-            max-width: 420px;
-            box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1);
-            position: relative;
-            border: 1px solid #e2e8f0;
-        }
-        .modal-alert {
-            padding: 8px 12px;
-            border-radius: 6px;
-            font-size: 0.82rem;
-            font-weight: 600;
-            margin-bottom: 12px;
-            display: none;
-        }
-        .modal-alert-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-
-        .btn-voltar-modal {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            color: #334155;
-            padding: 9px 14px;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .btn-voltar-modal:hover { background: #f1f5f9; }
-        .hidden { display: none !important; }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/gestao_perfis.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/convite.css') }}">
 </head>
 <body>
-    <div class="main-container">
+    <div id="ac-toast-container" class="ac-toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="ac-main-container">
         <header class="app-header">
             <div class="header-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="8.5" cy="7" r="4"></circle>
                     <line x1="20" y1="8" x2="20" y2="14"></line>
@@ -193,332 +22,1081 @@
                 </svg>
             </div>
             <div>
-                <h2>Gestão de Acessos</h2>
-                <p>Gerenciamento de usuários e privilégios do sistema</p>
+                <h2>Gestão de Acessos e Perfis</h2>
+                <p>Gerencie usuários, perfis personalizados por permissão e convites por hash</p>
             </div>
         </header>
 
-        <!-- Controle de Abas -->
-        <div class="tabs-header">
-            <button class="tab-btn active" id="btn-tab-exibir" onclick="alternarAba('aba-exibir')">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                Exibir Usuários
+        <nav class="ac-tabs-header" aria-label="Abas de gestão de acessos">
+            <button type="button" class="ac-tab-btn active" id="btn-tab-usuarios" onclick="alternarAbaPrincipal('usuarios')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                Usuários Vinculados
             </button>
-            <button class="tab-btn" id="btn-tab-adicionar" onclick="alternarAba('aba-adicionar')">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                + Adicionar Usuário
+
+            <button type="button" class="ac-tab-btn" id="btn-tab-perfis" onclick="alternarAbaPrincipal('perfis')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                Perfis Personalizados
             </button>
-        </div>
 
-        <div id="alert-msg" class="alert-banner hidden"></div>
+            <button type="button" class="ac-tab-btn" id="btn-tab-convites" onclick="alternarAbaPrincipal('convites')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                    <polyline points="22,6 12,13 2,6"></polyline>
+                </svg>
+                Convites
+            </button>
+        </nav>
 
-        <!-- ABA 1: Tabela de Usuários -->
-        <div id="aba-exibir" class="section-box">
-            <h3 style="margin-bottom: 12px; color: #1e293b; font-size: 1.1rem;">Usuários Cadastrados</h3>
-            <div class="table-responsive">
-                <table>
+        <section id="pane-usuarios" class="ac-panel">
+            <div class="ac-panel-header">
+                <div>
+                    <h3 class="ac-panel-title">Usuários do Sistema</h3>
+                    <p class="ac-panel-sub">Altere o perfil de acesso, redefina a senha ou bloqueie contas</p>
+                </div>
+                <button type="button" id="btn-atualizar-usuarios" class="ac-btn ac-btn-outline" onclick="carregarUsuarios()">Atualizar</button>
+            </div>
+
+            <div class="ac-filters-row">
+                <input type="text" id="filtro-usuarios" class="ac-input ac-search-input" placeholder="Buscar crachá, nome, e-mail ou perfil..." oninput="filtrarTabelaUsuarios()">
+            </div>
+
+            <div class="ac-table-wrapper">
+                <table class="ac-table">
                     <thead>
                         <tr>
-                            <th>Nome</th>
+                            <th style="width: 100px;">Crachá</th>
+                            <th>Usuário</th>
                             <th>E-mail</th>
-                            <th>Perfil</th>
-                            <th style="text-align: right;">Ações</th>
+                            <th style="width: 190px;">Perfil de Acesso</th>
+                            <th style="width: 120px;">Status</th>
+                            <th style="width: 140px; text-align: right;">Ações</th>
                         </tr>
                     </thead>
-                    <tbody id="tabela-usuarios">
-                        <tr><td colspan="4">Carregando usuários...</td></tr>
+                    <tbody id="tbody-usuarios">
+                        <tr><td colspan="6" style="text-align:center; color:#64748b;">Carregando usuários...</td></tr>
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
 
-        <!-- ABA 2: Formulário de Cadastro/Edição -->
-        <div id="aba-adicionar" class="section-box hidden-tab">
-            <h3 id="form-titulo" style="margin-bottom: 16px; color: #1e293b; font-size: 1.1rem;">Novo Usuário</h3>
-            <form id="form-usuario">
-                <input type="hidden" id="edit-id" value="" />
+        <section id="pane-perfis" class="ac-panel ac-hidden">
+            <div class="ac-panel-header">
+                <div>
+                    <h3 class="ac-panel-title">Perfis Personalizados</h3>
+                    <p class="ac-panel-sub">Defina exatamente quais telas e botões cada perfil poderá acessar</p>
+                </div>
+                <button type="button" class="ac-btn ac-btn-success" onclick="abrirModalPerfilAcesso()">+ Novo Perfil Personalizado</button>
+            </div>
 
-                <div class="form-group">
-                    <label>Nome Completo</label>
-                    <input type="text" id="nome" required placeholder="Ex: Jhonatan Chavez" />
+            <div id="grid-perfis-personalizados" class="perfis-grid">
+                <div style="color:#64748b; font-size:0.88rem;">Carregando perfis...</div>
+            </div>
+        </section>
+
+        <section id="pane-convites" class="ac-panel ac-hidden">
+            <div class="ac-panel-header">
+                <div>
+                    <h3 class="ac-panel-title">Novo Convite por Hash</h3>
+                    <p class="ac-panel-sub">Exclusivo para colaboradores com crachá válido na base de RH</p>
                 </div>
-                <div class="form-group">
-                    <label>E-mail Corporativo</label>
-                    <input type="email" id="email" required placeholder="Jhonatan@funfarme.com.br" />
+                <button type="button" class="ac-btn ac-btn-outline" onclick="abrirModalHistoricoConvites()">Histórico</button>
+            </div>
+
+            <div class="stepper-bar" role="navigation" aria-label="Etapas do convite">
+                <div class="step-item active" id="step-ind-1">
+                    <div class="step-circle">1</div>
+                    <span class="step-title">Identificação &amp; Perfil</span>
                 </div>
-                <div class="form-group">
-                    <label id="label-senha">Senha de Acesso</label>
-                    <input type="password" id="senha" placeholder="••••••••" />
+                <div class="step-divider"></div>
+                <div class="step-item" id="step-ind-2">
+                    <div class="step-circle">2</div>
+                    <span class="step-title">Conferência</span>
                 </div>
-                <div class="form-group">
-                    <label>Perfil de Acesso</label>
-                    <select id="perfil">
-                        <option value="OPERADOR">Operador</option>
-                        <option value="ADMIN">Administrador</option>
-                    </select>
+                <div class="step-divider"></div>
+                <div class="step-item" id="step-ind-3">
+                    <div class="step-circle">3</div>
+                    <span class="step-title">Confirmação</span>
+                </div>
+            </div>
+
+            <div id="step-pane-1" class="step-pane active">
+                <div class="conv-form-grid">
+                    <div class="ac-field-group">
+                        <label for="conv-cracha">Crachá *</label>
+                        <input type="text" id="conv-cracha" class="ac-input" inputmode="numeric" placeholder="Ex: 12345" oninput="ocultarAlertaDuplicado()" onkeydown="if(event.key==='Enter'){event.preventDefault();validarEAvancarConvite();}">
+                    </div>
+                    <div class="ac-field-group">
+                        <label for="conv-email">E-mail de Envio *</label>
+                        <input type="email" id="conv-email" class="ac-input" placeholder="colaborador@funfarme.com.br" onkeydown="if(event.key==='Enter'){event.preventDefault();validarEAvancarConvite();}">
+                    </div>
+                    <div class="ac-field-group">
+                        <label for="conv-perfil-id">Perfil de Acesso *</label>
+                        <select id="conv-perfil-id" class="ac-select">
+                            <option value="">Carregando perfis...</option>
+                        </select>
+                    </div>
+                    <div class="ac-field-group">
+                        <label for="conv-validade">Validade</label>
+                        <select id="conv-validade" class="ac-select">
+                            <option value="3">3 dias</option>
+                            <option value="7" selected>7 dias</option>
+                            <option value="15">15 dias</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div class="form-actions">
-                    <button type="submit" id="btn-salvar-user" class="btn btn-entregar" style="flex: 1; padding: 11px;">Salvar Usuário</button>
-                    <button type="button" id="btn-cancelar-edit" class="btn btn-secondary hidden" style="padding: 11px;" onclick="resetarFormulario(); alternarAba('aba-exibir');">Cancelar</button>
+                <div id="alerta-convite-duplicado" class="alerta-duplicado-box">
+                    <span id="lbl-alerta-duplicado">Já existe uma hash disponível para este crachá.</span>
+                    <button type="button" class="ac-btn ac-btn-danger ac-btn-sm" onclick="abrirModalHistoricoConvites(document.getElementById('conv-cracha').value.trim())">Gerenciar no Histórico</button>
+                </div>
+
+                <div class="step-actions" style="justify-content: flex-end;">
+                    <button type="button" id="btn-conv-step1-next" class="ac-btn ac-btn-primary" onclick="validarEAvancarConvite()">Validar Crachá e Conferir</button>
+                </div>
+            </div>
+
+            <div id="step-pane-2" class="step-pane">
+                <div class="colab-pill-banner">
+                    <span id="lbl-colab-validado">--</span>
+                </div>
+
+                <div class="review-card">
+                    <div class="review-row">
+                        <span class="review-label">Colaborador</span>
+                        <span class="review-value is-primary" id="rev-colaborador">--</span>
+                    </div>
+                    <div class="review-row">
+                        <span class="review-label">Cargo / Filial</span>
+                        <span class="review-value" id="rev-cargo-filial">--</span>
+                    </div>
+                    <div class="review-row">
+                        <span class="review-label">Perfil de Acesso</span>
+                        <span class="review-value" id="rev-perfil-nome">--</span>
+                    </div>
+                    <div class="review-row">
+                        <span class="review-label">E-mail de Destino</span>
+                        <span class="review-value" id="rev-email">--</span>
+                    </div>
+                    <div class="review-row">
+                        <span class="review-label">Validade</span>
+                        <span class="review-value" id="rev-validade">--</span>
+                    </div>
+                </div>
+
+                <div class="step-actions">
+                    <button type="button" id="btn-conv-voltar" class="ac-btn ac-btn-secondary" onclick="irParaStepConvite(1)">Voltar</button>
+                    <button type="button" id="btn-gerar-convite" class="ac-btn ac-btn-success" onclick="submeterConvite()">Gerar Hash e Enviar</button>
+                </div>
+            </div>
+
+            <div id="step-pane-3" class="step-pane">
+                <div id="step-final-card" class="step-final-card status-ok">
+                    <div class="step-final-icon" id="step-final-icon"></div>
+                    <h4 class="step-final-title" id="step-final-titulo">Hash Gerada com Sucesso!</h4>
+                    <p class="step-final-desc" id="step-final-desc">--</p>
+                    <div id="step-final-erro" class="step-final-erro"></div>
+                    <div class="step-hash-box">
+                        <span class="codigo-destaque" id="lbl-codigo-hash">--------</span>
+                        <button type="button" class="ac-btn ac-btn-primary ac-btn-sm" onclick="copiarHash()">Copiar Hash</button>
+                    </div>
+                </div>
+
+                <div class="step-actions" style="justify-content: flex-end;">
+                    <button type="button" class="ac-btn ac-btn-outline" onclick="abrirModalHistoricoConvites()">Ver Histórico</button>
+                    <button type="button" class="ac-btn ac-btn-primary" onclick="resetarStepperConvite()">Novo Convite</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="modal-crud-perfil" class="ac-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-pa-titulo" onclick="fecharModalPorBackdrop(event, 'modal-crud-perfil')">
+        <div class="ac-modal-card modal-lg">
+            <div class="ac-modal-header">
+                <div>
+                    <h3 id="modal-pa-titulo">Novo Perfil Personalizado</h3>
+                    <div class="ac-modal-info">Marque os botões e telas que este perfil poderá acessar</div>
+                </div>
+                <button type="button" class="ac-btn ac-btn-secondary ac-btn-sm" onclick="fecharModal('modal-crud-perfil')">Fechar</button>
+            </div>
+
+            <form onsubmit="salvarPerfilAcesso(event)" class="ac-modal-body" style="display:flex; flex-direction:column; gap:14px;">
+                <input type="hidden" id="pa-id">
+
+                <div class="ac-form-grid-2">
+                    <div class="ac-field-group">
+                        <label for="pa-nome">Nome do Perfil *</label>
+                        <input type="text" id="pa-nome" class="ac-input" required minlength="3" placeholder="Ex: Auditor RH">
+                    </div>
+                    <div class="ac-field-group">
+                        <label for="pa-descricao">Descrição (opcional)</label>
+                        <input type="text" id="pa-descricao" class="ac-input" placeholder="Ex: Acesso ao estoque e revisão de inscrições">
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span style="font-size:0.84rem; font-weight:800; color:#0f172a;">
+                        Permissões liberadas (<strong id="pa-contador-perms" style="color:#059669;">0</strong> selecionadas)
+                    </span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="ac-btn ac-btn-outline ac-btn-sm" onclick="marcarTodasPermissoes(true)">Marcar Todas</button>
+                        <button type="button" class="ac-btn ac-btn-secondary ac-btn-sm" onclick="marcarTodasPermissoes(false)">Desmarcar Todas</button>
+                    </div>
+                </div>
+
+                <div id="pa-grupos-permissoes" style="display:flex; flex-direction:column; gap:10px;"></div>
+
+                <div class="ac-modal-actions">
+                    <button type="button" class="ac-btn ac-btn-secondary" onclick="fecharModal('modal-crud-perfil')">Cancelar</button>
+                    <button type="submit" id="btn-salvar-pa" class="ac-btn ac-btn-success">Salvar Perfil</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- MODAL DE CONFIRMAÇÃO DE SENHA DO ADMIN -->
-    <div id="modal-confirmar-senha" class="modal-overlay hidden">
-        <div class="modal-box">
-            <h3 style="color: #0f172a; margin-bottom: 6px;" id="senha-modal-titulo">Autenticação de Segurança</h3>
-            <p style="font-size: 0.83rem; color: #64748b; margin-bottom: 12px;" id="senha-modal-subtitulo">Confirme sua senha de Administrador para prosseguir com esta ação.</p>
-            
-            <div id="modal-alert-msg" class="modal-alert modal-alert-danger"></div>
+    <div id="modal-excluir-perfil" class="ac-modal-backdrop" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-excluir-perfil')">
+        <div class="ac-modal-card">
+            <div class="ac-modal-header">
+                <div>
+                    <h3>Excluir Perfil Personalizado</h3>
+                    <div class="ac-modal-info">Esta ação não pode ser desfeita</div>
+                </div>
+                <button type="button" class="ac-btn ac-btn-secondary ac-btn-sm" onclick="fecharModal('modal-excluir-perfil')">Fechar</button>
+            </div>
+            <p id="texto-excluir-perfil" style="font-size:0.9rem; color:#334155; margin:0;"></p>
+            <div class="ac-modal-actions">
+                <button type="button" class="ac-btn ac-btn-secondary" onclick="fecharModal('modal-excluir-perfil')">Cancelar</button>
+                <button type="button" id="btn-confirmar-excluir-perfil" class="ac-btn ac-btn-danger" onclick="confirmarExclusaoPerfil()">Sim, Excluir</button>
+            </div>
+        </div>
+    </div>
 
-            <div style="margin-bottom: 16px;">
-                <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #475569; margin-bottom: 4px;">Senha do Usuário Logado</label>
-                <input type="password" id="modal-input-senha" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.9rem; outline: none; box-sizing: border-box;" placeholder="••••••••" onkeydown="if(event.key==='Enter') executarAcaoComSenha();" />
+    <div id="modal-editar-perfil-usuario" class="ac-modal-backdrop" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-editar-perfil-usuario')">
+        <div class="ac-modal-card modal-md">
+            <div class="ac-modal-header">
+                <div>
+                    <h3>Alterar Perfil de Acesso</h3>
+                    <div class="ac-modal-info" id="edit-priv-subtitulo">--</div>
+                </div>
+                <button type="button" class="ac-btn ac-btn-secondary ac-btn-sm" onclick="fecharModal('modal-editar-perfil-usuario')">Fechar</button>
+            </div>
+            <input type="hidden" id="edit-priv-usuario-id">
+            <input type="hidden" id="edit-priv-perfil-id">
+            <div id="grid-selecao-perfil-usuario" class="role-option-grid"></div>
+            <div class="ac-modal-actions">
+                <button type="button" class="ac-btn ac-btn-secondary" onclick="fecharModal('modal-editar-perfil-usuario')">Cancelar</button>
+                <button type="button" id="btn-salvar-edit-priv" class="ac-btn ac-btn-primary" onclick="salvarPerfilUsuario()">Salvar Perfil</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-editar-senha" class="ac-modal-backdrop" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-editar-senha')">
+        <div class="ac-modal-card">
+            <div class="ac-modal-header">
+                <div>
+                    <h3>Alterar Senha</h3>
+                    <div class="ac-modal-info" id="edit-senha-subtitulo">--</div>
+                </div>
+                <button type="button" class="ac-btn ac-btn-secondary ac-btn-sm" onclick="fecharModal('modal-editar-senha')">Fechar</button>
+            </div>
+            <form onsubmit="salvarNovaSenha(event)" style="display:flex; flex-direction:column; gap:12px;">
+                <input type="hidden" id="edit-senha-usuario-id">
+                <div class="ac-field-group">
+                    <label for="edit-nova-senha">Nova Senha *</label>
+                    <input type="password" id="edit-nova-senha" class="ac-input" required minlength="6" placeholder="Mínimo 6 caracteres">
+                </div>
+                <div class="ac-field-group">
+                    <label for="edit-confirma-senha">Confirmar Nova Senha *</label>
+                    <input type="password" id="edit-confirma-senha" class="ac-input" required minlength="6" placeholder="Repita a nova senha">
+                </div>
+                <div class="ac-modal-actions">
+                    <button type="button" class="ac-btn ac-btn-secondary" onclick="fecharModal('modal-editar-senha')">Cancelar</button>
+                    <button type="submit" id="btn-salvar-edit-senha" class="ac-btn ac-btn-success">Salvar Senha</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-historico-convites" class="ac-modal-backdrop" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-historico-convites')">
+        <div class="ac-modal-card modal-lg">
+            <div class="ac-modal-header">
+                <div>
+                    <h3>Histórico de Convites</h3>
+                    <div class="ac-modal-info">Reenvie ou remova hashes pendentes e expiradas</div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <input type="text" id="filtro-hist-convites" class="ac-input" style="max-width:240px; min-height:36px; padding:6px 10px; font-size:0.82rem;" placeholder="Buscar crachá, nome, perfil..." oninput="filtrarHistoricoConvites()">
+                    <button type="button" class="ac-btn ac-btn-secondary ac-btn-sm" onclick="fecharModal('modal-historico-convites')">Fechar</button>
+                </div>
             </div>
 
-            <div style="display: flex; gap: 8px; justify-content: flex-end;">
-                <button type="button" class="btn-voltar-modal" onclick="fecharModalSenha()">Cancelar</button>
-                <button type="button" class="btn-acao-admin btn-delete-usuario" style="padding: 9px 16px;" onclick="executarAcaoComSenha()">Confirmar Ação</button>
+            <div class="ac-modal-body ac-table-wrapper">
+                <table class="ac-table">
+                    <thead>
+                        <tr>
+                            <th>Crachá</th>
+                            <th>Colaborador</th>
+                            <th>Perfil</th>
+                            <th>E-mail</th>
+                            <th>Status</th>
+                            <th>Expira em</th>
+                            <th style="text-align:right;">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-convites">
+                        <tr><td colspan="7" style="text-align:center; color:#64748b;">Carregando convites...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-remover-convite" class="ac-modal-backdrop" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-remover-convite')">
+        <div class="ac-modal-card">
+            <div class="ac-modal-header">
+                <div>
+                    <h3>Remover Hash de Convite</h3>
+                    <div class="ac-modal-info">O código de ativação será invalidado imediatamente</div>
+                </div>
+                <button type="button" class="ac-btn ac-btn-secondary ac-btn-sm" onclick="fecharModal('modal-remover-convite')">Fechar</button>
+            </div>
+            <p id="texto-remover-convite" style="font-size:0.9rem; color:#334155; margin:0;"></p>
+            <div class="ac-modal-actions">
+                <button type="button" class="ac-btn ac-btn-secondary" onclick="fecharModal('modal-remover-convite')">Cancelar</button>
+                <button type="button" id="btn-confirmar-remover-convite" class="ac-btn ac-btn-danger" onclick="confirmarRemocaoConvite()">Sim, Remover</button>
             </div>
         </div>
     </div>
 
     <script>
-        const EMAIL_MASTER = 'admin@funfarme.com.br';
-        let acaoPendenteCallback = null;
+        let usuariosCache = [];
+        let usuarioLogadoId = null;
+        let perfisCache = [];
+        let catalogoPermissoesCache = [];
+        let convitesCache = [];
+        let colaboradorValidado = null;
+        let perfilIdParaExcluir = null;
+        let conviteIdParaRemover = null;
 
-        document.addEventListener("DOMContentLoaded", () => {
-            carregarUsuarios();
+        function escaparHtml(valor) {
+            return String(valor ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
 
-            document.getElementById("form-usuario").addEventListener("submit", (e) => {
-                e.preventDefault();
-                const editId = document.getElementById("edit-id").value;
+        function normalizarTexto(str) {
+            return String(str || "")
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toLowerCase()
+                .replace(/\s+/g, " ")
+                .trim();
+        }
 
-                if (editId) {
-                    abrirModalSenha(
-                        "Confirmar Alteração de Usuário",
-                        "Insira sua senha de Administrador para aplicar as alterações neste usuário.",
-                        submeterFormularioUsuario
-                    );
-                } else {
-                    submeterFormularioUsuario();
-                }
-            });
+        function mostrarToast(msg, isError = false) {
+            const container = document.getElementById("ac-toast-container");
+            if (!container) return;
+            const toast = document.createElement("div");
+            toast.className = `ac-toast${isError ? " is-error" : ""}`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), isError ? 5200 : 3600);
+        }
+
+        function abrirModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add("open");
+        }
+
+        function fecharModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove("open");
+        }
+
+        function fecharModalPorBackdrop(event, id) {
+            if (event.target.id === id) fecharModal(id);
+        }
+
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest(".perfil-action-menu")) fecharTodosDropdowns();
+        });
+        window.addEventListener("scroll", fecharTodosDropdowns, true);
+        window.addEventListener("resize", fecharTodosDropdowns);
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key !== "Escape") return;
+            fecharTodosDropdowns();
+            document.querySelectorAll(".ac-modal-backdrop.open").forEach(m => m.classList.remove("open"));
         });
 
-        async function submeterFormularioUsuario() {
-            const editId = document.getElementById("edit-id").value;
-            const payload = {
-                nome: document.getElementById("nome").value,
-                email: document.getElementById("email").value,
-                perfil: document.getElementById("perfil").value,
-                senha: document.getElementById("senha").value
-            };
+        document.addEventListener("DOMContentLoaded", async () => {
+            await Promise.all([carregarPerfis(), carregarUsuarios()]);
+        });
 
-            const url = editId ? `/api/usuarios/${editId}` : "/api/criar-usuario";
-            const method = editId ? "PUT" : "POST";
+        function alternarAbaPrincipal(aba) {
+            const abas = ["usuarios", "perfis", "convites"];
+            abas.forEach(nome => {
+                document.getElementById(`pane-${nome}`).classList.toggle("ac-hidden", nome !== aba);
+                document.getElementById(`btn-tab-${nome}`).classList.toggle("active", nome === aba);
+            });
+            if (aba === "perfis") carregarPerfis();
+            if (aba === "convites") preencherSelectPerfisConvite();
+        }
 
+        async function carregarPerfis() {
             try {
-                const res = await fetch(url, {
-                    method: method,
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
+                const res = await fetch("/api/perfis-acesso", { cache: "no-store" });
                 const data = await res.json();
-                exibirAlerta(data.mensagem, data.sucesso ? 'success' : 'danger');
-
-                if (data.sucesso) {
-                    resetarFormulario();
-                    carregarUsuarios();
-                    alternarAba('aba-exibir');
+                if (!data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao carregar perfis.", true);
+                    return;
                 }
-            } catch (err) {
-                exibirAlerta("Erro ao salvar usuário.", "danger");
+                perfisCache = data.perfis || [];
+                catalogoPermissoesCache = data.catalogo_permissoes || [];
+                renderizarCardsPerfis();
+                preencherSelectPerfisConvite();
+            } catch (_) {
+                mostrarToast("Erro de conexão ao carregar perfis.", true);
+            }
+        }
+
+        function renderizarCardsPerfis() {
+            const grid = document.getElementById("grid-perfis-personalizados");
+            if (!grid) return;
+
+            const mapaNomes = {};
+            catalogoPermissoesCache.forEach(g => {
+                (g.itens || []).forEach(it => { mapaNomes[it.codigo] = it.nome; });
+            });
+
+            grid.innerHTML = perfisCache.map(p => {
+                const badge = p.is_superadmin
+                    ? '<span class="status-pill pill-superadmin">Superadmin</span>'
+                    : (p.is_sistema
+                        ? '<span class="status-pill pill-sistema">Padrão</span>'
+                        : '<span class="status-pill pill-personalizado">Personalizado</span>');
+
+                const chips = p.is_superadmin
+                    ? '<span style="font-size:0.78rem; color:#1e40af; font-weight:700;">Acesso irrestrito a todos os botões e telas.</span>'
+                    : (p.permissoes || []).map(cod => `<span class="perfil-chip">✓ ${escaparHtml(mapaNomes[cod] || cod)}</span>`).join("");
+
+                const acoes = p.is_superadmin
+                    ? '<span style="font-size:0.74rem; color:#64748b; font-style:italic;">Protegido pelo sistema</span>'
+                    : `
+                        <button type="button" class="ac-btn ac-btn-outline ac-btn-sm" onclick="abrirModalPerfilAcesso(${p.id})">Editar Botões</button>
+                        ${p.is_sistema ? "" : `<button type="button" class="ac-btn ac-btn-danger ac-btn-sm" onclick="solicitarExclusaoPerfil(${p.id}, '${escaparHtml(p.nome)}')">Excluir</button>`}
+                    `;
+
+                return `
+                    <article class="perfil-card">
+                        <div>
+                            <div class="perfil-card-head">
+                                <span class="perfil-card-title">${escaparHtml(p.nome)}</span>
+                                ${badge}
+                            </div>
+                            <div class="perfil-card-desc">${escaparHtml(p.descricao || "Sem descrição.")}</div>
+                            <div class="perfil-card-count">${p.qtd_usuarios} usuário(s) vinculado(s)</div>
+                            <div class="perfil-chips-list">${chips}</div>
+                        </div>
+                        <div class="perfil-card-footer">${acoes}</div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function abrirModalPerfilAcesso(perfilId = null) {
+            const inpId = document.getElementById("pa-id");
+            const inpNome = document.getElementById("pa-nome");
+            const inpDesc = document.getElementById("pa-descricao");
+            const titulo = document.getElementById("modal-pa-titulo");
+            let marcadas = new Set();
+
+            if (perfilId) {
+                const p = perfisCache.find(x => x.id === perfilId);
+                if (!p || p.is_superadmin) return;
+                inpId.value = p.id;
+                inpNome.value = p.nome;
+                inpNome.disabled = Boolean(p.is_sistema);
+                inpDesc.value = p.descricao || "";
+                marcadas = new Set(p.permissoes || []);
+                titulo.textContent = `Editar Perfil: ${p.nome}`;
+            } else {
+                inpId.value = "";
+                inpNome.value = "";
+                inpNome.disabled = false;
+                inpDesc.value = "";
+                titulo.textContent = "Novo Perfil Personalizado";
+            }
+
+            const container = document.getElementById("pa-grupos-permissoes");
+            container.innerHTML = catalogoPermissoesCache.map(grp => `
+                <div class="pa-group-box">
+                    <div class="pa-group-title">${escaparHtml(grp.grupo)}</div>
+                    <div class="pa-group-grid">
+                        ${(grp.itens || []).map(item => `
+                            <label class="pa-perm-item">
+                                <input type="checkbox" name="pa_perm_check" value="${escaparHtml(item.codigo)}" ${marcadas.has(item.codigo) ? "checked" : ""} onchange="atualizarContadorPerms()">
+                                <div>
+                                    <div class="pa-perm-name">${escaparHtml(item.nome)}</div>
+                                    <div class="pa-perm-desc">${escaparHtml(item.descricao)}</div>
+                                </div>
+                            </label>
+                        `).join("")}
+                    </div>
+                </div>
+            `).join("");
+
+            atualizarContadorPerms();
+            abrirModal("modal-crud-perfil");
+        }
+
+        function marcarTodasPermissoes(marcar) {
+            document.querySelectorAll('input[name="pa_perm_check"]').forEach(cb => { cb.checked = marcar; });
+            atualizarContadorPerms();
+        }
+
+        function atualizarContadorPerms() {
+            const total = document.querySelectorAll('input[name="pa_perm_check"]:checked').length;
+            document.getElementById("pa-contador-perms").textContent = total;
+        }
+
+        async function salvarPerfilAcesso(e) {
+            e.preventDefault();
+            const id = document.getElementById("pa-id").value;
+            const nome = document.getElementById("pa-nome").value.trim();
+            const descricao = document.getElementById("pa-descricao").value.trim();
+            const permissoes = Array.from(document.querySelectorAll('input[name="pa_perm_check"]:checked')).map(cb => cb.value);
+
+            if (!permissoes.length) {
+                mostrarToast("Marque pelo menos uma permissão para este perfil.", true);
+                return;
+            }
+
+            const btn = document.getElementById("btn-salvar-pa");
+            btn.disabled = true;
+            btn.textContent = "Salvando...";
+            try {
+                const url = id ? `/api/perfis-acesso/${id}` : "/api/perfis-acesso";
+                const method = id ? "PUT" : "POST";
+                const res = await fetch(url, {
+                    method,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ nome, descricao, permissoes }),
+                });
+                const d = await res.json();
+                mostrarToast(d.mensagem, !d.sucesso);
+                if (d.sucesso) {
+                    fecharModal("modal-crud-perfil");
+                    await Promise.all([carregarPerfis(), carregarUsuarios()]);
+                }
+            } catch (_) {
+                mostrarToast("Erro de conexão ao salvar perfil.", true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Salvar Perfil";
+            }
+        }
+
+        function solicitarExclusaoPerfil(id, nome) {
+            perfilIdParaExcluir = id;
+            document.getElementById("texto-excluir-perfil").innerHTML =
+                `Deseja excluir permanentemente o perfil <strong>${escaparHtml(nome)}</strong>?`;
+            abrirModal("modal-excluir-perfil");
+        }
+
+        async function confirmarExclusaoPerfil() {
+            if (!perfilIdParaExcluir) return;
+            const btn = document.getElementById("btn-confirmar-excluir-perfil");
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/perfis-acesso/${perfilIdParaExcluir}`, { method: "DELETE" });
+                const d = await res.json();
+                mostrarToast(d.mensagem, !d.sucesso);
+                if (d.sucesso) {
+                    fecharModal("modal-excluir-perfil");
+                    await Promise.all([carregarPerfis(), carregarUsuarios()]);
+                }
+            } finally {
+                btn.disabled = false;
+                perfilIdParaExcluir = null;
             }
         }
 
         async function carregarUsuarios() {
+            const btn = document.getElementById("btn-atualizar-usuarios");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "Atualizando...";
+            }
             try {
-                const res = await fetch('/api/usuarios');
-                const data = await res.json();
-                const tbody = document.getElementById("tabela-usuarios");
-
-                if (data.sucesso && data.usuarios.length > 0) {
-                    tbody.innerHTML = "";
-                    data.usuarios.forEach(u => {
-                        const tr = document.createElement("tr");
-                        const isMaster = (u.email.toLowerCase() === EMAIL_MASTER.toLowerCase());
-
-                        let acoesHtml = `
-                            <div class="action-btns-group">
-                                <button class="btn-acao-admin btn-edit-usuario" onclick="prepararEdicao(${u.id_usuario}, '${u.nome}', '${u.email}', '${u.perfil}')" title="Alterar Usuário">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                    Alterar
-                                </button>
-                                <button class="btn-acao-admin btn-delete-usuario" onclick="solicitarExclusaoUsuario(${u.id_usuario})" title="Excluir Usuário">
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                                    Excluir
-                                </button>
-                            </div>
-                        `;
-
-                        if (isMaster) {
-                            acoesHtml = `
-                                <div style="text-align: right;">
-                                    <span class="badge-protected">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                        Protegido (Master)
-                                    </span>
-                                </div>
-                            `;
-                        }
-
-                        tr.innerHTML = `
-                            <td><strong>${u.nome}</strong></td>
-                            <td>${u.email}</td>
-                            <td><span class="badge-perfil badge-${u.perfil}">${u.perfil}</span></td>
-                            <td style="text-align: right;">${acoesHtml}</td>
-                        `;
-                        tbody.appendChild(tr);
-                    });
-                } else {
-                    tbody.innerHTML = "<tr><td colspan='4' style='text-align: center; padding: 20px; color: #64748b;'>Nenhum usuário cadastrado.</td></tr>";
-                }
-            } catch (err) {
-                console.error("Erro ao carregar usuários:", err);
-            }
-        }
-
-        function prepararEdicao(id, nome, email, perfil) {
-            if (email.toLowerCase() === EMAIL_MASTER.toLowerCase()) {
-                exibirAlerta("O usuário Administrador Master não pode ser editado.", "danger");
-                return;
-            }
-
-            document.getElementById("edit-id").value = id;
-            document.getElementById("nome").value = nome;
-            document.getElementById("email").value = email;
-            document.getElementById("perfil").value = perfil;
-            document.getElementById("senha").value = "";
-            document.getElementById("label-senha").innerText = "Nova Senha (opcional)";
-            document.getElementById("form-titulo").innerText = "Alterar Usuário";
-            document.getElementById("btn-cancelar-edit").classList.remove("hidden");
-
-            alternarAba('aba-adicionar');
-        }
-
-        /* GERENCIAMENTO DO MODAL DE SENHA E NOTIFICAÇÃO INTERNA */
-        function abrirModalSenha(titulo, subtitulo, callback) {
-            document.getElementById("senha-modal-titulo").innerText = titulo;
-            document.getElementById("senha-modal-subtitulo").innerText = subtitulo;
-            document.getElementById("modal-input-senha").value = "";
-            fecharAlertaModal();
-            acaoPendenteCallback = callback;
-            document.getElementById("modal-confirmar-senha").classList.remove("hidden");
-            document.getElementById("modal-input-senha").focus();
-        }
-
-        function fecharModalSenha() {
-            document.getElementById("modal-confirmar-senha").classList.add("hidden");
-            fecharAlertaModal();
-            acaoPendenteCallback = null;
-        }
-
-        function exibirAlertaModal(msg) {
-            const box = document.getElementById("modal-alert-msg");
-            box.innerText = msg;
-            box.style.display = "block";
-        }
-
-        function fecharAlertaModal() {
-            const box = document.getElementById("modal-alert-msg");
-            box.style.display = "none";
-            box.innerText = "";
-        }
-
-        async function executarAcaoComSenha() {
-            const senha = document.getElementById("modal-input-senha").value.trim();
-            if (!senha) {
-                exibirAlertaModal("Por favor, digite sua senha de confirmação.");
-                return;
-            }
-
-            try {
-                const res = await fetch('/api/validar-senha-admin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ senha })
-                });
-
+                const res = await fetch("/api/acessos/usuarios", { cache: "no-store" });
                 const data = await res.json();
                 if (!data.sucesso) {
-                    exibirAlertaModal(data.mensagem || "Senha incorreta!");
+                    mostrarToast(data.mensagem || "Erro ao carregar usuários.", true);
+                    return;
+                }
+                usuariosCache = data.usuarios || [];
+                usuarioLogadoId = data.usuario_logado_id;
+                filtrarTabelaUsuarios();
+            } catch (_) {
+                mostrarToast("Erro de conexão ao carregar usuários.", true);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = "Atualizar";
+                }
+            }
+        }
+
+        function filtrarTabelaUsuarios() {
+            const termo = normalizarTexto(document.getElementById("filtro-usuarios").value);
+            const lista = usuariosCache.filter(u =>
+                normalizarTexto(u.cracha || "").includes(termo) ||
+                normalizarTexto(u.nome).includes(termo) ||
+                normalizarTexto(u.email).includes(termo) ||
+                normalizarTexto(u.perfil_nome || u.perfil).includes(termo)
+            );
+            renderizarTabelaUsuarios(lista);
+        }
+
+        function fecharTodosDropdowns() {
+            document.querySelectorAll(".perfil-dropdown.open").forEach(el => el.classList.remove("open"));
+        }
+
+        function toggleMenuUsuario(event, idUsuario) {
+            event.stopPropagation();
+            const botao = event.currentTarget;
+            const alvo = document.getElementById(`menu-usuario-${idUsuario}`);
+            const estavaAberto = alvo.classList.contains("open");
+            fecharTodosDropdowns();
+            if (estavaAberto) return;
+
+            alvo.classList.add("open");
+            const rect = botao.getBoundingClientRect();
+            const w = Math.max(alvo.offsetWidth || 215, 215);
+            const h = alvo.offsetHeight || 150;
+            const left = Math.min(Math.max(12, rect.right - w), window.innerWidth - w - 12);
+            let top = rect.bottom + 6;
+            if (top + h > window.innerHeight - 12) top = Math.max(12, rect.top - h - 6);
+            alvo.style.left = `${left}px`;
+            alvo.style.top = `${top}px`;
+        }
+
+        function renderizarTabelaUsuarios(lista) {
+            const tbody = document.getElementById("tbody-usuarios");
+            if (!lista.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">Nenhum usuário encontrado.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = lista.map(u => {
+                const isSelf = Number(u.id_usuario) === Number(usuarioLogadoId);
+                const roleBadge = u.is_superadmin
+                    ? `<span class="status-pill pill-superadmin">${escaparHtml(u.perfil_nome || "Superadmin")}</span>`
+                    : `<span class="status-pill pill-sistema">${escaparHtml(u.perfil_nome || u.perfil)}</span>`;
+                const statusBadge = u.ativo
+                    ? '<span class="status-pill pill-ativo">Ativo</span>'
+                    : '<span class="status-pill pill-bloqueado">Bloqueado</span>';
+
+                const acaoBloquear = (isSelf || u.is_superadmin)
+                    ? ""
+                    : `<button type="button" class="dropdown-item ${u.ativo ? "item-danger" : "item-success"}" onclick="fecharTodosDropdowns(); alternarStatusUsuario(${u.id_usuario})">${u.ativo ? "Bloquear Acesso" : "Ativar Acesso"}</button>`;
+
+                return `
+                    <tr>
+                        <td><strong>${u.cracha ? escaparHtml(u.cracha) : "—"}</strong></td>
+                        <td><strong>${escaparHtml(u.nome)}</strong></td>
+                        <td>${escaparHtml(u.email)}</td>
+                        <td>${roleBadge}</td>
+                        <td>${statusBadge}</td>
+                        <td style="text-align:right;">
+                            <div class="perfil-action-menu">
+                                <button type="button" class="btn-gerenciar-perfil" onclick="toggleMenuUsuario(event, ${u.id_usuario})"><span>Gerenciar</span> ▾</button>
+                                <div id="menu-usuario-${u.id_usuario}" class="perfil-dropdown">
+                                    <button type="button" class="dropdown-item" onclick="fecharTodosDropdowns(); abrirModalPerfilUsuario(${u.id_usuario})" ${(isSelf || u.is_superadmin) ? "disabled" : ""}>Alterar Perfil de Acesso</button>
+                                    <button type="button" class="dropdown-item" onclick="fecharTodosDropdowns(); abrirModalSenha(${u.id_usuario})" ${(u.is_superadmin && !isSelf) ? "disabled" : ""}>Alterar Senha</button>
+                                    ${acaoBloquear}
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function abrirModalPerfilUsuario(idUsuario) {
+            const u = usuariosCache.find(x => x.id_usuario === idUsuario);
+            if (!u) return;
+            document.getElementById("edit-priv-usuario-id").value = u.id_usuario;
+            document.getElementById("edit-priv-subtitulo").textContent = `${u.nome} (${u.email})`;
+
+            const grid = document.getElementById("grid-selecao-perfil-usuario");
+            grid.innerHTML = perfisCache.map(p => `
+                <div class="role-option-card" id="card-perfil-opt-${p.id}" tabindex="0" role="button" onclick="selecionarPerfilUsuarioCard(${p.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selecionarPerfilUsuarioCard(${p.id});}">
+                    <div class="role-option-title">
+                        <span>${escaparHtml(p.nome)}</span>
+                        <span class="status-pill ${p.is_superadmin ? "pill-superadmin" : "pill-sistema"}">${p.is_superadmin ? "Total" : `${(p.permissoes || []).length} itens`}</span>
+                    </div>
+                    <p class="role-option-desc">${escaparHtml(p.descricao || "Perfil de acesso do sistema.")}</p>
+                </div>
+            `).join("");
+
+            selecionarPerfilUsuarioCard(u.perfil_id || "");
+            abrirModal("modal-editar-perfil-usuario");
+        }
+
+        function selecionarPerfilUsuarioCard(perfilId) {
+            document.getElementById("edit-priv-perfil-id").value = perfilId;
+            document.querySelectorAll("#grid-selecao-perfil-usuario .role-option-card").forEach(el => {
+                el.classList.toggle("selected", el.id === `card-perfil-opt-${perfilId}`);
+            });
+        }
+
+        async function salvarPerfilUsuario() {
+            const idUsuario = document.getElementById("edit-priv-usuario-id").value;
+            const perfilId = parseInt(document.getElementById("edit-priv-perfil-id").value || "0", 10);
+            if (!perfilId) {
+                mostrarToast("Selecione um perfil de acesso.", true);
+                return;
+            }
+            const btn = document.getElementById("btn-salvar-edit-priv");
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/acessos/usuarios/${idUsuario}/perfil`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ perfil_id: perfilId }),
+                });
+                const d = await res.json();
+                mostrarToast(d.mensagem, !d.sucesso);
+                if (d.sucesso) {
+                    fecharModal("modal-editar-perfil-usuario");
+                    await Promise.all([carregarUsuarios(), carregarPerfis()]);
+                }
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function abrirModalSenha(idUsuario) {
+            const u = usuariosCache.find(x => x.id_usuario === idUsuario);
+            if (!u) return;
+            document.getElementById("edit-senha-usuario-id").value = u.id_usuario;
+            document.getElementById("edit-senha-subtitulo").textContent = `${u.nome} (${u.email})`;
+            document.getElementById("edit-nova-senha").value = "";
+            document.getElementById("edit-confirma-senha").value = "";
+            abrirModal("modal-editar-senha");
+            setTimeout(() => document.getElementById("edit-nova-senha").focus(), 60);
+        }
+
+        async function salvarNovaSenha(e) {
+            e.preventDefault();
+            const idUsuario = document.getElementById("edit-senha-usuario-id").value;
+            const nova_senha = document.getElementById("edit-nova-senha").value;
+            const confirma = document.getElementById("edit-confirma-senha").value;
+            if (nova_senha !== confirma) {
+                mostrarToast("As senhas não conferem.", true);
+                return;
+            }
+            const btn = document.getElementById("btn-salvar-edit-senha");
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/acessos/usuarios/${idUsuario}/senha`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ nova_senha }),
+                });
+                const d = await res.json();
+                mostrarToast(d.mensagem, !d.sucesso);
+                if (d.sucesso) fecharModal("modal-editar-senha");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function alternarStatusUsuario(idUsuario) {
+            const res = await fetch(`/api/acessos/usuarios/${idUsuario}/alternar-status`, { method: "PUT" });
+            const d = await res.json();
+            mostrarToast(d.mensagem, !d.sucesso);
+            if (d.sucesso) carregarUsuarios();
+        }
+
+        function preencherSelectPerfisConvite() {
+            const sel = document.getElementById("conv-perfil-id");
+            if (!sel) return;
+            const anterior = sel.value;
+            const disponiveis = perfisCache.filter(p => !p.is_superadmin);
+            const padrao = disponiveis.find(p => p.codigo === "OPERADOR") || disponiveis[0];
+            sel.innerHTML = disponiveis.map(p =>
+                `<option value="${p.id}" ${(!anterior && padrao && p.id === padrao.id) ? "selected" : ""}>${escaparHtml(p.nome)}</option>`
+            ).join("");
+            if (anterior && disponiveis.some(p => String(p.id) === String(anterior))) {
+                sel.value = anterior;
+            }
+        }
+
+        function ocultarAlertaDuplicado() {
+            document.getElementById("alerta-convite-duplicado").classList.remove("visible");
+        }
+
+        function irParaStepConvite(step) {
+            for (let i = 1; i <= 3; i++) {
+                document.getElementById(`step-pane-${i}`).classList.toggle("active", i === step);
+                const ind = document.getElementById(`step-ind-${i}`);
+                ind.classList.toggle("active", i === step);
+                ind.classList.toggle("completed", i < step);
+            }
+        }
+
+        async function validarEAvancarConvite() {
+            const cracha = document.getElementById("conv-cracha").value.trim();
+            const email = document.getElementById("conv-email").value.trim();
+            const perfilId = parseInt(document.getElementById("conv-perfil-id").value || "0", 10);
+            const validade = document.getElementById("conv-validade").value;
+            ocultarAlertaDuplicado();
+
+            if (!cracha) {
+                mostrarToast("Informe o crachá do colaborador.", true);
+                document.getElementById("conv-cracha").focus();
+                return;
+            }
+            if (!email || !email.includes("@")) {
+                mostrarToast("Informe um e-mail válido para envio.", true);
+                document.getElementById("conv-email").focus();
+                return;
+            }
+            if (!perfilId) {
+                mostrarToast("Selecione um perfil de acesso.", true);
+                return;
+            }
+
+            const btn = document.getElementById("btn-conv-step1-next");
+            btn.disabled = true;
+            btn.textContent = "Validando...";
+            try {
+                const res = await fetch(`/api/convites/validar-colaborador/${encodeURIComponent(cracha)}`, { cache: "no-store" });
+                const d = await res.json();
+                if (!res.ok || !d.sucesso) {
+                    if (d.convite_duplicado) {
+                        document.getElementById("lbl-alerta-duplicado").textContent = d.mensagem;
+                        document.getElementById("alerta-convite-duplicado").classList.add("visible");
+                    }
+                    mostrarToast(d.mensagem || "Não foi possível validar o crachá.", true);
                     return;
                 }
 
-                const callback = acaoPendenteCallback;
-                fecharModalSenha();
-                if (callback) await callback();
-            } catch (err) {
-                exibirAlertaModal("Erro de conexão ao validar credenciais.");
+                colaboradorValidado = d.colaborador;
+                const perfilObj = perfisCache.find(p => p.id === perfilId);
+
+                document.getElementById("lbl-colab-validado").textContent =
+                    `Crachá ${colaboradorValidado.cracha} — ${colaboradorValidado.nome}`;
+                document.getElementById("rev-colaborador").textContent =
+                    `${colaboradorValidado.cracha} — ${colaboradorValidado.nome}`;
+                document.getElementById("rev-cargo-filial").textContent =
+                    [colaboradorValidado.titulo_reduzido_cargo, colaboradorValidado.nome_filial].filter(Boolean).join(" • ") || "—";
+                document.getElementById("rev-perfil-nome").textContent = perfilObj ? perfilObj.nome : "—";
+                document.getElementById("rev-email").textContent = email;
+                document.getElementById("rev-validade").textContent = `${validade} dias`;
+
+                irParaStepConvite(2);
+            } catch (_) {
+                mostrarToast("Falha de comunicação ao validar crachá.", true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Validar Crachá e Conferir";
             }
         }
 
-        function solicitarExclusaoUsuario(id) {
-            abrirModalSenha(
-                "Confirmar Exclusão de Usuário",
-                "Insira sua senha de Administrador para confirmar a exclusão deste usuário.",
-                async () => {
-                    try {
-                        const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
-                        const data = await res.json();
-                        exibirAlerta(data.mensagem, data.sucesso ? 'success' : 'danger');
+        async function submeterConvite() {
+            const cracha = document.getElementById("conv-cracha").value.trim();
+            const email_destino = document.getElementById("conv-email").value.trim();
+            const perfil_id = parseInt(document.getElementById("conv-perfil-id").value || "0", 10);
+            const dias_validade = parseInt(document.getElementById("conv-validade").value || "7", 10);
 
-                        if (data.sucesso) carregarUsuarios();
-                    } catch (err) {
-                        exibirAlerta("Erro ao excluir usuário.", "danger");
-                    }
+            const btn = document.getElementById("btn-gerar-convite");
+            const btnVoltar = document.getElementById("btn-conv-voltar");
+            btn.disabled = true;
+            btnVoltar.disabled = true;
+            btn.textContent = "Gerando e Enviando...";
+
+            try {
+                const res = await fetch("/api/convites", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ cracha, email_destino, perfil_id, dias_validade }),
+                });
+                const d = await res.json();
+                if (!res.ok || !d.sucesso) {
+                    mostrarToast(d.mensagem || "Erro ao gerar convite.", true);
+                    return;
                 }
-            );
-        }
 
-        function resetarFormulario() {
-            document.getElementById("edit-id").value = "";
-            document.getElementById("form-usuario").reset();
-            document.getElementById("label-senha").innerText = "Senha de Acesso";
-            document.getElementById("form-titulo").innerText = "Novo Usuário";
-            document.getElementById("btn-cancelar-edit").classList.add("hidden");
-        }
+                document.getElementById("lbl-codigo-hash").textContent = d.codigo_ativacao;
+                const card = document.getElementById("step-final-card");
+                card.className = `step-final-card ${d.email_enviado ? "status-ok" : "status-warn"}`;
+                document.getElementById("step-final-icon").innerHTML = d.email_enviado
+                    ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+                    : `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+                document.getElementById("step-final-titulo").textContent = d.email_enviado
+                    ? "Hash Gerada e Enviada!"
+                    : "Hash Gerada (Falha no E-mail)";
+                document.getElementById("step-final-desc").innerHTML =
+                    `Convite (${escaparHtml(d.perfil_nome || "")}) de <strong>${escaparHtml(d.colaborador)}</strong> para <strong>${escaparHtml(d.email_destino)}</strong>.`;
 
-        function alternarAba(abaId) {
-            const boxExibir = document.getElementById("aba-exibir");
-            const boxAdicionar = document.getElementById("aba-adicionar");
-            const btnExibir = document.getElementById("btn-tab-exibir");
-            const btnAdicionar = document.getElementById("btn-tab-adicionar");
+                const erroBox = document.getElementById("step-final-erro");
+                erroBox.textContent = d.erro_envio || "";
+                erroBox.classList.toggle("visible", !d.email_enviado && Boolean(d.erro_envio));
 
-            if (abaId === 'aba-exibir') {
-                boxExibir.classList.remove("hidden-tab");
-                boxAdicionar.classList.add("hidden-tab");
-                btnExibir.classList.add("active");
-                btnAdicionar.classList.remove("active");
-            } else {
-                boxExibir.classList.add("hidden-tab");
-                boxAdicionar.classList.remove("hidden-tab");
-                btnAdicionar.classList.add("active");
-                btnExibir.classList.remove("active");
+                irParaStepConvite(3);
+            } catch (_) {
+                mostrarToast("Erro de comunicação ao gerar convite.", true);
+            } finally {
+                btn.disabled = false;
+                btnVoltar.disabled = false;
+                btn.textContent = "Gerar Hash e Enviar";
             }
         }
 
-        function exibirAlerta(msg, tipo) {
-            const box = document.getElementById("alert-msg");
-            box.innerText = msg;
-            box.className = `alert-banner alert-${tipo}`;
-            box.classList.remove("hidden");
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            setTimeout(() => box.classList.add("hidden"), 4000);
+        function copiarHash() {
+            const hash = document.getElementById("lbl-codigo-hash").textContent;
+            navigator.clipboard.writeText(hash).then(() => {
+                mostrarToast("Hash copiada!");
+            }).catch(() => {
+                mostrarToast("Não foi possível copiar automaticamente.", true);
+            });
+        }
+
+        function resetarStepperConvite() {
+            colaboradorValidado = null;
+            document.getElementById("conv-cracha").value = "";
+            document.getElementById("conv-email").value = "";
+            document.getElementById("conv-validade").value = "7";
+            ocultarAlertaDuplicado();
+            irParaStepConvite(1);
+        }
+
+        function abrirModalHistoricoConvites(filtro = "") {
+            document.getElementById("filtro-hist-convites").value = filtro;
+            abrirModal("modal-historico-convites");
+            carregarConvites();
+        }
+
+        async function carregarConvites() {
+            const tbody = document.getElementById("tbody-convites");
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b;">Carregando convites...</td></tr>';
+            try {
+                const res = await fetch("/api/convites", { cache: "no-store" });
+                const d = await res.json();
+                if (!d.sucesso) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#dc2626;">Erro ao carregar convites.</td></tr>';
+                    return;
+                }
+                convitesCache = d.convites || [];
+                filtrarHistoricoConvites();
+            } catch (_) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#dc2626;">Erro de conexão.</td></tr>';
+            }
+        }
+
+        function filtrarHistoricoConvites() {
+            const termo = normalizarTexto(document.getElementById("filtro-hist-convites").value);
+            const lista = convitesCache.filter(c =>
+                normalizarTexto(c.cracha).includes(termo) ||
+                normalizarTexto(c.nome_convidado).includes(termo) ||
+                normalizarTexto(c.perfil_nome || "").includes(termo) ||
+                normalizarTexto(c.email_destino).includes(termo) ||
+                normalizarTexto(c.status).includes(termo)
+            );
+            renderizarHistoricoConvites(lista);
+        }
+
+        function renderizarHistoricoConvites(lista) {
+            const tbody = document.getElementById("tbody-convites");
+            if (!lista.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#64748b;">Nenhum convite encontrado.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = lista.map(c => {
+                const pill = c.status === "DISPONIVEL"
+                    ? "pill-disponivel"
+                    : (c.status === "UTILIZADO" ? "pill-utilizado" : "pill-expirado");
+
+                let acoes = "—";
+                if (c.status === "DISPONIVEL") {
+                    acoes = `
+                        <div class="acoes-row">
+                            <button type="button" class="ac-btn ac-btn-primary ac-btn-sm" onclick="reenviarConvite(${c.id}, this)">Reenviar</button>
+                            <button type="button" class="ac-btn ac-btn-danger ac-btn-sm" onclick="solicitarRemocaoConvite(${c.id}, '${escaparHtml(c.cracha)}')">Remover</button>
+                        </div>
+                    `;
+                } else if (c.status === "EXPIRADO") {
+                    acoes = `<button type="button" class="ac-btn ac-btn-danger ac-btn-sm" onclick="solicitarRemocaoConvite(${c.id}, '${escaparHtml(c.cracha)}')">Remover</button>`;
+                }
+
+                return `
+                    <tr>
+                        <td><strong>${escaparHtml(c.cracha)}</strong></td>
+                        <td>${escaparHtml(c.nome_convidado)}</td>
+                        <td><span class="status-pill pill-sistema">${escaparHtml(c.perfil_nome || "—")}</span></td>
+                        <td>${escaparHtml(c.email_destino)}</td>
+                        <td><span class="status-pill ${pill}">${escaparHtml(c.status)}</span></td>
+                        <td>${escaparHtml(c.expira_em || "—")}</td>
+                        <td style="text-align:right;">${acoes}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function reenviarConvite(id, btn) {
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Enviando...";
+            try {
+                const res = await fetch(`/api/convites/${id}/reenviar`, { method: "POST" });
+                const d = await res.json();
+                mostrarToast(d.mensagem, !d.sucesso);
+                if (d.sucesso) carregarConvites();
+            } finally {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        }
+
+        function solicitarRemocaoConvite(id, cracha) {
+            conviteIdParaRemover = id;
+            document.getElementById("texto-remover-convite").innerHTML =
+                `Deseja remover a hash de convite do crachá <strong>${escaparHtml(cracha)}</strong>?`;
+            abrirModal("modal-remover-convite");
+        }
+
+        async function confirmarRemocaoConvite() {
+            if (!conviteIdParaRemover) return;
+            const btn = document.getElementById("btn-confirmar-remover-convite");
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/convites/${conviteIdParaRemover}`, { method: "DELETE" });
+                const d = await res.json();
+                mostrarToast(d.mensagem, !d.sucesso);
+                if (d.sucesso) {
+                    fecharModal("modal-remover-convite");
+                    ocultarAlertaDuplicado();
+                    carregarConvites();
+                }
+            } finally {
+                btn.disabled = false;
+                conviteIdParaRemover = null;
+            }
         }
     </script>
 </body>

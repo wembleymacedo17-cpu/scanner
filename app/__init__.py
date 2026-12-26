@@ -4,6 +4,8 @@ from flask import Flask, render_template, session, redirect, url_for, request
 from dotenv import load_dotenv
 from werkzeug.middleware.proxy_fix import ProxyFix
 from app.models import db, Usuario
+from app.services.acesso_service import tem_permissao
+from app.controllers.api_routes import api_bp 
 
 raiz_projeto = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 env_path = os.path.join(raiz_projeto, '.env')
@@ -21,10 +23,8 @@ def create_app():
     app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
     app.secret_key = os.getenv('SECRET_KEY', 'chave_secreta_funfarme_2026')
     
-    # 1. ProxyFix para identificar cabeçalhos de rede no Render e AWS Nginx
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-    # 2. Configuração estável de Cookies (compatível com HTTP local e HTTPS Render/AWS)
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     app.config['SESSION_COOKIE_SECURE'] = False
@@ -63,7 +63,6 @@ def create_app():
 
     db.init_app(app)
 
-    # 3. Impede que o navegador faça cache de redirecionamentos ou telas ao trocar de usuário
     @app.after_request
     def adicionar_cabecalhos_no_cache(response):
         if not request.path.startswith('/static/'):
@@ -76,7 +75,14 @@ def create_app():
     def index():
         if 'usuario_id' not in session:
             return redirect(url_for('login_page'))
-        return render_template('index.html', usuario=session.get('usuario_nome'), perfil=session.get('usuario_perfil'))
+        return render_template(
+            'index.html',
+            usuario=session.get('usuario_nome'),
+            perfil=session.get('usuario_perfil'),
+            perfil_nome=session.get('usuario_perfil_nome') or session.get('usuario_perfil'),
+            permissoes=session.get('usuario_permissoes') or [],
+            is_superadmin=bool(session.get('usuario_is_superadmin', False)),
+        )
 
     @app.route('/login')
     def login_page():
@@ -111,23 +117,29 @@ def create_app():
 
     @app.route('/gerar-acesso')
     def gerar_acesso():
-        if session.get('usuario_perfil') != 'ADMIN':
+        if 'usuario_id' not in session:
+            return redirect(url_for('login_page'))
+        if not tem_permissao('acessos.gerenciar'):
             return redirect(url_for('index'))
         return render_template('gerar_acesso.html')
 
     @app.route('/dashboard')
     def dashboard():
-        if session.get('usuario_perfil') != 'ADMIN':
+        if 'usuario_id' not in session:
+            return redirect(url_for('login_page'))
+        if not tem_permissao('dashboard.ver'):
             return redirect(url_for('index'))
         return render_template('dashboard.html')
 
     @app.route('/estoque')
     def estoque():
-        if session.get('usuario_perfil') != 'ADMIN':
+        if 'usuario_id' not in session:
+            return redirect(url_for('login_page'))
+        if not tem_permissao('estoque.ver'):
             return redirect(url_for('index'))
         return render_template('estoque.html')
 
-    from app.views.api_routes import api_bp
+   
     app.register_blueprint(api_bp)
 
     from app.controllers.portal_qrcode_controller import portal_qrcode_bp
@@ -139,5 +151,7 @@ def create_app():
     from app.controllers.inscricao_controller import inscricao_bp
     app.register_blueprint(inscricao_bp)
 
-    return app
+    from app.controllers.acessos_controller import acessos_bp
+    app.register_blueprint(acessos_bp)
 
+    return app

@@ -103,6 +103,10 @@
             display: inline-block;
             margin-top: 2px;
             width: fit-content;
+            max-width: 140px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .role-ADMIN {
@@ -324,6 +328,9 @@
     </style>
 </head>
 <body>
+    {% set perms = permissoes if permissoes is defined and permissoes is not none else [] %}
+    {% set eh_super = is_superadmin if is_superadmin is defined else false %}
+    {% set legado_admin = (not perms) and (perfil == 'ADMIN') %}
 
     <header class="top-navbar">
         <div class="top-app-title">
@@ -337,7 +344,7 @@
             </div>
             <div class="user-info-top">
                 <span class="user-name-top">{{ usuario or 'Usuário' }}</span>
-                <span class="user-role-badge-top role-{{ perfil }}">{{ perfil }}</span>
+                <span class="user-role-badge-top role-{{ perfil }}">{{ perfil_nome or perfil }}</span>
             </div>
         </div>
     </header>
@@ -354,15 +361,18 @@
         </button>
 
         <nav class="menu" id="main-menu">
-            <a href="javascript:void(0)" class="menu-link active" onclick="carregarTela('/entregar-kit?modo=manual', this)">
+            {% if eh_super or 'entrega.buscar' in perms or (not perms) %}
+            <a href="javascript:void(0)" class="menu-link active" data-url="/entregar-kit?modo=manual" onclick="carregarTela('/entregar-kit?modo=manual', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
                 <span>BUSCAR</span>
             </a>
+            {% endif %}
 
-            <a href="javascript:void(0)" class="menu-link" onclick="carregarTela('/entregar-kit?modo=camera', this)">
+            {% if eh_super or 'entrega.qrcode' in perms or (not perms) %}
+            <a href="javascript:void(0)" class="menu-link" data-url="/entregar-kit?modo=camera" onclick="carregarTela('/entregar-kit?modo=camera', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7"></rect>
                     <rect x="14" y="3" width="7" height="7"></rect>
@@ -371,17 +381,20 @@
                 </svg>
                 <span>QR Code</span>
             </a>
+            {% endif %}
 
-            <a href="javascript:void(0)" class="menu-link" onclick="carregarTela('/historico', this)">
+            {% if eh_super or 'historico.proprio' in perms or 'historico.gerenciar' in perms or (not perms) %}
+            <a href="javascript:void(0)" class="menu-link" data-url="/historico" onclick="carregarTela('/historico', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"></circle>
                     <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
                 <span>Histórico</span>
             </a>
+            {% endif %}
 
-            {% if perfil == 'ADMIN' %}
-            <a href="javascript:void(0)" class="menu-link" onclick="carregarTela('/dashboard', this)">
+            {% if eh_super or 'dashboard.ver' in perms or legado_admin %}
+            <a href="javascript:void(0)" class="menu-link" data-url="/dashboard" onclick="carregarTela('/dashboard', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="18" y1="20" x2="18" y2="10"></line>
                     <line x1="12" y1="20" x2="12" y2="4"></line>
@@ -389,8 +402,10 @@
                 </svg>
                 <span>Dashboard</span>
             </a>
+            {% endif %}
 
-            <a href="javascript:void(0)" class="menu-link" onclick="carregarTela('/estoque', this)">
+            {% if eh_super or 'estoque.ver' in perms or legado_admin %}
+            <a href="javascript:void(0)" class="menu-link" data-url="/estoque" onclick="carregarTela('/estoque', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
                     <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
@@ -398,8 +413,10 @@
                 </svg>
                 <span>Estoque</span>
             </a>
+            {% endif %}
 
-            <a href="javascript:void(0)" class="menu-link" onclick="carregarTela('/gerar-acesso', this)">
+            {% if eh_super or 'acessos.gerenciar' in perms or legado_admin %}
+            <a href="javascript:void(0)" class="menu-link" data-url="/gerar-acesso" onclick="carregarTela('/gerar-acesso', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                     <circle cx="8.5" cy="7" r="4"></circle>
@@ -408,8 +425,10 @@
                 </svg>
                 <span>Acessos</span>
             </a>
+            {% endif %}
 
-            <a href="javascript:void(0)" class="menu-link" onclick="carregarTela('/configuracoes', this)">
+            {% if eh_super or 'config.global' in perms or legado_admin %}
+            <a href="javascript:void(0)" class="menu-link" data-url="/configuracoes" onclick="carregarTela('/configuracoes', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="3"></circle>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -497,6 +516,16 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            const ativoInicial = document.querySelector('#main-menu a.menu-link.active');
+            if (!ativoInicial) {
+                const primeiroLink = document.querySelector('#main-menu a.menu-link[data-url]');
+                if (primeiroLink) {
+                    primeiroLink.classList.add('active');
+                    const iframe = document.getElementById('main-frame');
+                    if (iframe) iframe.src = primeiroLink.dataset.url;
+                }
+            }
+
             const menu = document.getElementById('main-menu');
             if (menu) {
                 menu.addEventListener('scroll', atualizarSetasMenu, { passive: true });

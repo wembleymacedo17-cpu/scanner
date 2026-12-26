@@ -16,6 +16,10 @@ from app.models.inscricao_models import (
     InscricaoJovemAprendiz,
     LogAuditoriaInscricao,
 )
+from app.models.acesso_models import (
+    PerfilAcesso,
+    ConviteAcesso,
+)
 
 __all__ = [
     'db',
@@ -32,4 +36,6 @@ __all__ = [
     'InscricaoDependente',
     'InscricaoJovemAprendiz',
     'LogAuditoriaInscricao',
+    'PerfilAcesso',
+    'ConviteAcesso',
 ]

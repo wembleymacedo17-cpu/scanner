@@ -10,13 +10,17 @@ class Usuario(db.Model):
     __tablename__ = 'usuarios'
 
     id_usuario = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    cracha = db.Column(db.Integer, nullable=True, index=True)
     nome = db.Column(db.String(255), nullable=False)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     senha_hash = db.Column(db.String(255), nullable=False)
     perfil = db.Column(db.String(20), nullable=False, default='OPERADOR')
+    perfil_id = db.Column(db.Integer, db.ForeignKey('perfis_acesso.id'), nullable=True, index=True)
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     session_token = db.Column(db.String(36), nullable=True, index=True)
     data_criacao = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    perfil_acesso = db.relationship('PerfilAcesso', foreign_keys=[perfil_id], lazy=True)
 
     def set_senha(self, senha):
         self.senha_hash = generate_password_hash(senha)
@@ -29,11 +33,17 @@ class Usuario(db.Model):
         return self.session_token
 
     def to_dict(self):
+        pa = self.perfil_acesso
         return {
             'id_usuario': self.id_usuario,
+            'cracha': self.cracha,
             'nome': self.nome,
             'email': self.email,
             'perfil': self.perfil,
+            'perfil_id': self.perfil_id,
+            'perfil_nome': pa.nome if pa else self.perfil,
+            'is_superadmin': bool(pa.is_superadmin) if pa else False,
+            'permissoes': list(pa.permissoes or []) if pa else [],
             'ativo': self.ativo,
             'data_criacao': self.data_criacao.isoformat() if self.data_criacao else None
         }

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ativar Convite — Retirada de Kits Escolares</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .ativar-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .logo-funfarme-external {
+            width: 100%;
+            max-width: 360px;
+            height: auto;
+            object-fit: contain;
+            margin-bottom: 20px;
+            filter: brightness(0) invert(1);
+            display: block;
+        }
+
+        @media (max-width: 480px) {
+            .logo-funfarme-external {
+                max-width: 210px;
+                margin-bottom: 16px;
+            }
+        }
+
+        .ativar-card {
+            background: #1e293b;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 30px 24px;
+            width: 100%;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .ativar-header {
+            text-align: center;
+            margin-bottom: 22px;
+        }
+
+        .ativar-icon-box {
+            background: #0284c7;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 12px;
+        }
+
+        .ativar-header h2 {
+            font-size: 1.28rem;
+            color: #ffffff;
+            margin-bottom: 4px;
+        }
+
+        .ativar-header p {
+            font-size: 0.84rem;
+            color: #94a3b8;
+            line-height: 1.4;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.78rem;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .form-group input {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 0.92rem;
+            outline: none;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .form-group input:focus {
+            border-color: #0284c7;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.22);
+        }
+
+        .input-hash {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 1.15rem !important;
+            font-weight: 800;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        .btn-ativar {
+            width: 100%;
+            min-height: 46px;
+            padding: 12px;
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.18s ease, opacity 0.18s ease;
+            margin-top: 6px;
+        }
+
+        .btn-ativar:hover:not(:disabled) {
+            background: #0369a1;
+        }
+
+        .btn-ativar:focus-visible {
+            outline: 2px solid #38bdf8;
+            outline-offset: 2px;
+        }
+
+        .btn-ativar:disabled {
+            background: #0369a1;
+            opacity: 0.72;
+            cursor: not-allowed;
+        }
+
+        .alert {
+            padding: 11px 12px;
+            border-radius: 8px;
+            font-size: 0.83rem;
+            text-align: center;
+            margin-top: 14px;
+            display: none;
+            line-height: 1.4;
+        }
+
+        .alert-danger {
+            background: #450a0a;
+            color: #fca5a5;
+            border: 1px solid #7f1d1d;
+        }
+
+        .alert-success {
+            background: #064e3b;
+            color: #a7f3d0;
+            border: 1px solid #047857;
+        }
+
+        .back-login-link {
+            display: block;
+            text-align: center;
+            margin-top: 16px;
+            font-size: 0.82rem;
+            color: #94a3b8;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .back-login-link:hover {
+            color: #38bdf8;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="ativar-wrapper">
+        <img src="{{ url_for('static', filename='img/Logo_funfarme.png') }}" alt="Logo FUNFARME" class="logo-funfarme-external">
+
+        <div class="ativar-card">
+            <div class="ativar-header">
+                <div class="ativar-icon-box" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="8.5" cy="7" r="4"></circle>
+                        <polyline points="17 11 19 13 23 9"></polyline>
+                    </svg>
+                </div>
+                <h2>Ativar Conta de Acesso</h2>
+                <p>Informe o código de ativação (hash) recebido por e-mail e defina sua senha pessoal</p>
+            </div>
+
+            <form id="form-ativar-convite" onsubmit="submeterAtivacao(event)">
+                <div class="form-group">
+                    <label for="codigo-ativacao">Código de Ativação (Hash)</label>
+                    <input
+                        type="text"
+                        id="codigo-ativacao"
+                        class="input-hash"
+                        maxlength="16"
+                        required
+                        autocomplete="off"
+                        placeholder="XXXXXXXX"
+                        value="{{ codigo_inicial or '' }}"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="nova-senha">Criar Senha (mínimo 6 caracteres)</label>
+                    <input
+                        type="password"
+                        id="nova-senha"
+                        minlength="6"
+                        required
+                        autocomplete="new-password"
+                        placeholder="••••••••"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="confirma-senha">Confirmar Senha</label>
+                    <input
+                        type="password"
+                        id="confirma-senha"
+                        minlength="6"
+                        required
+                        autocomplete="new-password"
+                        placeholder="••••••••"
+                    />
+                </div>
+
+                <button type="submit" id="btn-ativar-conta" class="btn-ativar">Ativar Minha Conta</button>
+            </form>
+
+            <div id="alert-box" class="alert"></div>
+
+            <a href="/login" class="back-login-link">← Voltar para o Login</a>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const inputHash = document.getElementById("codigo-ativacao");
+            const inputSenha = document.getElementById("nova-senha");
+            if (inputHash && inputHash.value.trim()) {
+                inputSenha.focus();
+            } else if (inputHash) {
+                inputHash.focus();
+            }
+        });
+
+        function mostrarMensagem(texto, tipo) {
+            const box = document.getElementById("alert-box");
+            box.textContent = texto;
+            box.className = `alert alert-${tipo}`;
+            box.style.display = "block";
+        }
+
+        async function submeterAtivacao(e) {
+            e.preventDefault();
+            const btn = document.getElementById("btn-ativar-conta");
+            if (btn.disabled) return;
+
+            const codigo_ativacao = document.getElementById("codigo-ativacao").value.trim().toUpperCase();
+            const senha = document.getElementById("nova-senha").value;
+            const confirma_senha = document.getElementById("confirma-senha").value;
+
+            if (!codigo_ativacao) {
+                mostrarMensagem("Informe o código de ativação.", "danger");
+                return;
+            }
+            if (senha.length < 6) {
+                mostrarMensagem("A senha deve ter pelo menos 6 caracteres.", "danger");
+                return;
+            }
+            if (senha !== confirma_senha) {
+                mostrarMensagem("As senhas informadas não conferem.", "danger");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Ativando conta...";
+            document.getElementById("alert-box").style.display = "none";
+
+            try {
+                const res = await fetch("/api/publico/ativar-convite", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ codigo_ativacao, senha, confirma_senha }),
+                });
+                const data = await res.json();
+
+                if (res.ok && data.sucesso) {
+                    document.getElementById("form-ativar-convite").classList.add("hidden");
+                    mostrarMensagem(
+                        `${data.mensagem} Redirecionando para o login...`,
+                        "success"
+                    );
+                    setTimeout(() => {
+                        window.location.href = "/login";
+                    }, 1800);
+                } else {
+                    mostrarMensagem(data.mensagem || "Não foi possível ativar o convite.", "danger");
+                    btn.disabled = false;
+                    btn.textContent = "Ativar Minha Conta";
+                }
+            } catch (_) {
+                mostrarMensagem("Erro de conexão com o servidor.", "danger");
+                btn.disabled = false;
+                btn.textContent = "Ativar Minha Conta";
+            }
+        }
+    </script>
+</body>
+</html>
