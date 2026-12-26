@@ -4,7 +4,7 @@ import json
 
 
 revision = '20261226_01'
-down_revision = '20261222_01'
+down_revision = '20261223_01'
 branch_labels = None
 depends_on = None
 
