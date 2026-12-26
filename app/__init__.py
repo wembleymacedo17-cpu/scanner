@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from werkzeug.middleware.proxy_fix import ProxyFix
 from app.models import db, Usuario
 from app.services.acesso_service import tem_permissao
-from app.controllers.api_routes import api_bp 
+from app.controllers.api_routes import api_bp
 
 raiz_projeto = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 env_path = os.path.join(raiz_projeto, '.env')
@@ -15,6 +15,7 @@ if os.path.exists(env_path):
 else:
     load_dotenv()
 
+
 def create_app():
     base_dir = os.path.abspath(os.path.dirname(__file__))
     template_dir = os.path.join(base_dir, 'views', 'html')
@@ -22,14 +23,14 @@ def create_app():
 
     app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
     app.secret_key = os.getenv('SECRET_KEY', 'chave_secreta_funfarme_2026')
-    
+
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     app.config['SESSION_COOKIE_HTTPONLY'] = True
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     app.config['SESSION_COOKIE_SECURE'] = False
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=8)
-    
+
     database_url = os.getenv('DATABASE_URL')
     if not database_url:
         raise ValueError(f"DATABASE_URL não configurada em: {env_path}")
@@ -139,7 +140,6 @@ def create_app():
             return redirect(url_for('index'))
         return render_template('estoque.html')
 
-   
     app.register_blueprint(api_bp)
 
     from app.controllers.portal_qrcode_controller import portal_qrcode_bp
@@ -153,5 +153,8 @@ def create_app():
 
     from app.controllers.acessos_controller import acessos_bp
     app.register_blueprint(acessos_bp)
+
+    from app.controllers.revisao_rh_controller import revisao_rh_bp
+    app.register_blueprint(revisao_rh_bp)
 
     return app

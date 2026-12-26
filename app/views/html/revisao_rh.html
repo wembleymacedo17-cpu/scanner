@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Revisão RH — Kit Escolar Funfarme</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/revisao_rh.css') }}">
+</head>
+<body>
+    <div id="rh-toast-container" class="rh-toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <main class="rh-shell">
+        <header class="rh-header">
+            <div>
+                <div class="rh-brand">Funfarme • Auditoria RH</div>
+                <h1>Fila de Revisão de Documentos</h1>
+                <p>Valide as inscrições pendentes, visualize os anexos no S3 e aprove ou reprove com notificação automática por e-mail.</p>
+            </div>
+            <div class="rh-header-badges">
+                <span class="rh-badge rh-badge-edital" id="rh-badge-edital">Edital: {{ campanha_atual }}</span>
+                <span class="rh-badge {{ 'rh-badge-estoque' if controlar_estoque else 'rh-badge-livre' }}" id="rh-badge-modo">
+                    {{ 'ESTOQUE REAL (SOBRAS)' if controlar_estoque else 'ESCOLHA LIVRE' }}
+                </span>
+            </div>
+        </header>
+
+        <section class="rh-toolbar" aria-label="Filtros da fila de revisão">
+            <div class="rh-filters-group">
+                <div class="rh-status-tabs" role="tablist" aria-label="Filtrar por status">
+                    <button type="button" class="rh-tab-btn active" role="tab" aria-selected="true" data-status="PENDENTE_RH" onclick="alterarFiltroStatus('PENDENTE_RH', this)">Pendentes</button>
+                    <button type="button" class="rh-tab-btn" role="tab" aria-selected="false" data-status="APROVADO_RH" onclick="alterarFiltroStatus('APROVADO_RH', this)">Aprovados</button>
+                    <button type="button" class="rh-tab-btn" role="tab" aria-selected="false" data-status="REPROVADO_RH" onclick="alterarFiltroStatus('REPROVADO_RH', this)">Reprovados</button>
+                    <button type="button" class="rh-tab-btn" role="tab" aria-selected="false" data-status="TODOS" onclick="alterarFiltroStatus('TODOS', this)">Todos</button>
+                </div>
+
+                <div class="rh-search-wrap">
+                    <span class="rh-search-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                    </span>
+                    <input type="search" id="rh-search-input" class="rh-search-input" placeholder="Buscar por nome, crachá ou kit..." oninput="filtrarFilaLocal()">
+                </div>
+            </div>
+
+            <div class="rh-toolbar-right">
+                <span class="rh-counter-pill" id="rh-counter-pendentes">0 pendentes</span>
+                <button type="button" id="btn-rh-refresh" class="rh-btn rh-btn-secondary" onclick="carregarFilaRevisao()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                    <span>Atualizar</span>
+                </button>
+            </div>
+        </section>
+
+        <section class="rh-layout">
+            <aside class="rh-queue-panel" aria-label="Lista de inscrições">
+                <div class="rh-queue-title" id="rh-queue-title">Fila de Análise</div>
+                <div id="rh-queue-list" class="rh-queue-list"></div>
+            </aside>
+
+            <article class="rh-detail-panel" aria-live="polite">
+                <div id="rh-detail-container">
+                    <div class="rh-empty-state" id="rh-empty-state">
+                        <div class="rh-empty-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <path d="m9 15 2 2 4-4"></path>
+                            </svg>
+                        </div>
+                        <h3>Selecione uma inscrição</h3>
+                        <p>Escolha um item na fila à esquerda para conferir os dados cadastrais, visualizar os documentos do S3 e tomar a decisão.</p>
+                    </div>
+                </div>
+            </article>
+        </section>
+    </main>
+
+    <div id="modal-aprovar-rh" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-aprovar" onclick="fecharModalPorBackdrop(event, 'modal-aprovar-rh')">
+        <div class="rh-modal-card">
+            <h3 id="titulo-modal-aprovar">Confirmar Aprovação</h3>
+            <p id="sub-modal-aprovar">Ao aprovar, a inscrição será liberada para retirada e o colaborador será notificado por e-mail.</p>
+
+            <div class="rh-modal-highlight" id="resumo-modal-aprovar"></div>
+
+            <div id="bloco-kit-substituto" class="hidden">
+                <label for="select-kit-substituto" class="rh-modal-label">Modelo substituto com sobra disponível</label>
+                <select id="select-kit-substituto" class="rh-modal-select"></select>
+            </div>
+
+            <div class="rh-modal-actions">
+                <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-aprovar-rh')">Cancelar</button>
+                <button type="button" id="btn-confirmar-aprovacao" class="rh-btn rh-btn-success" onclick="confirmarAprovacaoRh()">Aprovar Inscrição</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-reprovar-rh" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-reprovar" onclick="fecharModalPorBackdrop(event, 'modal-reprovar-rh')">
+        <div class="rh-modal-card">
+            <h3 id="titulo-modal-reprovar">Reprovar Inscrição</h3>
+            <p>Informe o motivo de forma clara. Esse texto será enviado por e-mail para orientar o colaborador.</p>
+
+            <div class="rh-modal-highlight" id="resumo-modal-reprovar"></div>
+
+            <label for="textarea-motivo-reprovacao" class="rh-modal-label">Motivo da reprovação (mínimo de 5 caracteres)</label>
+            <textarea id="textarea-motivo-reprovacao" class="rh-modal-textarea" placeholder="Ex.: Comprovante escolar ilegível ou fora do ano letivo de referência."></textarea>
+
+            <div class="rh-modal-actions">
+                <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-reprovar-rh')">Cancelar</button>
+                <button type="button" id="btn-confirmar-reprovacao" class="rh-btn rh-btn-danger" onclick="confirmarReprovacaoRh()">Confirmar Reprovação</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-lightbox-rh" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-rh-titulo" onclick="fecharModalPorBackdrop(event, 'modal-lightbox-rh')">
+        <div class="rh-lightbox-card">
+            <div class="rh-lightbox-head">
+                <h3 id="lightbox-rh-titulo">Documento</h3>
+                <button type="button" class="rh-doc-mini-btn" onclick="fecharModal('modal-lightbox-rh')" aria-label="Fechar visualização">Fechar</button>
+            </div>
+            <div class="rh-lightbox-body">
+                <img id="lightbox-rh-img" src="" alt="Visualização ampliada do documento">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const RH_SVGS = {
+            check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+            alert: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`,
+            info: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
+            close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
+            docEmpty: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>`,
+            external: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`,
+            zoom: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`,
+            refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`
+        };
+
+        const NOMES_TIPO_DOC = {
+            identidade: "Identidade / Certidão",
+            declaracao_escolar: "Comprovante Escolar",
+            certidao_averbada: "Certidão Averbada",
+            doc_judicial: "Documento Judicial",
+            uniao_estavel: "União Estável",
+            casamento: "Certidão de Casamento",
+            guarda_judicial: "Guarda Judicial",
+            tutela_judicial: "Tutela Judicial"
+        };
+
+        let rhEstado = {
+            statusFiltro: "PENDENTE_RH",
+            itens: [],
+            itensFiltrados: [],
+            chaveSelecionada: null,
+            controlarEstoque: false,
+            campanhaAtual: "",
+            modeloSubstitutoObrigatorio: false
+        };
+
+        function escaparHtml(valor) {
+            return String(valor || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function chaveItem(item) {
+            return `${item.tipo}:${item.id_inscricao}`;
+        }
+
+        function obterItemSelecionado() {
+            if (!rhEstado.chaveSelecionada) return null;
+            return rhEstado.itens.find(i => chaveItem(i) === rhEstado.chaveSelecionada) || null;
+        }
+
+        function mostrarToast(msg, tipo = "info", titulo = "") {
+            const container = document.getElementById("rh-toast-container");
+            if (!container) return;
+
+            const icones = {
+                success: RH_SVGS.check,
+                error: RH_SVGS.alert,
+                warn: RH_SVGS.alert,
+                info: RH_SVGS.info
+            };
+            const titulos = {
+                success: "Concluído",
+                error: "Atenção",
+                warn: "Aviso",
+                info: "Informação"
+            };
+
+            const toast = document.createElement("div");
+            toast.className = `rh-toast rh-toast-${tipo}`;
+            toast.innerHTML = `
+                <div class="rh-toast-icon" aria-hidden="true">${icones[tipo] || RH_SVGS.info}</div>
+                <div class="rh-toast-body">
+                    <div class="rh-toast-title">${escaparHtml(titulo || titulos[tipo] || "Aviso")}</div>
+                    <div class="rh-toast-message">${escaparHtml(msg)}</div>
+                </div>
+                <button type="button" class="rh-toast-close" aria-label="Fechar notificação">${RH_SVGS.close}</button>
+            `;
+
+            const remover = () => {
+                if (toast.classList.contains("toast-leaving")) return;
+                toast.classList.add("toast-leaving");
+                setTimeout(() => toast.remove(), 220);
+            };
+
+            toast.querySelector(".rh-toast-close").addEventListener("click", remover);
+            container.appendChild(toast);
+            setTimeout(remover, tipo === "error" ? 6000 : 4200);
+        }
+
+        async function parseJsonSeguro(res) {
+            const texto = await res.text();
+            try {
+                return JSON.parse(texto);
+            } catch {
+                throw new Error(`Resposta inesperada do servidor (HTTP ${res.status}).`);
+            }
+        }
+
+        function abrirModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove("hidden");
+            document.body.style.overflow = "hidden";
+        }
+
+        function fecharModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add("hidden");
+            if (id === "modal-lightbox-rh") {
+                document.getElementById("lightbox-rh-img").src = "";
+            }
+            const algumAberto = document.querySelector(".rh-modal-overlay:not(.hidden)");
+            if (!algumAberto) {
+                document.body.style.overflow = "";
+            }
+        }
+
+        function fecharModalPorBackdrop(event, id) {
+            if (event.target.id === id) {
+                fecharModal(id);
+            }
+        }
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape") return;
+            ["modal-lightbox-rh", "modal-reprovar-rh", "modal-aprovar-rh"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains("hidden")) {
+                    fecharModal(id);
+                }
+            });
+        });
+
+        function definirBotaoCarregando(btn, carregando, textoCarregando, htmlPadrao) {
+            if (!btn) return;
+            btn.disabled = carregando;
+            btn.innerHTML = carregando
+                ? `<span class="rh-spinner" aria-hidden="true"></span><span>${escaparHtml(textoCarregando)}</span>`
+                : htmlPadrao;
+        }
+
+        function labelStatus(status) {
+            if (status === "APROVADO_RH") return { texto: "Aprovado", classe: "rh-pill-aprovado" };
+            if (status === "REPROVADO_RH") return { texto: "Reprovado", classe: "rh-pill-reprovado" };
+            return { texto: "Pendente", classe: "rh-pill-pendente" };
+        }
+
+        function alterarFiltroStatus(status, btnEl) {
+            rhEstado.statusFiltro = status;
+            document.querySelectorAll(".rh-tab-btn").forEach(btn => {
+                const ativo = btn === btnEl;
+                btn.classList.toggle("active", ativo);
+                btn.setAttribute("aria-selected", ativo ? "true" : "false");
+            });
+            carregarFilaRevisao();
+        }
+
+        async function carregarFilaRevisao() {
+            const btnRefresh = document.getElementById("btn-rh-refresh");
+            const htmlPadrao = `${RH_SVGS.refresh}<span>Atualizar</span>`;
+            definirBotaoCarregando(btnRefresh, true, "Carregando...", htmlPadrao);
+
+            try {
+                const url = `/api/revisao-rh/fila?status=${encodeURIComponent(rhEstado.statusFiltro)}`;
+                const res = await fetch(url, { cache: "no-store" });
+                const data = await parseJsonSeguro(res);
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao carregar fila de revisão.", "error");
+                    return;
+                }
+
+                rhEstado.itens = data.itens || [];
+                rhEstado.controlarEstoque = Boolean(data.controlar_estoque);
+                rhEstado.campanhaAtual = data.campanha_atual || "";
+
+                const badgeEdital = document.getElementById("rh-badge-edital");
+                const badgeModo = document.getElementById("rh-badge-modo");
+                const counter = document.getElementById("rh-counter-pendentes");
+
+                if (badgeEdital) badgeEdital.textContent = `Edital: ${rhEstado.campanhaAtual}`;
+                if (badgeModo) {
+                    badgeModo.textContent = rhEstado.controlarEstoque ? "ESTOQUE REAL (SOBRAS)" : "ESCOLHA LIVRE";
+                    badgeModo.className = `rh-badge ${rhEstado.controlarEstoque ? "rh-badge-estoque" : "rh-badge-livre"}`;
+                }
+                if (counter) {
+                    const qtd = Number(data.total_pendentes || 0);
+                    counter.textContent = `${qtd} ${qtd === 1 ? "pendente" : "pendentes"}`;
+                }
+
+                filtrarFilaLocal();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao consultar a fila.", "error");
+            } finally {
+                definirBotaoCarregando(btnRefresh, false, "", htmlPadrao);
+            }
+        }
+
+        function filtrarFilaLocal() {
+            const termo = (document.getElementById("rh-search-input").value || "").trim().toLowerCase();
+            if (!termo) {
+                rhEstado.itensFiltrados = [...rhEstado.itens];
+            } else {
+                rhEstado.itensFiltrados = rhEstado.itens.filter(item => {
+                    const alvo = [
+                        item.nome_beneficiario,
+                        item.nome_colaborador,
+                        item.cracha,
+                        item.modelo_kit_escolhido,
+                        item.escolaridade,
+                        item.fluxo_documento
+                    ].join(" ").toLowerCase();
+                    return alvo.includes(termo);
+                });
+            }
+
+            if (
+                rhEstado.chaveSelecionada &&
+                !rhEstado.itensFiltrados.some(i => chaveItem(i) === rhEstado.chaveSelecionada)
+            ) {
+                rhEstado.chaveSelecionada = rhEstado.itensFiltrados.length > 0
+                    ? chaveItem(rhEstado.itensFiltrados[0])
+                    : null;
+            } else if (!rhEstado.chaveSelecionada && rhEstado.itensFiltrados.length > 0) {
+                rhEstado.chaveSelecionada = chaveItem(rhEstado.itensFiltrados[0]);
+            }
+
+            renderizarListaFila();
+            renderizarDetalheSelecionado();
+        }
+
+        function selecionarItemFila(chave) {
+            rhEstado.chaveSelecionada = chave;
+            renderizarListaFila();
+            renderizarDetalheSelecionado();
+        }
+
+        function renderizarListaFila() {
+            const listEl = document.getElementById("rh-queue-list");
+            const titleEl = document.getElementById("rh-queue-title");
+            if (!listEl) return;
+
+            if (titleEl) {
+                titleEl.textContent = `Fila de Análise (${rhEstado.itensFiltrados.length})`;
+            }
+
+            if (rhEstado.itensFiltrados.length === 0) {
+                listEl.innerHTML = `
+                    <div class="rh-empty-state" style="padding: 28px 12px;">
+                        <p>Nenhuma inscrição encontrada neste filtro.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = rhEstado.itensFiltrados.map(item => {
+                const chave = chaveItem(item);
+                const ativo = chave === rhEstado.chaveSelecionada;
+                const st = labelStatus(item.status_validacao);
+                const tipoPill = item.tipo === "jovem"
+                    ? `<span class="rh-pill rh-pill-tipo-jovem">Jovem</span>`
+                    : `<span class="rh-pill rh-pill-tipo-dep">Dependente</span>`;
+
+                return `
+                    <button type="button" class="rh-queue-item ${ativo ? "active" : ""}" onclick="selecionarItemFila('${escaparHtml(chave)}')">
+                        <div class="rh-queue-item-top">
+                            <span class="rh-queue-benef">${escaparHtml(item.nome_beneficiario)}</span>
+                            <span class="rh-pill ${st.classe}">${st.texto}</span>
+                        </div>
+                        <span class="rh-queue-colab">${escaparHtml(item.nome_colaborador)} • Crachá ${escaparHtml(item.cracha)}</span>
+                        <div class="rh-queue-meta">
+                            <span>${tipoPill}</span>
+                            <span>${escaparHtml(item.modelo_kit_escolhido || "Sem kit")}</span>
+                        </div>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function renderizarDetalheSelecionado() {
+            const container = document.getElementById("rh-detail-container");
+            if (!container) return;
+
+            const item = obterItemSelecionado();
+            if (!item) {
+                container.innerHTML = `
+                    <div class="rh-empty-state">
+                        <div class="rh-empty-icon" aria-hidden="true">${RH_SVGS.docEmpty}</div>
+                        <h3>Selecione uma inscrição</h3>
+                        <p>Escolha um item na fila à esquerda para conferir os dados cadastrais, visualizar os documentos do S3 e tomar a decisão.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const st = labelStatus(item.status_validacao);
+            const tipoTexto = item.tipo === "jovem" ? "Jovem Aprendiz" : "Dependente";
+
+            const notaHtml = item.motivo_ia
+                ? `<div class="rh-note-box ${item.status_validacao === "REPROVADO_RH" ? "rh-note-box-danger" : ""}">
+                       <strong>${item.status_validacao === "REPROVADO_RH" ? "Motivo da Reprovação" : "Observação / Motivo da Triagem"}</strong>
+                       <span>${escaparHtml(item.motivo_ia)}</span>
+                   </div>`
+                : "";
+
+            const docsHtml = (item.documentos || []).length > 0
+                ? item.documentos.map(doc => {
+                    const titulo = NOMES_TIPO_DOC[doc.tipo] || doc.tipo || "Documento";
+                    const url = doc.url_assinada || "";
+                    const nomeArq = (doc.nome || "").toLowerCase();
+                    const ehPdf = nomeArq.endsWith(".pdf") || url.split("?")[0].toLowerCase().endsWith(".pdf");
+
+                    const acoesHtml = url
+                        ? `<div class="rh-doc-actions">
+                               ${!ehPdf ? `<button type="button" class="rh-doc-mini-btn" onclick="abrirLightboxDoc('${escaparHtml(titulo)}', '${escaparHtml(url)}')">${RH_SVGS.zoom}<span>Zoom</span></button>` : ""}
+                               <a class="rh-doc-mini-btn" href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer">${RH_SVGS.external}<span>Abrir</span></a>
+                           </div>`
+                        : "";
+
+                    let previewHtml = `<div class="rh-doc-missing">Arquivo indisponível ou sem URL assinada no S3.</div>`;
+                    if (url) {
+                        previewHtml = ehPdf
+                            ? `<iframe src="${escaparHtml(url)}" title="${escaparHtml(titulo)}"></iframe>`
+                            : `<img src="${escaparHtml(url)}" alt="${escaparHtml(titulo)}" loading="lazy" onclick="abrirLightboxDoc('${escaparHtml(titulo)}', '${escaparHtml(url)}')">`;
+                    }
+
+                    return `
+                        <div class="rh-doc-card">
+                            <div class="rh-doc-head">
+                                <span class="rh-doc-title" title="${escaparHtml(doc.nome || titulo)}">${escaparHtml(titulo)}</span>
+                                ${acoesHtml}
+                            </div>
+                            <div class="rh-doc-preview">${previewHtml}</div>
+                        </div>
+                    `;
+                }).join("")
+                : `<div class="rh-doc-missing">Nenhum documento anexado a esta inscrição.</div>`;
+
+            const acoesRodape = item.status_validacao === "PENDENTE_RH"
+                ? `<div class="rh-action-bar">
+                       <button type="button" class="rh-btn rh-btn-danger" onclick="abrirModalReprovar()">Reprovar Inscrição</button>
+                       <button type="button" class="rh-btn rh-btn-success" onclick="abrirModalAprovar()">Aprovar Inscrição</button>
+                   </div>`
+                : `<div class="rh-audit-footer">
+                       Revisado por <strong>${escaparHtml(item.revisado_por || "RH")}</strong>${item.revisado_em ? ` em ${escaparHtml(item.revisado_em)}` : ""}.
+                       ${item.reservou_estoque ? " Unidade reservada no estoque." : ""}
+                   </div>`;
+
+            container.innerHTML = `
+                <div class="rh-detail-head">
+                    <div>
+                        <h2>${escaparHtml(item.nome_beneficiario)}</h2>
+                        <p>${escaparHtml(tipoTexto)} • Colaborador: <strong>${escaparHtml(item.nome_colaborador)}</strong> (Crachá ${escaparHtml(item.cracha)})</p>
+                    </div>
+                    <span class="rh-pill ${st.classe}">${st.texto}</span>
+                </div>
+
+                <div class="rh-info-grid">
+                    <div class="rh-info-card">
+                        <span class="rh-info-label">Kit Escolhido</span>
+                        <span class="rh-info-value">${escaparHtml(item.modelo_kit_escolhido || "—")}</span>
+                    </div>
+                    <div class="rh-info-card">
+                        <span class="rh-info-label">Escolaridade</span>
+                        <span class="rh-info-value">${escaparHtml(item.escolaridade)} • ${escaparHtml(item.ano_escola)}</span>
+                    </div>
+                    <div class="rh-info-card">
+                        <span class="rh-info-label">Nascimento / Gênero</span>
+                        <span class="rh-info-value">${escaparHtml(item.data_nascimento || "—")} • ${escaparHtml(item.genero || "—")}</span>
+                    </div>
+                    <div class="rh-info-card">
+                        <span class="rh-info-label">Fluxo Documental</span>
+                        <span class="rh-info-value">${escaparHtml(item.fluxo_documento || "—")}</span>
+                    </div>
+                    <div class="rh-info-card">
+                        <span class="rh-info-label">Contato</span>
+                        <span class="rh-info-value">${escaparHtml(item.email || "Sem e-mail")}</span>
+                    </div>
+                    <div class="rh-info-card">
+                        <span class="rh-info-label">Enviado em</span>
+                        <span class="rh-info-value">${escaparHtml(item.criado_em || "—")}</span>
+                    </div>
+                </div>
+
+                ${notaHtml}
+
+                <div class="rh-docs-section-title">Documentos Enviados (Amazon S3)</div>
+                <div class="rh-docs-grid">${docsHtml}</div>
+
+                ${acoesRodape}
+            `;
+        }
+
+        function abrirLightboxDoc(titulo, url) {
+            if (!url) return;
+            document.getElementById("lightbox-rh-titulo").textContent = titulo || "Documento";
+            document.getElementById("lightbox-rh-img").src = url;
+            abrirModal("modal-lightbox-rh");
+        }
+
+        function abrirModalAprovar() {
+            const item = obterItemSelecionado();
+            if (!item) return;
+
+            rhEstado.modeloSubstitutoObrigatorio = false;
+            document.getElementById("titulo-modal-aprovar").textContent = "Confirmar Aprovação";
+            document.getElementById("sub-modal-aprovar").textContent = rhEstado.controlarEstoque
+                ? "Ao aprovar, o sistema tentará reservar 1 unidade do modelo escolhido no estoque e notificará o colaborador por e-mail."
+                : "Modo Escolha Livre ativo: ao aprovar, o registro será liberado para retirada e o colaborador será notificado por e-mail.";
+
+            document.getElementById("resumo-modal-aprovar").innerHTML = `
+                <strong>${escaparHtml(item.nome_beneficiario)}</strong><br>
+                Colaborador: ${escaparHtml(item.nome_colaborador)} (Crachá ${escaparHtml(item.cracha)})<br>
+                Kit solicitado: <strong>${escaparHtml(item.modelo_kit_escolhido)}</strong>
+            `;
+
+            document.getElementById("bloco-kit-substituto").classList.add("hidden");
+            document.getElementById("select-kit-substituto").innerHTML = "";
+            abrirModal("modal-aprovar-rh");
+        }
+
+        async function confirmarAprovacaoRh() {
+            const item = obterItemSelecionado();
+            if (!item) return;
+
+            const btn = document.getElementById("btn-confirmar-aprovacao");
+            const blocoSub = document.getElementById("bloco-kit-substituto");
+            const selSub = document.getElementById("select-kit-substituto");
+
+            const payload = {
+                tipo: item.tipo,
+                id_inscricao: item.id_inscricao
+            };
+
+            if (rhEstado.modeloSubstitutoObrigatorio || (!blocoSub.classList.contains("hidden") && selSub.value)) {
+                if (!selSub.value) {
+                    mostrarToast("Selecione um modelo substituto disponível para aprovar.", "warn");
+                    return;
+                }
+                payload.modelo_kit_substituto = selSub.value;
+            }
+
+            definirBotaoCarregando(btn, true, "Aprovando...", "Aprovar Inscrição");
+
+            try {
+                const res = await fetch("/api/revisao-rh/aprovar", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await parseJsonSeguro(res);
+
+                if (res.status === 409 && data.esgotado) {
+                    const alternativas = data.modelos_alternativos || [];
+                    if (alternativas.length === 0) {
+                        mostrarToast(`O modelo "${data.modelo_esgotado}" esgotou e não há outros modelos com sobra em ${data.escolaridade}.`, "error", "Estoque esgotado");
+                        fecharModal("modal-aprovar-rh");
+                        return;
+                    }
+
+                    rhEstado.modeloSubstitutoObrigatorio = true;
+                    document.getElementById("titulo-modal-aprovar").textContent = "Modelo Esgotado na Fila";
+                    document.getElementById("sub-modal-aprovar").textContent = data.mensagem;
+                    selSub.innerHTML = `<option value="">Selecione um modelo substituto...</option>` +
+                        alternativas.map(m =>
+                            `<option value="${escaparHtml(m.codigo_kit)}">${escaparHtml(m.codigo_kit)} (${m.sobra_livre} disponível)</option>`
+                        ).join("");
+                    blocoSub.classList.remove("hidden");
+                    mostrarToast(data.mensagem, "warn", "Escolha um substituto");
+                    return;
+                }
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Não foi possível aprovar a inscrição.", "error");
+                    return;
+                }
+
+                fecharModal("modal-aprovar-rh");
+                mostrarToast(data.mensagem, "success", "Inscrição aprovada");
+                await carregarFilaRevisao();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao aprovar inscrição.", "error");
+            } finally {
+                definirBotaoCarregando(btn, false, "", "Aprovar Inscrição");
+            }
+        }
+
+        function abrirModalReprovar() {
+            const item = obterItemSelecionado();
+            if (!item) return;
+
+            document.getElementById("resumo-modal-reprovar").innerHTML = `
+                <strong>${escaparHtml(item.nome_beneficiario)}</strong><br>
+                Colaborador: ${escaparHtml(item.nome_colaborador)} (Crachá ${escaparHtml(item.cracha)})<br>
+                E-mail: ${escaparHtml(item.email || "Não informado")}
+            `;
+
+            const textarea = document.getElementById("textarea-motivo-reprovacao");
+            textarea.value = "";
+            abrirModal("modal-reprovar-rh");
+            setTimeout(() => textarea.focus(), 80);
+        }
+
+        async function confirmarReprovacaoRh() {
+            const item = obterItemSelecionado();
+            if (!item) return;
+
+            const textarea = document.getElementById("textarea-motivo-reprovacao");
+            const motivo = (textarea.value || "").trim();
+            if (motivo.length < 5) {
+                mostrarToast("Informe o motivo da reprovação (mínimo de 5 caracteres).", "warn");
+                textarea.focus();
+                return;
+            }
+
+            const btn = document.getElementById("btn-confirmar-reprovacao");
+            definirBotaoCarregando(btn, true, "Reprovando...", "Confirmar Reprovação");
+
+            try {
+                const res = await fetch("/api/revisao-rh/reprovar", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        tipo: item.tipo,
+                        id_inscricao: item.id_inscricao,
+                        motivo
+                    })
+                });
+                const data = await parseJsonSeguro(res);
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Não foi possível reprovar a inscrição.", "error");
+                    return;
+                }
+
+                fecharModal("modal-reprovar-rh");
+                mostrarToast(data.mensagem, "info", "Inscrição reprovada");
+                await carregarFilaRevisao();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao reprovar inscrição.", "error");
+            } finally {
+                definirBotaoCarregando(btn, false, "", "Confirmar Reprovação");
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", carregarFilaRevisao);
+    </script>
+</body>
+</html>
