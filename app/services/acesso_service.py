@@ -17,6 +17,10 @@ from app.models import (
     db,
 )
 
+
+from app.services.email_service import enviar_email_detalhado
+
+
 EMAIL_MASTER = 'admin@funfarme.com.br'
 
 ALFABETO_HASH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -369,24 +373,8 @@ def enviar_email_convite(
     expira_em: datetime,
     link_ativacao: str,
 ) -> tuple[bool, str]:
-    smtp_host = os.getenv('BREVO_SMTP_HOST', '').strip() or os.getenv('SMTP_HOST', '').strip()
-    smtp_port = int(os.getenv('BREVO_SMTP_PORT', '') or os.getenv('SMTP_PORT', '587'))
-    smtp_user = os.getenv('BREVO_SMTP_USER', '').strip() or os.getenv('SMTP_USER', '').strip()
-    smtp_pass = os.getenv('BREVO_SMTP_PASS', '').strip() or os.getenv('SMTP_PASS', '').strip()
-    remetente = (
-        os.getenv('BREVO_SENDER_EMAIL', '').strip()
-        or os.getenv('MAIL_FROM', '').strip()
-        or smtp_user
-    )
-
-    if not smtp_host or not smtp_user or not smtp_pass or not remetente:
-        return False, 'SMTP não configurado no servidor (.env). Copie a hash manualmente ou configure o Brevo.'
-
     expira_str = expira_em.strftime('%d/%m/%Y às %H:%M')
-    msg = EmailMessage()
-    msg['Subject'] = 'Convite de Acesso — Sistema Kits Escolares Funfarme'
-    msg['From'] = f'Kits Escolares Funfarme <{remetente}>'
-    msg['To'] = email_destino
+    assunto = 'Convite de Acesso — Sistema Kits Escolares Funfarme'
 
     texto = (
         f'Olá, {nome_convidado}!\n\n'
@@ -395,7 +383,6 @@ def enviar_email_convite(
         f'Validade: {expira_str} (UTC)\n\n'
         f'Para ativar sua conta e definir sua senha, acesse:\n{link_ativacao}\n'
     )
-    msg.set_content(texto)
 
     html = f"""
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#f8fafc; padding:24px; color:#0f172a;">
@@ -417,17 +404,13 @@ def enviar_email_convite(
         </div>
     </div>
     """
-    msg.add_alternative(html, subtype='html')
 
-    try:
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
-            server.ehlo()
-            server.starttls()
-            server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
-        return True, ''
-    except Exception as exc:
-        return False, str(exc)
+    return enviar_email_detalhado(
+        destinatarios=email_destino,
+        assunto=assunto,
+        corpo=texto,
+        html_body=html,
+    )
 
 
 def criar_convite(
