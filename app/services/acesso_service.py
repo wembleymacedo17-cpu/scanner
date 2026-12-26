@@ -1,13 +1,11 @@
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 from functools import wraps
-import os
 import re
 import secrets
-import smtplib
 
 from flask import jsonify, redirect, session, url_for
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from app.models import (
     Colaborador,
@@ -16,10 +14,7 @@ from app.models import (
     Usuario,
     db,
 )
-
-
 from app.services.email_service import enviar_email_detalhado
-
 
 EMAIL_MASTER = 'admin@funfarme.com.br'
 
@@ -133,11 +128,12 @@ def _gerar_codigo_perfil(nome: str) -> str:
 
 
 def gerar_hash_convite(tamanho: int = 8) -> str:
-    while True:
+    for _ in range(50):
         codigo = ''.join(secrets.choice(ALFABETO_HASH) for _ in range(tamanho))
         existe = ConviteAcesso.query.filter_by(codigo_ativacao=codigo).first()
         if not existe:
             return codigo
+    raise RuntimeError('Não foi possível gerar um código de ativação único.')
 
 
 def derivar_perfil_legado(perfil_acesso: PerfilAcesso | None) -> str:
@@ -256,7 +252,11 @@ def criar_perfil(nome: str, descricao: str, permissoes: list) -> tuple[bool, str
         ativo=True,
     )
     db.session.add(perfil)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return False, 'Não foi possível criar o perfil por conflito de código.', None
     return True, f'Perfil "{perfil.nome}" criado com sucesso!', perfil.to_dict(qtd_usuarios=0)
 
 
@@ -322,11 +322,14 @@ def excluir_perfil(perfil_id: int) -> tuple[bool, str]:
 
 def _expirar_convites_vencidos() -> None:
     agora = _agora_utc_naive()
-    ConviteAcesso.query.filter(
-        ConviteAcesso.status == 'DISPONIVEL',
-        ConviteAcesso.expira_em < agora,
-    ).update({'status': 'EXPIRADO'}, synchronize_session=False)
-    db.session.commit()
+    atualizados = (
+        ConviteAcesso.query.filter(
+            ConviteAcesso.status == 'DISPONIVEL',
+            ConviteAcesso.expira_em < agora,
+        ).update({'status': 'EXPIRADO'}, synchronize_session=False)
+    )
+    if atualizados:
+        db.session.commit()
 
 
 def validar_colaborador_para_convite(cracha_raw) -> tuple[bool, str, dict | None]:
@@ -373,7 +376,8 @@ def enviar_email_convite(
     expira_em: datetime,
     link_ativacao: str,
 ) -> tuple[bool, str]:
-    expira_str = expira_em.strftime('%d/%m/%Y às %H:%M')
+    expira_utc = expira_em.astimezone(timezone.utc) if expira_em.tzinfo else expira_em
+    expira_str = expira_utc.strftime('%d/%m/%Y às %H:%M')
     assunto = 'Convite de Acesso — Sistema Kits Escolares Funfarme'
 
     texto = (
@@ -441,11 +445,19 @@ def criar_convite(
             'convite_duplicado': True,
         }
 
-    perfil = db.session.get(PerfilAcesso, int(perfil_id or 0))
+    try:
+        perfil_id_int = int(perfil_id or 0)
+    except (TypeError, ValueError):
+        return False, 'Selecione um perfil de acesso válido.', None
+
+    perfil = db.session.get(PerfilAcesso, perfil_id_int)
     if not perfil or not perfil.ativo:
         return False, 'Selecione um perfil de acesso válido.', None
 
-    dias = int(dias_validade or 7)
+    try:
+        dias = int(dias_validade or 7)
+    except (TypeError, ValueError):
+        dias = 7
     if dias not in (3, 7, 15):
         dias = 7
 
@@ -463,7 +475,11 @@ def criar_convite(
         criado_por_id=criado_por_id,
     )
     db.session.add(convite)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return False, 'Não foi possível gerar o convite por conflito de código.', None
 
     link_ativacao = f"{link_base.rstrip('/')}/ativar-convite?codigo={codigo}"
     email_enviado, erro_envio = enviar_email_convite(
@@ -553,7 +569,12 @@ def ativar_convite(codigo_raw: str, senha: str, confirma_senha: str) -> tuple[bo
         db.session.commit()
         return False, 'Este convite está expirado. Solicite um novo ao Administrador.', None
 
-    if Usuario.query.filter(func.lower(Usuario.email) == convite.email_destino.lower()).first():
+    email_normalizado = (convite.email_destino or '').strip().lower()
+    if not email_normalizado:
+        db.session.rollback()
+        return False, 'Convite sem e-mail de destino válido.', None
+
+    if Usuario.query.filter(func.lower(Usuario.email) == email_normalizado).first():
         db.session.rollback()
         return False, 'Já existe uma conta cadastrada com este e-mail.', None
 
@@ -565,7 +586,7 @@ def ativar_convite(codigo_raw: str, senha: str, confirma_senha: str) -> tuple[bo
     novo_usuario = Usuario(
         cracha=convite.cracha,
         nome=convite.nome_convidado,
-        email=convite.email_destino.lower(),
+        email=email_normalizado,
         perfil=derivar_perfil_legado(perfil),
         perfil_id=convite.perfil_id,
         ativo=True,
@@ -576,7 +597,11 @@ def ativar_convite(codigo_raw: str, senha: str, confirma_senha: str) -> tuple[bo
     convite.utilizado_em = _agora_utc_naive()
 
     db.session.add(novo_usuario)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return False, 'Não foi possível ativar a conta: e-mail ou convite já em uso.', None
 
     return True, 'Conta ativada com sucesso! Você já pode fazer login.', {
         'email': novo_usuario.email,
