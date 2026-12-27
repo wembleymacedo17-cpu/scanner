@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inscrição — Kit Escolar Funfarme</title>
+    <title>Kit Escolar Funfarme — Portal de Inscrição</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/inscricao_remanescentes.css') }}">
     <style>
         .insc-choice-overlay {
@@ -178,236 +178,254 @@
 <body>
     <div id="insc-toast-container" class="insc-toast-container" aria-live="polite" aria-atomic="true"></div>
 
-    <main class="insc-shell">
-        <header class="insc-header">
-            <div class="insc-header-top">
-                <div>
-                    <div class="insc-brand">Funfarme • Kit Escolar</div>
-                    <h1>Portal de Inscrição — {{ campanha_atual }}</h1>
-                    <p>Ciclo {{ ciclo_ano }} • Ano escolar de referência: {{ ano_escolar_referencia }}</p>
-                </div>
-                <span class="insc-badge-modo {{ 'badge-modo-estoque' if controlar_estoque else 'badge-modo-livre' }}">
-                    {{ 'ESTOQUE REAL (SOBRAS)' if controlar_estoque else 'ESCOLHA LIVRE' }}
-                </span>
-            </div>
-        </header>
-
+    <main id="insc-shell" class="insc-shell is-login-view">
         {% if not inscricoes_abertas %}
         <section class="insc-card insc-closed-box">
+            <img src="{{ url_for('static', filename='img/Logo_funfarme.png') }}" alt="Logo FUNFARME" class="insc-login-logo">
             <h2>Inscrições encerradas no momento</h2>
             <p>{{ mensagem_fechamento }}</p>
             <a href="/meu-qrcode" class="btn-insc btn-insc-primary">Consultar Meu QR Code</a>
         </section>
         {% else %}
-        <nav class="insc-stepper" aria-label="Etapas da inscrição">
-            <div class="step-pill active" id="pill-step-1"><span class="step-num">1</span><span class="step-label">Identificação</span></div>
-            <div class="step-pill" id="pill-step-2"><span class="step-num">2</span><span class="step-label">Vínculo</span></div>
-            <div class="step-pill" id="pill-step-3"><span class="step-num">3</span><span class="step-label">Dados</span></div>
-            <div class="step-pill" id="pill-step-4"><span class="step-num">4</span><span class="step-label">Documentos</span></div>
-            <div class="step-pill" id="pill-step-5"><span class="step-num">5</span><span class="step-label">Escolha do Kit</span></div>
-            <div class="step-pill" id="pill-step-6"><span class="step-num">6</span><span class="step-label">Confirmação</span></div>
-        </nav>
+        <section id="login-screen" class="insc-login-wrapper" aria-label="Acesso ao Portal de Inscrição">
+            <div class="insc-login-card">
+                <div class="insc-login-hero">
+                    <img src="{{ url_for('static', filename='img/Logo_funfarme.png') }}" alt="Logo FUNFARME" class="insc-login-logo">
+                    <div class="insc-login-kicker">Programa Benefício Educacional</div>
+                    <h1>Kit Escolar Funfarme</h1>
+                    <p>Identifique-se com seus dados abaixo para iniciar a inscrição.</p>
+                </div>
 
-        <div id="insc-alert-box" class="insc-alert hidden" role="alert"></div>
+                <div id="insc-login-alert-box" class="insc-alert hidden" role="alert"></div>
 
-        <div class="insc-layout-wrapper">
-            <div class="insc-main-col">
-                <section id="step-1" class="insc-card">
-                    <h2 class="insc-card-title">Identificação do Colaborador</h2>
-                    <p class="insc-card-sub">Informe seu crachá, CPF e data de nascimento para validar sua elegibilidade.</p>
-
-                    <form id="form-auth-triplo" novalidate onsubmit="autenticarColaborador(event)">
-                        <div class="insc-grid">
-                            <div class="insc-field">
-                                <label for="auth-cracha">Nº do Crachá</label>
-                                <input type="text" id="auth-cracha" inputmode="numeric" required placeholder="Ex: 12345">
-                            </div>
-                            <div class="insc-field">
-                                <label for="auth-cpf">CPF</label>
-                                <input type="text" id="auth-cpf" inputmode="numeric" maxlength="14" required placeholder="000.000.000-00" oninput="aplicarMascaraCpf(this)">
-                            </div>
-                        </div>
-
+                <form id="form-auth-triplo" novalidate onsubmit="autenticarColaborador(event)">
+                    <div class="insc-grid">
                         <div class="insc-field">
-                            <label for="auth-nascimento">Data de Nascimento</label>
-                            <input type="date" id="auth-nascimento" required>
+                            <label for="auth-cracha">Nº do Crachá</label>
+                            <input type="text" id="auth-cracha" inputmode="numeric" required placeholder="Ex: 12345">
                         </div>
-
-                        <div class="insc-grid">
-                            <div class="insc-field">
-                                <label for="contato-email">E-mail pessoal</label>
-                                <input type="email" id="contato-email" required placeholder="voce@email.com">
-                            </div>
-                            <div class="insc-field">
-                                <label for="contato-telefone">WhatsApp</label>
-                                <input type="tel" id="contato-telefone" inputmode="tel" maxlength="15" required placeholder="(17) 99999-9999" oninput="aplicarMascaraTelefone(this)">
-                            </div>
-                        </div>
-
-                        <div class="insc-actions" style="justify-content: flex-end;">
-                            <button type="submit" id="btn-auth-avancar" class="btn-insc btn-insc-primary">Validar e Continuar</button>
-                        </div>
-                    </form>
-                </section>
-
-                <section id="step-2" class="insc-card hidden">
-                    <h2 class="insc-card-title">Vínculo com o Dependente</h2>
-                    <p class="insc-card-sub">Selecione a categoria e o tipo de vínculo para definirmos exatamente os documentos necessários.</p>
-
-                    <div class="insc-colab-box" id="resumo-colab-box"></div>
-
-                    <div id="bloco-fluxo-vinculo">
-                        <input type="hidden" id="dep-fluxo" value="A1">
-
-                        <div class="fluxo-selector-box">
-                            <div class="fluxo-selector-label">
-                                <span>Qual é o vínculo com a criança / dependente?</span>
-                                <span class="fluxo-ativo-pill" id="fluxo-ativo-badge">A1 selecionado</span>
-                            </div>
-                            <div class="fluxo-cat-grid" id="fluxo-cat-grid"></div>
-                            <div class="fluxo-sub-list" id="fluxo-sub-list"></div>
+                        <div class="insc-field">
+                            <label for="auth-cpf">CPF</label>
+                            <input type="text" id="auth-cpf" inputmode="numeric" maxlength="14" required placeholder="000.000.000-00" oninput="aplicarMascaraCpf(this)">
                         </div>
                     </div>
 
-                    <div class="insc-actions">
-                        <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(1)">Voltar</button>
-                        <button type="button" id="btn-avancar-dados" class="btn-insc btn-insc-primary" onclick="avancarParaDados()">Continuar para Dados</button>
+                    <div class="insc-field">
+                        <label for="auth-nascimento">Data de Nascimento</label>
+                        <input type="date" id="auth-nascimento" required>
                     </div>
-                </section>
 
-                <section id="step-3" class="insc-card hidden">
-                    <h2 class="insc-card-title" id="step-3-titulo">Dados do Dependente</h2>
-                    <p class="insc-card-sub" id="step-3-subtitulo">Preencha os dados pessoais e escolares antes de anexar os documentos.</p>
+                    <div class="insc-grid">
+                        <div class="insc-field">
+                            <label for="contato-email">E-mail pessoal</label>
+                            <input type="email" id="contato-email" required placeholder="voce@email.com">
+                        </div>
+                        <div class="insc-field">
+                            <label for="contato-telefone">WhatsApp</label>
+                            <input type="tel" id="contato-telefone" inputmode="tel" maxlength="15" required placeholder="(17) 99999-9999" oninput="aplicarMascaraTelefone(this)">
+                        </div>
+                    </div>
 
-                    <div class="insc-step-summary" id="resumo-fluxo-dados"></div>
+                    <button type="submit" id="btn-auth-avancar" class="btn-insc btn-insc-primary insc-login-submit">Entrar e Iniciar Inscrição</button>
+                </form>
 
-                    <form id="form-dados-beneficiario" novalidate onsubmit="avancarParaDocumentos(event)">
-                        <div id="bloco-dependente-campos">
+                <div class="insc-login-footer">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                    <span>Ambiente seguro • Seus dados são tratados em conformidade com a LGPD.</span>
+                </div>
+            </div>
+        </section>
+
+        <div id="wizard-container" class="hidden" style="width: 100%;">
+            <header class="insc-header">
+                <div class="insc-header-top">
+                    <div class="insc-header-brand-row">
+                        <img src="{{ url_for('static', filename='img/Logo_funfarme.png') }}" alt="Logo FUNFARME" class="insc-header-logo">
+                        <div>
+                            <div class="insc-brand">Funfarme • Kit Escolar</div>
+                            <h1>Portal de Inscrição</h1>
+                            <p>Ciclo {{ ciclo_ano }} • Ano escolar de referência: {{ ano_escolar_referencia }}</p>
+                        </div>
+                    </div>
+                    <span class="insc-badge-modo {{ 'badge-modo-estoque' if controlar_estoque else 'badge-modo-livre' }}">
+                        {{ 'ESTOQUE REAL (SOBRAS)' if controlar_estoque else 'ESCOLHA LIVRE' }}
+                    </span>
+                </div>
+            </header>
+
+            <nav class="insc-stepper" aria-label="Etapas da inscrição">
+                <div class="step-pill active" id="pill-step-1"><span class="step-num">1</span><span class="step-label">Vínculo</span></div>
+                <div class="step-pill" id="pill-step-2"><span class="step-num">2</span><span class="step-label">Dados</span></div>
+                <div class="step-pill" id="pill-step-3"><span class="step-num">3</span><span class="step-label">Documentos</span></div>
+                <div class="step-pill" id="pill-step-4"><span class="step-num">4</span><span class="step-label">Escolha do Kit</span></div>
+                <div class="step-pill" id="pill-step-5"><span class="step-num">5</span><span class="step-label">Confirmação</span></div>
+            </nav>
+
+            <div id="insc-alert-box" class="insc-alert hidden" role="alert"></div>
+
+            <div class="insc-layout-wrapper">
+                <div class="insc-main-col">
+                    <section id="step-1" class="insc-card">
+                        <h2 class="insc-card-title">Vínculo com o Dependente</h2>
+                        <p class="insc-card-sub">Selecione a categoria e o tipo de vínculo para definirmos exatamente os documentos necessários.</p>
+
+                        <div class="insc-colab-box" id="resumo-colab-box"></div>
+
+                        <div id="bloco-fluxo-vinculo">
+                            <input type="hidden" id="dep-fluxo" value="A1">
+
+                            <div class="fluxo-selector-box">
+                                <div class="fluxo-selector-label">
+                                    <span>Qual é o vínculo com a criança / dependente?</span>
+                                    <span class="fluxo-ativo-pill" id="fluxo-ativo-badge">A1 selecionado</span>
+                                </div>
+                                <div class="fluxo-cat-grid" id="fluxo-cat-grid"></div>
+                                <div class="fluxo-sub-list" id="fluxo-sub-list"></div>
+                            </div>
+                        </div>
+
+                        <div class="insc-actions">
+                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(0)">Trocar Colaborador</button>
+                            <button type="button" id="btn-avancar-dados" class="btn-insc btn-insc-primary" onclick="avancarParaDados()">Continuar para Dados</button>
+                        </div>
+                    </section>
+
+                    <section id="step-2" class="insc-card hidden">
+                        <h2 class="insc-card-title" id="step-2-titulo">Dados do Dependente</h2>
+                        <p class="insc-card-sub" id="step-2-subtitulo">Preencha os dados pessoais e escolares antes de anexar os documentos.</p>
+
+                        <div class="insc-step-summary" id="resumo-fluxo-dados"></div>
+
+                        <form id="form-dados-beneficiario" novalidate onsubmit="avancarParaDocumentos(event)">
+                            <div id="bloco-dependente-campos">
+                                <div class="insc-grid">
+                                    <div class="insc-field">
+                                        <label for="dep-nome">Nome completo da criança / dependente</label>
+                                        <input type="text" id="dep-nome" placeholder="Igual à certidão de nascimento ou RG">
+                                    </div>
+                                    <div class="insc-field">
+                                        <label for="dep-nascimento">Data de nascimento</label>
+                                        <input type="date" id="dep-nascimento">
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="insc-grid">
                                 <div class="insc-field">
-                                    <label for="dep-nome">Nome completo da criança / dependente</label>
-                                    <input type="text" id="dep-nome" placeholder="Igual à certidão de nascimento ou RG">
+                                    <label for="ben-genero">Gênero</label>
+                                    <select id="ben-genero" required>
+                                        <option value="">Selecione...</option>
+                                        <option value="Feminino">Feminino</option>
+                                        <option value="Masculino">Masculino</option>
+                                    </select>
                                 </div>
                                 <div class="insc-field">
-                                    <label for="dep-nascimento">Data de nascimento</label>
-                                    <input type="date" id="dep-nascimento">
+                                    <label for="ben-escolaridade">Escolaridade ({{ ano_escolar_referencia }})</label>
+                                    <select id="ben-escolaridade" required onchange="atualizarAnosEscolares()">
+                                        <option value="">Selecione...</option>
+                                        <option value="Educação Infantil">Educação Infantil</option>
+                                        <option value="Ensino Fundamental I">Ensino Fundamental I</option>
+                                        <option value="Ensino Fundamental II">Ensino Fundamental II</option>
+                                        <option value="Ensino Médio">Ensino Médio</option>
+                                    </select>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="insc-grid">
                             <div class="insc-field">
-                                <label for="ben-genero">Gênero</label>
-                                <select id="ben-genero" required>
-                                    <option value="">Selecione...</option>
-                                    <option value="Feminino">Feminino</option>
-                                    <option value="Masculino">Masculino</option>
+                                <label for="ben-ano-escola">Ano Escolar ({{ ano_escolar_referencia }})</label>
+                                <select id="ben-ano-escola" required>
+                                    <option value="">Selecione a escolaridade primeiro</option>
                                 </select>
                             </div>
-                            <div class="insc-field">
-                                <label for="ben-escolaridade">Escolaridade ({{ ano_escolar_referencia }})</label>
-                                <select id="ben-escolaridade" required onchange="atualizarAnosEscolares()">
-                                    <option value="">Selecione...</option>
-                                    <option value="Educação Infantil">Educação Infantil</option>
-                                    <option value="Ensino Fundamental I">Ensino Fundamental I</option>
-                                    <option value="Ensino Fundamental II">Ensino Fundamental II</option>
-                                    <option value="Ensino Médio">Ensino Médio</option>
-                                </select>
+
+                            <div class="insc-actions">
+                                <button type="button" class="btn-insc btn-insc-secondary" onclick="voltarDeDados()">Voltar</button>
+                                <button type="submit" id="btn-avancar-documentos" class="btn-insc btn-insc-primary">Continuar para Documentos</button>
                             </div>
+                        </form>
+                    </section>
+
+                    <section id="step-3" class="insc-card hidden">
+                        <h2 class="insc-card-title">Envio de Documentos</h2>
+                        <p class="insc-card-sub">Toque em cada card ou arraste o arquivo (PDF, JPG ou PNG). Quando anexado corretamente, o card ficará verde.</p>
+
+                        <div class="insc-step-summary" id="resumo-beneficiario-docs"></div>
+
+                        <form id="form-documentos" novalidate onsubmit="adicionarAoCarrinhoOuAvancar(event)">
+                            <div class="dropzone-list" id="bloco-uploads"></div>
+
+                            <label class="insc-check-row" id="wrap-chk-ia">
+                                <input type="checkbox" id="chk-aceite-ia" required>
+                                <span>Estou ciente de que os documentos enviados serão processados e analisados para fins de validação cadastral (automática ou pela equipe de RH).</span>
+                            </label>
+                            <label class="insc-check-row" id="wrap-chk-lgpd">
+                                <input type="checkbox" id="chk-aceite-lgpd" required>
+                                <span>Concordo com o tratamento, armazenamento e uso dos dados para a concessão do Kit Escolar, em conformidade com a LGPD e as normas de compliance da instituição.</span>
+                            </label>
+
+                            <div class="insc-actions">
+                                <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(2)">Voltar</button>
+                                <button type="submit" id="btn-validar-beneficiario" class="btn-insc btn-insc-primary">Adicionar ao Carrinho</button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section id="step-4" class="insc-card hidden">
+                        <h2 class="insc-card-title">Escolha dos Kits Escolares</h2>
+                        <p class="insc-card-sub" id="step-4-subtitulo">Selecione o modelo desejado para cada beneficiário abaixo. Clique na lupa para ampliar a foto.</p>
+
+                        <div id="aviso-reserva-pos-aprovacao" class="insc-alert insc-alert-warn hidden">
+                            No modo de sobras reais, o modelo escolhido é garantido somente após a aprovação do RH.
                         </div>
 
-                        <div class="insc-field">
-                            <label for="ben-ano-escola">Ano Escolar ({{ ano_escolar_referencia }})</label>
-                            <select id="ben-ano-escola" required>
-                                <option value="">Selecione a escolaridade primeiro</option>
-                            </select>
-                        </div>
+                        <div id="container-escolhas-dependentes"></div>
+
+                        <label class="insc-check-row" id="wrap-chk-variacao">
+                            <input type="checkbox" id="chk-aceite-variacao" required>
+                            <span>As mochilas apresentadas possuem variações de cores e acabamentos. Estou ciente de que a distribuição estará condicionada ao estoque disponível na data de entrega.</span>
+                        </label>
 
                         <div class="insc-actions">
-                            <button type="button" class="btn-insc btn-insc-secondary" onclick="voltarDeDados()">Voltar</button>
-                            <button type="submit" id="btn-avancar-documentos" class="btn-insc btn-insc-primary">Continuar para Documentos</button>
+                            <button type="button" class="btn-insc btn-insc-secondary" onclick="novoDependenteNoFormulario()">Voltar / Adicionar Dependente</button>
+                            <button type="button" id="btn-finalizar-inscricao" class="btn-insc btn-insc-success" onclick="finalizarInscricao()">Confirmar Inscrição</button>
                         </div>
-                    </form>
-                </section>
+                    </section>
 
-                <section id="step-4" class="insc-card hidden">
-                    <h2 class="insc-card-title">Envio de Documentos</h2>
-                    <p class="insc-card-sub">Toque em cada card ou arraste o arquivo (PDF, JPG ou PNG). Quando anexado corretamente, o card ficará verde.</p>
-
-                    <div class="insc-step-summary" id="resumo-beneficiario-docs"></div>
-
-                    <form id="form-documentos" novalidate onsubmit="adicionarAoCarrinhoOuAvancar(event)">
-                        <div class="dropzone-list" id="bloco-uploads"></div>
-
-                        <label class="insc-check-row" id="wrap-chk-ia">
-                            <input type="checkbox" id="chk-aceite-ia" required>
-                            <span>Estou ciente de que os documentos enviados serão processados e analisados para fins de validação cadastral (automática ou pela equipe de RH).</span>
-                        </label>
-                        <label class="insc-check-row" id="wrap-chk-lgpd">
-                            <input type="checkbox" id="chk-aceite-lgpd" required>
-                            <span>Concordo com o tratamento, armazenamento e uso dos dados para a concessão do Kit Escolar, em conformidade com a LGPD e as normas de compliance da instituição.</span>
-                        </label>
-
-                        <div class="insc-actions">
-                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(3)">Voltar</button>
-                            <button type="submit" id="btn-validar-beneficiario" class="btn-insc btn-insc-primary">Adicionar ao Carrinho</button>
+                    <section id="step-5" class="insc-card hidden">
+                        <div class="insc-success-box">
+                            <div class="insc-success-icon" aria-hidden="true">
+                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
+                            <h2 id="confirmacao-titulo">Inscrição registrada!</h2>
+                            <p id="confirmacao-texto"></p>
+                            <a href="/meu-qrcode" class="btn-insc btn-insc-primary">Acessar Meu QR Code</a>
                         </div>
-                    </form>
-                </section>
+                    </section>
+                </div>
 
-                <section id="step-5" class="insc-card hidden">
-                    <h2 class="insc-card-title">Escolha dos Kits Escolares</h2>
-                    <p class="insc-card-sub" id="step-5-subtitulo">Selecione o modelo desejado para cada beneficiário abaixo. Clique na lupa para ampliar a foto.</p>
+                <aside id="sidebar-carrinho" class="insc-sidebar-cart hidden" aria-label="Carrinho de Dependentes">
+                    <div class="cart-header">
+                        <h3>Carrinho de Dependentes</h3>
+                        <span class="cart-badge-count" id="cart-count-badge">0</span>
+                    </div>
+                    <div class="cart-colab-info" id="cart-colab-nome">Colaborador: ---</div>
 
-                    <div id="aviso-reserva-pos-aprovacao" class="insc-alert insc-alert-warn hidden">
-                        No modo de sobras reais, o modelo escolhido é garantido somente após a aprovação do RH.
+                    <div id="cart-items-container">
+                        <div class="cart-empty">Seu carrinho está vazio.<br>Adicione os dependentes ao lado.</div>
                     </div>
 
-                    <div id="container-escolhas-dependentes"></div>
-
-                    <label class="insc-check-row" id="wrap-chk-variacao">
-                        <input type="checkbox" id="chk-aceite-variacao" required>
-                        <span>As mochilas apresentadas possuem variações de cores e acabamentos. Estou ciente de que a distribuição estará condicionada ao estoque disponível na data de entrega.</span>
-                    </label>
-
-                    <div class="insc-actions">
-                        <button type="button" class="btn-insc btn-insc-secondary" onclick="novoDependenteNoFormulario()">Voltar / Adicionar Dependente</button>
-                        <button type="button" id="btn-finalizar-inscricao" class="btn-insc btn-insc-success" onclick="finalizarInscricao()">Confirmar Inscrição</button>
-                    </div>
-                </section>
-
-                <section id="step-6" class="insc-card hidden">
-                    <div class="insc-success-box">
-                        <div class="insc-success-icon" aria-hidden="true">
-                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                        </div>
-                        <h2 id="confirmacao-titulo">Inscrição registrada!</h2>
-                        <p id="confirmacao-texto"></p>
-                        <a href="/meu-qrcode" class="btn-insc btn-insc-primary">Acessar Meu QR Code</a>
-                    </div>
-                </section>
+                    <button type="button" id="btn-sidebar-add-mais" class="btn-insc btn-insc-secondary cart-btn-add hidden" onclick="novoDependenteNoFormulario()">
+                        + Adicionar Outro Dependente
+                    </button>
+                    <button type="button" id="btn-sidebar-ir-kits" class="btn-insc btn-insc-primary cart-btn-finish hidden" onclick="irParaEscolhaDosKits()">
+                        Escolher Kits
+                    </button>
+                </aside>
             </div>
-
-            <aside id="sidebar-carrinho" class="insc-sidebar-cart hidden" aria-label="Carrinho de Dependentes">
-                <div class="cart-header">
-                    <h3>Carrinho de Dependentes</h3>
-                    <span class="cart-badge-count" id="cart-count-badge">0</span>
-                </div>
-                <div class="cart-colab-info" id="cart-colab-nome">Colaborador: ---</div>
-
-                <div id="cart-items-container">
-                    <div class="cart-empty">Seu carrinho está vazio.<br>Adicione os dependentes ao lado.</div>
-                </div>
-
-                <button type="button" id="btn-sidebar-add-mais" class="btn-insc btn-insc-secondary cart-btn-add hidden" onclick="novoDependenteNoFormulario()">
-                    + Adicionar Outro Dependente
-                </button>
-                <button type="button" id="btn-sidebar-ir-kits" class="btn-insc btn-insc-primary cart-btn-finish hidden" onclick="irParaEscolhaDosKits()">
-                    Escolher Kits
-                </button>
-            </aside>
         </div>
         {% endif %}
     </main>
@@ -602,7 +620,7 @@
             arquivosSelecionados: {},
             carrinho: [],
             cacheModelosPorEscolaridade: {},
-            passoAtual: 1,
+            passoAtual: 0,
             categoriaFluxoAtiva: "FILHO"
         };
 
@@ -791,17 +809,17 @@
                     <strong>Vínculo selecionado: ${escaparHtml(fluxoCodigo === 'ESTAGIARIO' ? 'Estagiário' : fluxoCodigo)}</strong>
                     <span>${escaparHtml(NOMES_FLUXO_LEGADO[fluxoCodigo] || fluxoCodigo)}</span>
                 </div>
-                <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(2)">Alterar vínculo</button>
+                <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(1)">Alterar vínculo</button>
             `;
         }
 
         function avancarParaDados() {
             atualizarResumoFluxoNoStepDados();
-            irParaPasso(3);
+            irParaPasso(2);
         }
 
         function voltarDeDados() {
-            irParaPasso(estado.isJovem ? 1 : 2);
+            irParaPasso(estado.isJovem ? 0 : 1);
         }
 
         function mostrarToast(msg, tipo = "info", titulo = "") {
@@ -847,7 +865,8 @@
 
         function mostrarAlerta(msg, tipo = "error") {
             mostrarToast(msg, tipo);
-            const box = document.getElementById("insc-alert-box");
+            const boxId = estado.passoAtual === 0 ? "insc-login-alert-box" : "insc-alert-box";
+            const box = document.getElementById(boxId);
             if (!box) return;
             if (tipo === "error" || tipo === "warn") {
                 box.className = `insc-alert insc-alert-${tipo}`;
@@ -860,10 +879,12 @@
         }
 
         function limparAlerta() {
-            const box = document.getElementById("insc-alert-box");
-            if (!box) return;
-            box.classList.add("hidden");
-            box.textContent = "";
+            ["insc-alert-box", "insc-login-alert-box"].forEach(id => {
+                const box = document.getElementById(id);
+                if (!box) return;
+                box.classList.add("hidden");
+                box.textContent = "";
+            });
         }
 
         function definirEstadoBotao(btn, carregando, textoCarregando, textoPadrao) {
@@ -896,19 +917,32 @@
             limparAlerta();
             limparErrosVisuais();
             estado.passoAtual = numero;
-            for (let i = 1; i <= 6; i++) {
-                const sec = document.getElementById(`step-${i}`);
-                const pill = document.getElementById(`pill-step-${i}`);
-                if (sec) sec.classList.toggle("hidden", i !== numero);
-                if (pill) {
-                    pill.classList.remove("active", "done");
-                    if (i === numero) pill.classList.add("active");
-                    else if (i < numero) pill.classList.add("done");
+
+            const shell = document.getElementById("insc-shell");
+            const loginScreen = document.getElementById("login-screen");
+            const wizardContainer = document.getElementById("wizard-container");
+
+            const emLogin = numero === 0;
+            if (shell) shell.classList.toggle("is-login-view", emLogin);
+            if (loginScreen) loginScreen.classList.toggle("hidden", !emLogin);
+            if (wizardContainer) wizardContainer.classList.toggle("hidden", emLogin);
+
+            if (!emLogin) {
+                for (let i = 1; i <= 5; i++) {
+                    const sec = document.getElementById(`step-${i}`);
+                    const pill = document.getElementById(`pill-step-${i}`);
+                    if (sec) sec.classList.toggle("hidden", i !== numero);
+                    if (pill) {
+                        pill.classList.remove("active", "done");
+                        if (i === numero) pill.classList.add("active");
+                        else if (i < numero) pill.classList.add("done");
+                    }
                 }
             }
+
             const sidebar = document.getElementById("sidebar-carrinho");
             if (sidebar) {
-                const mostrarSidebar = estado.colaborador && !estado.isJovem && numero >= 2 && numero <= 5;
+                const mostrarSidebar = !emLogin && estado.colaborador && !estado.isJovem && numero >= 1 && numero <= 4;
                 sidebar.classList.toggle("hidden", !mostrarSidebar);
             }
             atualizarSidebar();
@@ -949,8 +983,8 @@
                 </div>
             `).join('')}</div>`;
 
-            btnAddMais.classList.toggle("hidden", estado.passoAtual === 2 || estado.passoAtual === 3 || estado.passoAtual === 4);
-            btnIrKits.classList.toggle("hidden", estado.passoAtual === 5);
+            btnAddMais.classList.toggle("hidden", estado.passoAtual === 1 || estado.passoAtual === 2 || estado.passoAtual === 3);
+            btnIrKits.classList.toggle("hidden", estado.passoAtual === 4);
         }
 
         function removerDoCarrinho(index) {
@@ -960,9 +994,9 @@
             if (removido) {
                 mostrarToast(`${removido.nome_filho} removido(a) do carrinho.`, "info");
             }
-            if (estado.passoAtual === 5) {
+            if (estado.passoAtual === 4) {
                 if (estado.carrinho.length === 0) {
-                    irParaPasso(2);
+                    irParaPasso(1);
                 } else {
                     renderizarBlocosEscolhaKits();
                 }
@@ -979,7 +1013,7 @@
             if (hiddenFluxo) hiddenFluxo.value = "A1";
             renderizarSeletorFluxo();
             atualizarAnosEscolares();
-            irParaPasso(estado.isJovem ? 3 : 2);
+            irParaPasso(estado.isJovem ? 2 : 1);
         }
 
         function renderizarDropzones() {
@@ -1104,7 +1138,7 @@
             if (telEl.value.replace(/\D/g, '').length < 10) return focarComErro(telEl, "Informe um WhatsApp válido com DDD.");
 
             const btn = document.getElementById("btn-auth-avancar");
-            definirEstadoBotao(btn, true, "Validando...", "Validar e Continuar");
+            definirEstadoBotao(btn, true, "Validando...", "Entrar e Iniciar Inscrição");
 
             const payload = {
                 cracha: crachaEl.value.trim(),
@@ -1150,24 +1184,24 @@
                 if (estado.isJovem) {
                     blocoDep.classList.add("hidden");
                     btnBenef.textContent = "Continuar para Kit";
-                    document.getElementById("step-3-titulo").textContent = "Dados do Jovem Aprendiz";
-                    document.getElementById("step-3-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
+                    document.getElementById("step-2-titulo").textContent = "Dados do Jovem Aprendiz";
+                    document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
                     atualizarResumoFluxoNoStepDados();
-                    irParaPasso(3);
+                    irParaPasso(2);
                 } else {
                     blocoDep.classList.remove("hidden");
                     btnBenef.textContent = "Adicionar ao Carrinho";
-                    document.getElementById("step-3-titulo").textContent = "Dados do Dependente";
-                    document.getElementById("step-3-subtitulo").textContent = "Preencha os dados pessoais e escolares antes de anexar os documentos.";
+                    document.getElementById("step-2-titulo").textContent = "Dados do Dependente";
+                    document.getElementById("step-2-subtitulo").textContent = "Preencha os dados pessoais e escolares antes de anexar os documentos.";
                     renderizarSeletorFluxo();
-                    irParaPasso(2);
+                    irParaPasso(1);
                 }
 
                 mostrarToast(`Bem-vindo(a), ${data.colaborador.nome}!`, "success", "Identificação confirmada");
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao validar seus dados.", "error");
             } finally {
-                definirEstadoBotao(btn, false, "", "Validar e Continuar");
+                definirEstadoBotao(btn, false, "", "Entrar e Iniciar Inscrição");
             }
         }
 
@@ -1260,11 +1294,11 @@
                         <strong>${escaparHtml(nomeFilho)}</strong>
                         <span>${escaparHtml(escolaridade)} • ${escaparHtml(anoEl.value)} • Fluxo ${escaparHtml(fluxoCodigo)}</span>
                     </div>
-                    <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(3)">Editar dados</button>
+                    <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(2)">Editar dados</button>
                 `;
 
                 renderizarDropzones();
-                irParaPasso(4);
+                irParaPasso(3);
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao validar os dados.", "error");
             } finally {
@@ -1278,7 +1312,7 @@
             limparErrosVisuais();
 
             if (!estado.beneficiarioEmEdicao) {
-                irParaPasso(3);
+                irParaPasso(2);
                 return;
             }
 
@@ -1368,12 +1402,12 @@
                 }
 
                 document.getElementById("aviso-reserva-pos-aprovacao").classList.toggle("hidden", !algumModoEstoque);
-                document.getElementById("step-5-subtitulo").textContent = algumModoEstoque
+                document.getElementById("step-4-subtitulo").textContent = algumModoEstoque
                     ? "Exibindo apenas modelos com sobra disponível. Clique na lupa para ampliar a foto."
                     : "Escolha qualquer modelo ativo para cada dependente (modo pré-compra). Clique na lupa para ampliar a foto.";
 
                 renderizarBlocosEscolhaKits();
-                irParaPasso(5);
+                irParaPasso(4);
             } catch (err) {
                 mostrarAlerta(err.message || "Erro ao carregar catálogo de kits.", "error");
             }
@@ -1538,7 +1572,7 @@
                     texto.textContent = "Seu QR Code de retirada já está disponível para consulta e apresentação no balcão.";
                 }
 
-                irParaPasso(6);
+                irParaPasso(5);
                 mostrarToast("Sua inscrição foi registrada com sucesso.", "success", "Inscrição concluída");
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao finalizar inscrição.", "error");

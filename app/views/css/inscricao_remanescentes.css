@@ -31,11 +31,11 @@
     --radius-lg: 16px;
     --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
     --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
-    --shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.22);
+    --shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.16);
 }
 
 body {
-    background: var(--bg-page);
+    background: radial-gradient(circle at top left, #e0f2fe 0%, #f1f5f9 42%, #f8fafc 100%);
     color: var(--text-primary);
     min-height: 100vh;
     padding: 16px;
@@ -47,11 +47,101 @@ body {
     margin: 0 auto 56px auto;
 }
 
+.insc-shell.is-login-view {
+    min-height: calc(100vh - 32px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0;
+}
+
+.insc-login-wrapper {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+}
+
+.insc-login-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px 28px 26px;
+    box-shadow: var(--shadow-lg);
+}
+
+.insc-login-hero {
+    text-align: center;
+    margin-bottom: 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+}
+
+.insc-login-logo {
+    height: 46px;
+    width: auto;
+    max-width: 220px;
+    object-fit: contain;
+    margin-bottom: 14px;
+}
+
+.insc-login-kicker {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--brand-hover);
+    background: var(--brand-soft);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+}
+
+.insc-login-hero h1 {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.25;
+    margin-bottom: 6px;
+}
+
+.insc-login-hero p {
+    font-size: 0.87rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.insc-login-footer {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.insc-login-footer svg {
+    color: var(--success);
+    flex-shrink: 0;
+}
+
+.insc-login-submit {
+    width: 100%;
+    min-height: 48px;
+    font-size: 0.95rem;
+    margin-top: 4px;
+}
+
 .insc-header {
     background: #0f172a;
     color: #ffffff;
     border-radius: var(--radius-lg);
-    padding: 20px 24px;
+    padding: 16px 22px;
     margin-bottom: 18px;
     box-shadow: var(--shadow-md);
 }
@@ -64,25 +154,39 @@ body {
     flex-wrap: wrap;
 }
 
+.insc-header-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.insc-header-logo {
+    height: 36px;
+    width: auto;
+    object-fit: contain;
+    filter: brightness(0) invert(1);
+    flex-shrink: 0;
+}
+
 .insc-brand {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 800;
     letter-spacing: 0.9px;
     text-transform: uppercase;
     color: #38bdf8;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
 }
 
 .insc-header h1 {
-    font-size: 1.32rem;
+    font-size: 1.24rem;
     font-weight: 800;
     line-height: 1.25;
 }
 
 .insc-header p {
-    font-size: 0.84rem;
+    font-size: 0.82rem;
     color: #cbd5e1;
-    margin-top: 4px;
+    margin-top: 2px;
 }
 
 .insc-badge-modo {
@@ -166,6 +270,7 @@ body {
     display: flex;
     gap: 20px;
     align-items: flex-start;
+    width: 100%;
 }
 
 .insc-layout-wrapper .insc-main-col {
@@ -451,6 +556,7 @@ body {
     font-weight: 600;
     margin-bottom: 16px;
     line-height: 1.45;
+    width: 100%;
 }
 
 .insc-alert-error {
@@ -1137,12 +1243,14 @@ body {
 }
 
 .insc-closed-box {
+    max-width: 520px;
+    margin: 0 auto;
     text-align: center;
-    padding: 40px 22px;
+    padding: 40px 26px;
 }
 
 .insc-closed-box h2 { font-size: 1.25rem; margin-bottom: 8px; }
-.insc-closed-box p { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 18px; }
+.insc-closed-box p { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 18px; line-height: 1.5; }
 
 .insc-success-box {
     text-align: center;
@@ -1288,12 +1396,29 @@ body {
         padding: 10px;
     }
 
+    .insc-login-card {
+        padding: 24px 18px 20px;
+        border-radius: 16px;
+    }
+
+    .insc-login-logo {
+        height: 40px;
+    }
+
+    .insc-login-hero h1 {
+        font-size: 1.22rem;
+    }
+
     .insc-header {
-        padding: 16px;
+        padding: 14px 16px;
+    }
+
+    .insc-header-logo {
+        height: 28px;
     }
 
     .insc-header h1 {
-        font-size: 1.12rem;
+        font-size: 1.08rem;
     }
 
     .insc-grid {
