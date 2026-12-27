@@ -9,3 +9,6 @@ Flask-SQLAlchemy
 python-dotenv
 gunicorn
 qrcode[pil]
+boto3
+pillow
+google-genai==3.12.0
