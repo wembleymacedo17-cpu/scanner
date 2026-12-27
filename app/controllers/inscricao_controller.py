@@ -1,4 +1,5 @@
 import re
+import time
 from flask import Blueprint, jsonify, make_response, redirect, render_template, request, session, url_for
 from app.controllers.config_campanha_controller import CATALOGO_PADRAO_KITS
 from app.services.campanha_config_service import obter_configuracao_campanha
@@ -26,7 +27,11 @@ from app.services.s3_docs_service import (
 
 inscricao_bp = Blueprint('inscricao', __name__)
 
+
 MAX_CORRECOES_CONTATO_OTP = 3
+OTP_SESSAO_EXPIRACAO_SEGUNDOS = 1800  # 30 minutos
+
+
 
 
 def _obter_ip_cliente() -> str:
@@ -36,20 +41,46 @@ def _obter_ip_cliente() -> str:
     return request.remote_addr or ''
 
 
+def _limpar_sessao_inscricao() -> None:
+    for chave in (
+        'inscricao_cracha',
+        'inscricao_is_jovem',
+        'inscricao_nome',
+        'inscricao_email',
+        'inscricao_telefone',
+        'inscricao_otp_verificado',
+        'inscricao_otp_cracha',
+        'inscricao_otp_em',
+    ):
+        session.pop(chave, None)
+
+
 def _otp_verificado_na_sessao(cracha) -> bool:
     if not cracha:
         return False
-    if session.get('inscricao_otp_verificado') is True and str(session.get('inscricao_otp_cracha')) == str(cracha):
-        return True
+
+    if session.get('inscricao_otp_verificado') is not True:
+        return False
+
+    if str(session.get('inscricao_otp_cracha')) != str(cracha):
+        return False
+
+    otp_em = session.get('inscricao_otp_em')
+    if not otp_em:
+        _limpar_sessao_inscricao()
+        return False
+
     try:
-        status = obter_status_otp(int(cracha))
-        if status.get('existe') and status.get('verificado'):
-            session['inscricao_otp_verificado'] = True
-            session['inscricao_otp_cracha'] = int(cracha)
-            return True
+        decorrido = int(time.time()) - int(otp_em)
     except (ValueError, TypeError):
-        pass
-    return False
+        _limpar_sessao_inscricao()
+        return False
+
+    if decorrido > OTP_SESSAO_EXPIRACAO_SEGUNDOS:
+        _limpar_sessao_inscricao()
+        return False
+
+    return True
 
 
 @inscricao_bp.route('/inscricao', methods=['GET'])
@@ -59,7 +90,7 @@ def pagina_inscricao():
     otp_verificado = _otp_verificado_na_sessao(cracha)
     continuar_wizard = request.args.get('continuar') == '1' and otp_verificado
 
-    return render_template(
+    resp = make_response(render_template(
         'inscricao_remanescentes.html',
         inscricoes_abertas=config.inscricoes_abertas,
         mensagem_fechamento=config.mensagem_fechamento or 'As inscrições estão encerradas no momento.',
@@ -69,9 +100,16 @@ def pagina_inscricao():
         controlar_estoque=config.controlar_estoque_inscricao,
         otp_verificado=otp_verificado,
         continuar_wizard=continuar_wizard,
-        contato_email=session.get('inscricao_email', ''),
-        contato_telefone=session.get('inscricao_telefone', ''),
-    )
+        contato_email=session.get('inscricao_email', '') if otp_verificado else '',
+        contato_telefone=session.get('inscricao_telefone', '') if otp_verificado else '',
+    ))
+
+    if continuar_wizard:
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        resp.headers['Pragma'] = 'no-cache'
+        resp.headers['Expires'] = '0'
+
+    return resp
 
 
 @inscricao_bp.route('/inscricao/ativar', methods=['GET'])
@@ -206,6 +244,8 @@ def validar_otp_inscricao():
 
     session['inscricao_otp_verificado'] = True
     session['inscricao_otp_cracha'] = int(cracha)
+    session['inscricao_otp_em'] = int(time.time())  # ← marca a hora exata em que o OTP foi validado (para o limite de 30 min)
+
     if info.get('email_destino'):
         session['inscricao_email'] = info['email_destino']
     if info.get('telefone_destino'):
@@ -216,6 +256,17 @@ def validar_otp_inscricao():
         'mensagem': msg,
         'redirect': url_for('inscricao.pagina_inscricao') + '?continuar=1',
     }), 200
+
+@inscricao_bp.route('/api/inscricao/sair', methods=['GET', 'POST'])
+def sair_inscricao():
+    _limpar_sessao_inscricao()
+    if request.method == 'POST':
+        return jsonify({
+            'sucesso': True,
+            'mensagem': 'Sessão encerrada com sucesso.',
+            'redirect': url_for('inscricao.pagina_inscricao'),
+        }), 200
+    return redirect(url_for('inscricao.pagina_inscricao'))
 
 
 @inscricao_bp.route('/api/inscricao/reenviar-otp', methods=['POST'])
