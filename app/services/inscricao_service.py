@@ -334,6 +334,8 @@ def registrar_inscricao_dependentes(
                 genero=str(item.get('genero', '')).strip(),
                 escolaridade=str(item.get('escolaridade', '')).strip(),
                 ano_escola=str(item.get('ano_escola', '')).strip(),
+                email=email,
+                telefone=telefone,
                 fluxo_documento=str(item.get('fluxo_documento', 'A1')).strip(),
                 modelo_kit_escolhido=modelo_kit,
                 reservou_estoque=reservou,
@@ -524,8 +526,8 @@ def aprovar_inscricao_rh(
             retirada = _criar_retirada_dependente(
                 colaborador=colaborador,
                 inscricoes_aprovadas=[inscricao],
-                email=email_destino,
-                telefone=telefone_destino,
+                email=email_destino or inscricao.email or '',
+                telefone=telefone_destino or inscricao.telefone or '',
                 id_edital=inscricao.id_edital,
                 campanha=inscricao.campanha,
             )

@@ -137,7 +137,9 @@ class InscricaoDependente(db.Model):
     genero = db.Column(db.String(20), nullable=False)
     escolaridade = db.Column(db.String(50), nullable=False)
     ano_escola = db.Column(db.String(50), nullable=False)
-    fluxo_documento = db.Column(db.String(40), nullable=False)
+    email = db.Column(db.String(255), nullable=True)
+    telefone = db.Column(db.String(50), nullable=True)
+    fluxo_documento = db.Column(db.String(150), nullable=False)
     modelo_kit_escolhido = db.Column(db.String(50), nullable=False)
     reservou_estoque = db.Column(db.Boolean, nullable=False, default=False)
     status_validacao = db.Column(db.String(30), nullable=False, default='PENDENTE_RH', index=True)
@@ -164,6 +166,8 @@ class InscricaoDependente(db.Model):
             'genero': self.genero,
             'escolaridade': self.escolaridade,
             'ano_escola': self.ano_escola,
+            'email': self.email,
+            'telefone': self.telefone,
             'fluxo_documento': self.fluxo_documento,
             'modelo_kit_escolhido': self.modelo_kit_escolhido,
             'reservou_estoque': self.reservou_estoque,

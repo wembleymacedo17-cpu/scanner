@@ -338,6 +338,8 @@
                         item.nome_beneficiario,
                         item.nome_colaborador,
                         item.cracha,
+                        item.email,
+                        item.telefone,
                         item.modelo_kit_escolhido,
                         item.escolaridade,
                         item.fluxo_documento
@@ -428,6 +430,9 @@
             const st = labelStatus(item.status_validacao);
             const tipoTexto = item.tipo === "jovem" ? "Jovem Aprendiz" : "Dependente";
 
+            const emailTexto = item.email ? escaparHtml(item.email) : '<span style="color:#b91c1c;">Sem e-mail</span>';
+            const telefoneTexto = item.telefone ? escaparHtml(item.telefone) : '<span style="color:#b91c1c;">Sem telefone</span>';
+
             const notaHtml = item.motivo_ia
                 ? `<div class="rh-note-box ${item.status_validacao === "REPROVADO_RH" ? "rh-note-box-danger" : ""}">
                        <strong>${item.status_validacao === "REPROVADO_RH" ? "Motivo da Reprovação" : "Observação / Motivo da Triagem"}</strong>
@@ -505,8 +510,12 @@
                         <span class="rh-info-value">${escaparHtml(item.fluxo_documento || "—")}</span>
                     </div>
                     <div class="rh-info-card">
-                        <span class="rh-info-label">Contato</span>
-                        <span class="rh-info-value">${escaparHtml(item.email || "Sem e-mail")}</span>
+                        <span class="rh-info-label">E-mail</span>
+                        <span class="rh-info-value">${emailTexto}</span>
+                    </div>
+                    <div class="rh-info-card">
+                        <span class="rh-info-label">WhatsApp / Telefone</span>
+                        <span class="rh-info-value">${telefoneTexto}</span>
                     </div>
                     <div class="rh-info-card">
                         <span class="rh-info-label">Enviado em</span>
@@ -543,6 +552,8 @@
             document.getElementById("resumo-modal-aprovar").innerHTML = `
                 <strong>${escaparHtml(item.nome_beneficiario)}</strong><br>
                 Colaborador: ${escaparHtml(item.nome_colaborador)} (Crachá ${escaparHtml(item.cracha)})<br>
+                E-mail: ${escaparHtml(item.email || "Não informado")}<br>
+                WhatsApp: ${escaparHtml(item.telefone || "Não informado")}<br>
                 Kit solicitado: <strong>${escaparHtml(item.modelo_kit_escolhido)}</strong>
             `;
 
@@ -624,7 +635,8 @@
             document.getElementById("resumo-modal-reprovar").innerHTML = `
                 <strong>${escaparHtml(item.nome_beneficiario)}</strong><br>
                 Colaborador: ${escaparHtml(item.nome_colaborador)} (Crachá ${escaparHtml(item.cracha)})<br>
-                E-mail: ${escaparHtml(item.email || "Não informado")}
+                E-mail: ${escaparHtml(item.email || "Não informado")}<br>
+                WhatsApp: ${escaparHtml(item.telefone || "Não informado")}
             `;
 
             const textarea = document.getElementById("textarea-motivo-reprovacao");
