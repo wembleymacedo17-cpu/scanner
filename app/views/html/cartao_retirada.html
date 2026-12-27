@@ -2,16 +2,15 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Cartão de Retirada - Kits Escolares</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/cartao_retirada.css') }}">
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
         .main-container {
-            padding-bottom: 90px !important;
+            padding-bottom: calc(24px + env(safe-area-inset-bottom));
         }
 
-        /* Animação do Spinner Anti-Duplo Clique */
         @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
@@ -35,9 +34,7 @@
     <div class="main-container">
         <!-- Header Principal com Ícone SVG Dinâmico -->
         <header class="app-header">
-            <div id="header-icon-container" class="header-icon">
-                <!-- Ícone SVG injetado via JavaScript conforme o modo -->
-            </div>
+            <div id="header-icon-container" class="header-icon"></div>
             <div>
                 <h2 id="titulo-modo">Retirada de Kits Escolares</h2>
                 <p id="subtitulo-modo">Consulta e baixa de entregas</p>
@@ -45,24 +42,46 @@
         </header>
 
         <!-- Alerta Global (Notificação no topo da página) -->
-        <div id="alert-box" class="alert-banner hidden"></div>
+        <div id="alert-box" class="alert-banner hidden" role="alert"></div>
 
         <!-- BUSCA MANUAL COM AUTOCOMPLETE (Exibido no modo BUSCAR) -->
         <div id="box-busca-container" class="search-box-container hidden">
             <div class="search-input-wrapper">
-                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" id="input-busca-manual" placeholder="Buscar por Nome, Crachá ou CPF..." autocomplete="off" />
+                <input
+                    type="search"
+                    id="input-busca-manual"
+                    placeholder="Nome, Crachá ou CPF..."
+                    autocomplete="off"
+                    inputmode="search"
+                    enterkeyhint="search"
+                    aria-label="Buscar por Nome, Crachá ou CPF"
+                />
+                <button type="button" id="btn-limpar-busca" class="btn-clear-search hidden" aria-label="Limpar busca">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
                 <button type="button" id="btn-buscar-manual" class="btn-search">Consultar</button>
             </div>
-            <ul id="autocomplete-results" class="autocomplete-list hidden"></ul>
+            <ul id="autocomplete-results" class="autocomplete-list hidden" role="listbox"></ul>
         </div>
 
         <!-- Área da Câmera (Exibida no modo Ler QR Code) -->
         <div id="reader-container" class="scanner-wrapper hidden">
             <div id="reader"></div>
+            <p id="scanner-status" class="scanner-status">Iniciando câmera...</p>
+            <button type="button" id="btn-retry-camera" class="btn-retry-camera hidden" onclick="iniciarScanner()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+                <span>Tentar abrir câmera novamente</span>
+            </button>
         </div>
 
         <!-- CARTÃO DE RETIRADA -->
@@ -99,12 +118,12 @@
             </div>
 
             <div class="card-footer">
-                <button id="btn-novo-scan" class="btn btn-secondary">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <button type="button" id="btn-novo-scan" class="btn btn-secondary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
                         <circle cx="12" cy="13" r="4"></circle>
                     </svg>
-                    Nova Consulta / Limpar
+                    <span>Nova Consulta / Limpar</span>
                 </button>
             </div>
         </div>
@@ -146,8 +165,8 @@
         const CATEGORIAS_KITS = {
             "INFANTIL": ["Abelha", "Unicornio", "Borboleta", "Cachorro", "Dinossauro"],
             "EFI": ["EFI-1", "EFI-2", "EFI-3", "EFI-4", "EFI-5", "EFI-6", "EFI-7", "EFI-8", "EFI-9", "EFI-10", "EFI-11"],
-            "EFII": ["EFII-1", "EFII-2", "EFII-3", "EFII-4", "EFII-5", "EFII-6", "EFII-7", "EFII-8", "EFII-9", "EFII-10", "EFII-11", "EFII-12", "EFII-13","EFII-14", "EFII-15", "EFII-16"],
-            "EM": ["EM-1", "EM-2", "EM-3", "EM-4", "EM-5", "EM-6", "EM-7", "EM-8", "EM-9", "EM-10", "EM-11", "EM-12","EM-13"]
+            "EFII": ["EFII-1", "EFII-2", "EFII-3", "EFII-4", "EFII-5", "EFII-6", "EFII-7", "EFII-8", "EFII-9", "EFII-10", "EFII-11", "EFII-12", "EFII-13", "EFII-14", "EFII-15", "EFII-16"],
+            "EM": ["EM-1", "EM-2", "EM-3", "EM-4", "EM-5", "EM-6", "EM-7", "EM-8", "EM-9", "EM-10", "EM-11", "EM-12", "EM-13"]
         };
 
         const TODOS_OS_KITS = [
@@ -165,12 +184,20 @@
             carregarDisponibilidadeEstoque();
 
             const inputBusca = document.getElementById("input-busca-manual");
+            const btnLimpar = document.getElementById("btn-limpar-busca");
 
             document.getElementById("btn-novo-scan").addEventListener("click", () => {
                 resetarConsulta();
             });
 
             document.getElementById("btn-buscar-manual").addEventListener("click", () => realizarBuscaManual());
+
+            btnLimpar.addEventListener("click", () => {
+                inputBusca.value = "";
+                btnLimpar.classList.add("hidden");
+                esconderSugestoes();
+                inputBusca.focus();
+            });
 
             inputBusca.addEventListener("keypress", (e) => {
                 if (e.key === "Enter") {
@@ -182,6 +209,8 @@
             inputBusca.addEventListener("input", (e) => {
                 clearTimeout(debounceTimer);
                 const termo = e.target.value.trim();
+
+                btnLimpar.classList.toggle("hidden", termo.length === 0);
 
                 if (termo.length < 2) {
                     esconderSugestoes();
@@ -229,6 +258,7 @@
             const titulo = document.getElementById("titulo-modo");
             const subtitulo = document.getElementById("subtitulo-modo");
             const iconContainer = document.getElementById("header-icon-container");
+            const btnNovoScan = document.getElementById("btn-novo-scan");
 
             if (modo === "camera") {
                 titulo.innerText = "Leitor de QR Code";
@@ -236,6 +266,10 @@
                 iconContainer.innerHTML = SVG_ICONS.camera;
                 boxBusca.style.display = "none";
                 readerContainer.classList.remove("hidden");
+                if (btnNovoScan) {
+                    const span = btnNovoScan.querySelector("span");
+                    if (span) span.innerText = "Escanear Outro QR Code";
+                }
                 iniciarScanner();
             } else {
                 titulo.innerText = "Consulta por Busca";
@@ -245,7 +279,23 @@
                 readerContainer.classList.add("hidden");
                 boxBusca.style.display = "block";
                 boxBusca.classList.remove("hidden");
+                if (btnNovoScan) {
+                    const span = btnNovoScan.querySelector("span");
+                    if (span) span.innerText = "Nova Consulta / Limpar";
+                }
                 document.getElementById("input-busca-manual").focus();
+            }
+        }
+
+        function atualizarStatusScanner(texto, isError = false) {
+            const el = document.getElementById("scanner-status");
+            const btnRetry = document.getElementById("btn-retry-camera");
+            if (el) {
+                el.innerText = texto;
+                el.classList.toggle("is-error", isError);
+            }
+            if (btnRetry) {
+                btnRetry.classList.toggle("hidden", !isError);
             }
         }
 
@@ -256,6 +306,7 @@
             sugestoes.forEach(item => {
                 const li = document.createElement("li");
                 li.className = "autocomplete-item";
+                li.setAttribute("role", "option");
 
                 const dependentesStr = item.dependentes && item.dependentes.length > 0
                     ? item.dependentes.join(", ")
@@ -273,6 +324,7 @@
 
                 li.addEventListener("click", () => {
                     document.getElementById("input-busca-manual").value = item.nome_colaborador;
+                    document.getElementById("btn-limpar-busca").classList.remove("hidden");
                     esconderSugestoes();
                     consultarRetirada(item.codigo_retirada);
                 });
@@ -290,16 +342,29 @@
         }
 
         function iniciarScanner() {
-            document.getElementById("reader-container").classList.remove("hidden");
+            const readerContainer = document.getElementById("reader-container");
+            readerContainer.classList.remove("hidden");
+            atualizarStatusScanner("Iniciando câmera...", false);
+
             if (!html5QrCode) {
                 html5QrCode = new Html5Qrcode("reader");
             }
+
+            const qrboxFn = (viewfinderWidth, viewfinderHeight) => {
+                const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+                const size = Math.max(180, Math.min(250, Math.floor(minEdge * 0.72)));
+                return { width: size, height: size };
+            };
+
             html5QrCode.start(
                 { facingMode: "environment" },
-                { fps: 10, qrbox: { width: 250, height: 250 } },
+                { fps: 10, qrbox: qrboxFn, aspectRatio: 1.0 },
                 onScanSuccess
-            ).catch(err => {
+            ).then(() => {
+                atualizarStatusScanner("Aponte a câmera para o QR Code do colaborador.", false);
+            }).catch(err => {
                 console.warn("Câmera não iniciada: " + err);
+                atualizarStatusScanner("Não foi possível acessar a câmera. Verifique as permissões do navegador e tente novamente.", true);
             });
         }
 
@@ -314,6 +379,9 @@
         }
 
         function onScanSuccess(decodedText) {
+            if (navigator.vibrate) {
+                try { navigator.vibrate(80); } catch (_) {}
+            }
             let codigoLimpo = decodedText.trim();
             if (codigoLimpo.includes("RETIRADA_KIT:")) {
                 codigoLimpo = codigoLimpo.replace("RETIRADA_KIT:", "").trim();
@@ -326,6 +394,7 @@
             const termo = termoParam || document.getElementById("input-busca-manual").value.trim();
             if (!termo) {
                 mostrarAlerta("Digite um Nome, Crachá ou CPF para consultar.", "danger");
+                document.getElementById("input-busca-manual").focus();
                 return;
             }
             consultarRetirada(termo);
@@ -347,6 +416,10 @@
                 if (responseBusca.ok && result && result.sucesso) {
                     codigoAtualScan = result.dados.codigo_retirada;
                     renderizarCartao(result.dados);
+                    const cartao = document.getElementById("cartao-retirada");
+                    if (cartao) {
+                        setTimeout(() => cartao.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+                    }
                     return;
                 }
 
@@ -382,7 +455,7 @@
             listaItens.forEach((item, index) => {
                 const cardKit = document.createElement("div");
                 cardKit.className = `kit-item-card ${item.entregue ? 'kit-entregue' : 'kit-pendente'}`;
-                
+
                 const iconUserSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
                 const iconCheckSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
                 const iconBoxSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>`;
@@ -409,15 +482,15 @@
                                 ${gerarOptionsModelos(item.modelo_selecionado, item.categoria_detectada, item.eOrfao)}
                             </select>
                         </div>
-                        <div id="aviso-divergencia-${index}" style="display: ${temDivergencia ? 'flex' : 'none'}; font-size: 0.78rem; color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; padding: 6px 10px; border-radius: 6px; margin-top: 8px; font-weight: 700; align-items: center; gap: 6px;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                            Atenção: O modelo escolhido é diferente do esperado (<span id="txt-modelo-esperado-${index}">${item.modelo_esperado}</span>)!
+                        <div id="aviso-divergencia-${index}" style="display: ${temDivergencia ? 'flex' : 'none'}; font-size: 0.78rem; color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-weight: 700; align-items: center; gap: 6px; line-height: 1.35;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                            <span>Atenção: O modelo escolhido é diferente do esperado (<span id="txt-modelo-esperado-${index}">${item.modelo_esperado}</span>)!</span>
                         </div>
                     </div>
 
                     <div class="kit-item-action">
-                        <button id="btn-entregar-${index}" class="btn ${item.entregue ? 'btn-disabled' : 'btn-entregar'}"
-                                ${item.entregue ? 'disabled' : ''} 
+                        <button type="button" id="btn-entregar-${index}" class="btn ${item.entregue ? 'btn-disabled' : 'btn-entregar'}"
+                                ${item.entregue ? 'disabled' : ''}
                                 onclick="entregarKitIndividual(${index})">
                             ${item.entregue ? iconCheckSVG + ' Kit Entregue' : iconBoxSVG + ' Confirmar Baixa Deste Kit'}
                         </button>
@@ -448,7 +521,7 @@
 
         function parseResumoKits(resumoStr, detalhesEntregas, statusGeral) {
             if (!resumoStr) return [];
-            
+
             const partesIniciais = resumoStr.split('|').map(p => p.trim());
             const entregas = detalhesEntregas || {};
             const listaItensFinais = [];
@@ -539,7 +612,7 @@
         function gerarOptionsModelos(modeloAtual, categoria, eOrfao) {
             let html = "";
             let listaFiltrada = (categoria === "LIVRE" || categoria === "TODAS") ? TODOS_OS_KITS : (CATEGORIAS_KITS[categoria] || TODOS_OS_KITS);
-            
+
             if (!listaFiltrada.includes("---")) {
                 listaFiltrada = ["---", ...listaFiltrada];
             }
@@ -549,7 +622,7 @@
             listaFiltrada.forEach(mod => {
                 if (mod === "---") {
                     const selected = (mod.toLowerCase() === (modeloAtual || "").toLowerCase());
-                    html += `<option value="${mod}" ${selected ? 'selected' : ''}> Selecionar Modelo da Mochila...</option>`;
+                    html += `<option value="${mod}" ${selected ? 'selected' : ''}>Selecionar Modelo da Mochila...</option>`;
                     return;
                 }
 
@@ -559,7 +632,7 @@
                 if (selected) encontrado = true;
 
                 if (eOrfao && sobra <= 0 && !selected) {
-                    html += `<option value="${mod}" disabled style="color: #94a3b8; background-color: #f1f5f9;">🚫 ${mod} (Esgotado)</option>`;
+                    html += `<option value="${mod}" disabled style="color: #94a3b8; background-color: #f1f5f9;">${mod} (Esgotado)</option>`;
                 } else {
                     const textoSobra = eOrfao ? ` (${sobra} un disponíveis)` : '';
                     html += `<option value="${mod}" ${selected ? 'selected' : ''}>${mod}${textoSobra}</option>`;
@@ -576,7 +649,7 @@
         async function entregarKitIndividual(indexItem) {
             const selectModelo = document.getElementById(`select-modelo-${indexItem}`);
             const btnConfirmar = document.getElementById(`btn-entregar-${indexItem}`);
-            
+
             if (!btnConfirmar || btnConfirmar.disabled) return;
 
             const modeloEscolhido = selectModelo ? selectModelo.value.trim() : "---";
@@ -612,9 +685,12 @@
                 const result = await response.json();
 
                 if (response.ok && result.sucesso) {
+                    if (navigator.vibrate) {
+                        try { navigator.vibrate([60, 40, 60]); } catch (_) {}
+                    }
                     mostrarAlerta(result.mensagem, "success");
                     codigoAtualScan = result.dados.codigo_retirada;
-                    
+
                     await carregarDisponibilidadeEstoque();
                     renderizarCartao(result.dados);
 
@@ -628,8 +704,8 @@
                 }
 
                 if (response.status === 409) {
-                    mostrarAlerta(`⚠️ Concorrência no Balcão: ${result.mensagem}`, "danger");
-                    
+                    mostrarAlerta(`Concorrência no Balcão: ${result.mensagem}`, "danger");
+
                     await carregarDisponibilidadeEstoque();
 
                     if (result.mensagem && result.mensagem.includes("já consta como ENTREGUE")) {
@@ -659,13 +735,15 @@
         function resetarConsulta() {
             if (autoResetTimer) clearTimeout(autoResetTimer);
             document.getElementById("cartao-retirada").classList.add("hidden");
-            document.getElementById("input-busca-manual").value = "";
+            const inputBusca = document.getElementById("input-busca-manual");
+            inputBusca.value = "";
+            document.getElementById("btn-limpar-busca").classList.add("hidden");
             esconderAlerta();
 
             if (modoAtual === "camera") {
                 iniciarScanner();
             } else {
-                document.getElementById("input-busca-manual").focus();
+                inputBusca.focus();
             }
         }
 
