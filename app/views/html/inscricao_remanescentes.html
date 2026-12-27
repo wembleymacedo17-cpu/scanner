@@ -296,7 +296,7 @@
                         </div>
 
                         <div class="insc-actions">
-                            <button type="button" class="btn-insc btn-insc-secondary" onclick="irParaPasso(0)">Trocar Colaborador</button>
+                            <button type="button" class="btn-insc btn-insc-secondary" onclick="sairSessaoInscricao()">Trocar Colaborador</button>
                             <button type="button" id="btn-avancar-dados" class="btn-insc btn-insc-primary" onclick="avancarParaDados()">Continuar para Dados</button>
                         </div>
                     </section>
@@ -363,7 +363,24 @@
                         <div class="insc-step-summary" id="resumo-beneficiario-docs"></div>
 
                         <form id="form-documentos" novalidate onsubmit="adicionarAoCarrinhoOuAvancar(event)">
+                            <div id="bloco-tipo-identidade" class="doc-tipo-selector hidden">
+                                <div class="doc-tipo-label">Qual documento de identidade você vai enviar?</div>
+                                <div class="doc-tipo-grid" id="doc-tipo-grid"></div>
+                            </div>
+
                             <div class="dropzone-list" id="bloco-uploads"></div>
+
+                            <div id="bloco-validacao-ia-retorno" class="ia-retorno-box hidden" role="alert">
+                                <div class="ia-retorno-header">
+                                    <strong id="ia-retorno-titulo">Divergência encontrada</strong>
+                                </div>
+                                <p id="ia-retorno-msg"></p>
+                                <p class="ia-retorno-dica" id="ia-retorno-dica">Confira os dados digitados e o arquivo anexado e clique novamente para validar.</p>
+                                <label class="insc-check-row ia-bypass-check hidden" id="wrap-chk-revisao-rh">
+                                    <input type="checkbox" id="chk-solicitar-revisao-rh">
+                                    <span>Confirmo que revisei os dados e documentos anexados e desejo encaminhar para revisão manual do RH.</span>
+                                </label>
+                            </div>
 
                             <label class="insc-check-row" id="wrap-chk-ia">
                                 <input type="checkbox" id="chk-aceite-ia" required>
@@ -416,10 +433,8 @@
                     </section>
                 </div>
 
-                <!-- Overlay escuro para mobile (Bottom Sheet) -->
                 <div id="cart-mobile-backdrop" class="insc-cart-backdrop" onclick="fecharCarrinhoMobile()"></div>
 
-                <!-- Sidebar (Desktop) / Bottom Sheet (Mobile <= 900px) -->
                 <aside id="sidebar-carrinho" class="insc-sidebar-cart hidden" aria-label="Carrinho de Dependentes">
                     <div class="cart-sheet-handle" aria-hidden="true"></div>
                     <div class="cart-header">
@@ -452,7 +467,6 @@
         {% endif %}
     </main>
 
-    <!-- Botão Flutuante (FAB) do Carrinho — visível apenas em telas <= 900px -->
     <button type="button" id="btn-cart-fab" class="insc-cart-fab hidden" onclick="abrirCarrinhoMobile()" aria-label="Abrir carrinho de dependentes" aria-controls="sidebar-carrinho" aria-expanded="false">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="9" cy="21" r="1"></circle>
@@ -602,6 +616,14 @@
             "JOVEM_APRENDIZ": "Jovem Aprendiz - Declaração Escolar"
         };
 
+        const FLUXOS_COM_IDENTIDADE = new Set(["A1", "B1", "B2", "C1", "C2", "ESTAGIARIO"]);
+
+        const OPCOES_TIPO_IDENTIDADE = [
+            { id: "certidao", titulo: "Certidão de Nascimento", sub: "1 arquivo (frente única)" },
+            { id: "rg_frente_verso", titulo: "RG / CIN (Frente e Verso)", sub: "2 fotos obrigatórias" },
+            { id: "pdf_digital", titulo: "PDF Digital", sub: "Ex.: RG digital / gov.br" }
+        ];
+
         const DOCS_POR_FLUXO = {
             "A1": [
                 { id: "identidade", label: "Certidão de Nascimento ou RG (PDF, JPG ou PNG)" },
@@ -650,7 +672,11 @@
             telefone: "",
             isJovem: false,
             beneficiarioEmEdicao: null,
+            tipoDocumentoIdentidade: "certidao",
             arquivosSelecionados: {},
+            chavesS3EmValidacao: {},
+            liberarRevisaoRh: false,
+            ultimoErroIa: "",
             carrinho: [],
             cacheModelosPorEscolaridade: {},
             passoAtual: 0,
@@ -834,6 +860,126 @@
             }
         });
 
+        function resetarEstadoValidacaoIa() {
+            estado.liberarRevisaoRh = false;
+            estado.ultimoErroIa = "";
+            const box = document.getElementById("bloco-validacao-ia-retorno");
+            const wrapChk = document.getElementById("wrap-chk-revisao-rh");
+            const chk = document.getElementById("chk-solicitar-revisao-rh");
+            if (box) box.classList.add("hidden");
+            if (wrapChk) wrapChk.classList.add("hidden");
+            if (chk) chk.checked = false;
+        }
+
+        function exibirRetornoValidacaoIa(mensagem, liberarBypass, erroTecnico) {
+            const box = document.getElementById("bloco-validacao-ia-retorno");
+            const titulo = document.getElementById("ia-retorno-titulo");
+            const msgEl = document.getElementById("ia-retorno-msg");
+            const dicaEl = document.getElementById("ia-retorno-dica");
+            const wrapChk = document.getElementById("wrap-chk-revisao-rh");
+            const chk = document.getElementById("chk-solicitar-revisao-rh");
+            if (!box || !msgEl) return;
+
+            estado.liberarRevisaoRh = Boolean(liberarBypass && !erroTecnico);
+            estado.ultimoErroIa = mensagem || "";
+
+            if (titulo) {
+                titulo.textContent = erroTecnico
+                    ? "Instabilidade temporária na validação"
+                    : "Divergência encontrada nos documentos";
+            }
+            msgEl.textContent = mensagem || "Não foi possível validar os documentos enviados.";
+            if (dicaEl) {
+                if (erroTecnico) {
+                    dicaEl.textContent = "Este é um erro técnico temporário. Aguarde alguns segundos e clique novamente para validar.";
+                } else if (estado.liberarRevisaoRh) {
+                    dicaEl.textContent = "Se você já conferiu os dados e confirmou que os documentos estão corretos, marque a opção abaixo para solicitar revisão manual do RH.";
+                } else {
+                    dicaEl.textContent = "Confira os dados digitados e o documento anexado e clique novamente para validar.";
+                }
+            }
+
+            if (wrapChk && chk) {
+                wrapChk.classList.toggle("hidden", !estado.liberarRevisaoRh);
+                if (!estado.liberarRevisaoRh) chk.checked = false;
+            }
+
+            box.classList.remove("hidden");
+            box.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+
+        function obterDocsDoFluxo(chaveFluxo) {
+            const base = DOCS_POR_FLUXO[chaveFluxo] || [];
+            if (!FLUXOS_COM_IDENTIDADE.has(chaveFluxo)) {
+                return base.map(d => ({ ...d, accept: ".pdf,.png,.jpg,.jpeg" }));
+            }
+
+            const docs = [];
+            for (const d of base) {
+                if (d.id === "identidade") {
+                    if (estado.tipoDocumentoIdentidade === "rg_frente_verso") {
+                        docs.push({
+                            id: "identidade_frente",
+                            label: "RG / CIN — Frente (lado da foto)",
+                            accept: ".png,.jpg,.jpeg",
+                            subtextoPadrao: "Envie uma foto nítida da frente • JPG ou PNG (máx. 10 MB)"
+                        });
+                        docs.push({
+                            id: "identidade_verso",
+                            label: "RG / CIN — Verso (filiação e nascimento)",
+                            accept: ".png,.jpg,.jpeg",
+                            subtextoPadrao: "Envie uma foto nítida do verso • JPG ou PNG (máx. 10 MB)"
+                        });
+                    } else if (estado.tipoDocumentoIdentidade === "pdf_digital") {
+                        docs.push({
+                            id: "identidade",
+                            label: "Documento em PDF Digital (ex.: RG digital / gov.br)",
+                            accept: ".pdf",
+                            subtextoPadrao: "Selecione o arquivo PDF completo • PDF (máx. 10 MB)"
+                        });
+                    } else {
+                        docs.push({
+                            id: "identidade",
+                            label: "Certidão de Nascimento (frente única)",
+                            accept: ".pdf,.png,.jpg,.jpeg",
+                            subtextoPadrao: "Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)"
+                        });
+                    }
+                } else {
+                    docs.push({ ...d, accept: ".pdf,.png,.jpg,.jpeg" });
+                }
+            }
+            return docs;
+        }
+
+        function renderizarSeletorTipoIdentidade(chaveFluxo) {
+            const wrap = document.getElementById("bloco-tipo-identidade");
+            const grid = document.getElementById("doc-tipo-grid");
+            if (!wrap || !grid) return;
+
+            const exibir = FLUXOS_COM_IDENTIDADE.has(chaveFluxo);
+            wrap.classList.toggle("hidden", !exibir);
+            if (!exibir) return;
+
+            grid.innerHTML = OPCOES_TIPO_IDENTIDADE.map(op => `
+                <button type="button" class="doc-tipo-btn ${estado.tipoDocumentoIdentidade === op.id ? 'active' : ''}" onclick="selecionarTipoIdentidade('${op.id}')">
+                    <span class="doc-tipo-title">${escaparHtml(op.titulo)}</span>
+                    <span class="doc-tipo-sub">${escaparHtml(op.sub)}</span>
+                </button>
+            `).join("");
+        }
+
+        function selecionarTipoIdentidade(tipo) {
+            if (estado.tipoDocumentoIdentidade === tipo) return;
+            estado.tipoDocumentoIdentidade = tipo;
+            ["identidade", "identidade_frente", "identidade_verso"].forEach(id => {
+                delete estado.arquivosSelecionados[id];
+                delete estado.chavesS3EmValidacao[id];
+            });
+            resetarEstadoValidacaoIa();
+            renderizarDropzones();
+        }
+
         function renderizarSeletorFluxo() {
             const catGrid = document.getElementById("fluxo-cat-grid");
             const subList = document.getElementById("fluxo-sub-list");
@@ -875,6 +1021,8 @@
                 if (!jaPertence) {
                     inputHidden.value = categoriaObj.opcoes[0].codigo;
                     estado.arquivosSelecionados = {};
+                    estado.chavesS3EmValidacao = {};
+                    resetarEstadoValidacaoIa();
                 }
             }
             renderizarSeletorFluxo();
@@ -885,6 +1033,8 @@
             if (!inputHidden) return;
             if (inputHidden.value !== codigoFluxo) {
                 estado.arquivosSelecionados = {};
+                estado.chavesS3EmValidacao = {};
+                resetarEstadoValidacaoIa();
             }
             inputHidden.value = codigoFluxo;
             renderizarSeletorFluxo();
@@ -920,7 +1070,21 @@
         }
 
         function voltarDeDados() {
-            irParaPasso(estado.isJovem ? 0 : 1);
+            if (estado.isJovem) {
+                sairSessaoInscricao();
+                return;
+            }
+            irParaPasso(1);
+        }
+
+        async function sairSessaoInscricao() {
+            try {
+                const res = await fetch('/api/inscricao/sair', { method: 'POST' });
+                const data = await parseJsonSeguro(res);
+                window.location.href = data.redirect || '/inscricao';
+            } catch (_) {
+                window.location.href = '/api/inscricao/sair';
+            }
         }
 
         function mostrarToast(msg, tipo = "info", titulo = "") {
@@ -1080,18 +1244,25 @@
                 return;
             }
 
-            container.innerHTML = `<div class="cart-list">${estado.carrinho.map((item, idx) => `
-                <div class="cart-item">
-                    <div class="cart-item-top">
-                        <span class="cart-item-nome">${idx + 1}. ${escaparHtml(item.nome_filho)}</span>
-                        <button type="button" class="cart-item-remove" onclick="removerDoCarrinho(${idx})" title="Remover dependente">Remover</button>
+            container.innerHTML = `<div class="cart-list">${estado.carrinho.map((item, idx) => {
+                const aprovadoIa = item.status_validacao === "APROVADO_IA";
+                const statusBadge = `<span class="cart-item-status ${aprovadoIa ? 'is-aprovado' : 'is-pendente'}">${aprovadoIa ? 'Validado IA' : 'Revisão RH'}</span>`;
+                return `
+                    <div class="cart-item">
+                        <div class="cart-item-top">
+                            <span class="cart-item-nome">${idx + 1}. ${escaparHtml(item.nome_filho)}</span>
+                            <button type="button" class="cart-item-remove" onclick="removerDoCarrinho(${idx})" title="Remover dependente">Remover</button>
+                        </div>
+                        <span class="cart-item-meta">${escaparHtml(item.escolaridade)} • ${escaparHtml(item.ano_escola)}</span>
+                        <span class="cart-item-meta">Nasc: ${escaparHtml(formatarDataBr(item.data_nascimento))}</span>
+                        <div class="cart-item-badges">
+                            <span class="cart-item-fluxo">Fluxo ${escaparHtml(item.fluxo_codigo)}</span>
+                            ${statusBadge}
+                        </div>
+                        ${item.modelo_kit_escolhido ? `<span class="cart-item-kit">Kit: ${escaparHtml(item.modelo_kit_escolhido)}</span>` : ''}
                     </div>
-                    <span class="cart-item-meta">${escaparHtml(item.escolaridade)} • ${escaparHtml(item.ano_escola)}</span>
-                    <span class="cart-item-meta">Nasc: ${escaparHtml(formatarDataBr(item.data_nascimento))}</span>
-                    <span class="cart-item-fluxo">Fluxo ${escaparHtml(item.fluxo_codigo)}</span>
-                    ${item.modelo_kit_escolhido ? `<span class="cart-item-kit">Kit: ${escaparHtml(item.modelo_kit_escolhido)}</span>` : ''}
-                </div>
-            `).join('')}</div>`;
+                `;
+            }).join('')}</div>`;
 
             btnAddMais.classList.toggle("hidden", estado.passoAtual === 1 || estado.passoAtual === 2 || estado.passoAtual === 3);
             btnIrKits.classList.toggle("hidden", estado.passoAtual === 4);
@@ -1120,7 +1291,10 @@
             document.getElementById("form-dados-beneficiario").reset();
             document.getElementById("form-documentos").reset();
             estado.beneficiarioEmEdicao = null;
+            estado.tipoDocumentoIdentidade = "certidao";
             estado.arquivosSelecionados = {};
+            estado.chavesS3EmValidacao = {};
+            resetarEstadoValidacaoIa();
             estado.categoriaFluxoAtiva = "FILHO";
             const hiddenFluxo = document.getElementById("dep-fluxo");
             if (hiddenFluxo) hiddenFluxo.value = "A1";
@@ -1136,18 +1310,21 @@
             const chaveFluxo = estado.beneficiarioEmEdicao
                 ? estado.beneficiarioEmEdicao.fluxo_codigo
                 : (estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value);
-            const docs = DOCS_POR_FLUXO[chaveFluxo] || [];
+
+            renderizarSeletorTipoIdentidade(chaveFluxo);
+            const docs = obterDocsDoFluxo(chaveFluxo);
 
             container.innerHTML = docs.map(d => {
                 const arquivo = estado.arquivosSelecionados[d.id] || null;
                 const temArquivo = Boolean(arquivo);
                 const subtexto = temArquivo
                     ? `${arquivo.name} (${formatarTamanhoArquivo(arquivo.size)})`
-                    : "Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)";
+                    : (d.subtextoPadrao || "Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)");
+                const acceptAttr = d.accept || ".pdf,.png,.jpg,.jpeg";
 
                 return `
-                    <div class="dropzone-card ${temArquivo ? 'has-file' : ''}" id="dropzone-${d.id}" data-doc-id="${d.id}">
-                        <input type="file" class="dropzone-native-input" id="file-${d.id}" data-tipo-doc="${d.id}" accept=".pdf,.png,.jpg,.jpeg" onchange="aoSelecionarArquivoDropzone('${d.id}', this)">
+                    <div class="dropzone-card ${temArquivo ? 'has-file' : ''}" id="dropzone-${d.id}" data-doc-id="${d.id}" data-accept="${acceptAttr}">
+                        <input type="file" class="dropzone-native-input" id="file-${d.id}" data-tipo-doc="${d.id}" accept="${acceptAttr}" onchange="aoSelecionarArquivoDropzone('${d.id}', this)">
                         <label class="dropzone-trigger" for="file-${d.id}">
                             <span class="dropzone-icon-circle" aria-hidden="true">${temArquivo ? SVGS.checkLg : SVGS.upload}</span>
                             <span class="dropzone-content">
@@ -1170,6 +1347,7 @@
 
             container.querySelectorAll('.dropzone-card').forEach(card => {
                 const docId = card.dataset.docId;
+                const acceptAttr = card.dataset.accept || '.pdf,.png,.jpg,.jpeg';
                 card.addEventListener('dragover', (e) => {
                     e.preventDefault();
                     card.classList.add('dragover');
@@ -1182,16 +1360,19 @@
                     card.classList.remove('dragover');
                     const files = e.dataTransfer && e.dataTransfer.files;
                     if (!files || files.length === 0) return;
-                    processarArquivoNoSlot(docId, files[0]);
+                    processarArquivoNoSlot(docId, files[0], acceptAttr);
                 });
             });
         }
 
-        function processarArquivoNoSlot(docId, file) {
-            const extensoes = ['pdf', 'png', 'jpg', 'jpeg'];
+        function processarArquivoNoSlot(docId, file, acceptAttr = '.pdf,.png,.jpg,.jpeg') {
+            const extensoes = acceptAttr
+                .split(',')
+                .map(s => s.trim().replace(/^\./, '').toLowerCase())
+                .filter(Boolean);
             const ext = (file.name.split('.').pop() || '').toLowerCase();
             if (!extensoes.includes(ext)) {
-                mostrarAlerta("Formato inválido. Envie apenas arquivos PDF, JPG ou PNG.", "error");
+                mostrarAlerta(`Formato inválido. Envie apenas: ${extensoes.join(', ').toUpperCase()}.`, "error");
                 return;
             }
             if (file.size > 10 * 1024 * 1024) {
@@ -1199,13 +1380,15 @@
                 return;
             }
             estado.arquivosSelecionados[docId] = file;
+            delete estado.chavesS3EmValidacao[docId];
+            resetarEstadoValidacaoIa();
             renderizarDropzones();
             mostrarToast(`Arquivo "${file.name}" anexado com sucesso.`, "success", "Documento pronto");
         }
 
         function aoSelecionarArquivoDropzone(docId, inputEl) {
             if (!inputEl.files || inputEl.files.length === 0) return;
-            processarArquivoNoSlot(docId, inputEl.files[0]);
+            processarArquivoNoSlot(docId, inputEl.files[0], inputEl.accept || '.pdf,.png,.jpg,.jpeg');
         }
 
         function acionarTrocaArquivo(docId) {
@@ -1215,6 +1398,8 @@
 
         function removerArquivoDropzone(docId) {
             delete estado.arquivosSelecionados[docId];
+            delete estado.chavesS3EmValidacao[docId];
+            resetarEstadoValidacaoIa();
             renderizarDropzones();
         }
 
@@ -1286,7 +1471,10 @@
                 estado.telefone = telEl.value.trim();
                 estado.carrinho = [];
                 estado.beneficiarioEmEdicao = null;
+                estado.tipoDocumentoIdentidade = "certidao";
                 estado.arquivosSelecionados = {};
+                estado.chavesS3EmValidacao = {};
+                resetarEstadoValidacaoIa();
                 estado.categoriaFluxoAtiva = "FILHO";
                 const hiddenFluxo = document.getElementById("dep-fluxo");
                 if (hiddenFluxo) hiddenFluxo.value = "A1";
@@ -1409,6 +1597,8 @@
                     ano_escola: anoEl.value
                 };
 
+                resetarEstadoValidacaoIa();
+
                 const resumoDocs = document.getElementById("resumo-beneficiario-docs");
                 resumoDocs.innerHTML = `
                     <div>
@@ -1437,7 +1627,7 @@
                 return;
             }
 
-            const docs = DOCS_POR_FLUXO[estado.beneficiarioEmEdicao.fluxo_codigo] || [];
+            const docs = obterDocsDoFluxo(estado.beneficiarioEmEdicao.fluxo_codigo);
             for (const d of docs) {
                 if (!estado.arquivosSelecionados[d.id]) {
                     const card = document.getElementById(`dropzone-${d.id}`);
@@ -1452,41 +1642,96 @@
 
             const btn = document.getElementById("btn-validar-beneficiario");
             const textoOriginal = estado.isJovem ? "Continuar para Kit" : "Adicionar ao Carrinho";
-            definirEstadoBotao(btn, true, "Enviando documentos...", textoOriginal);
+            definirEstadoBotao(btn, true, "Enviando e validando...", textoOriginal);
 
             try {
                 const urlsDocumentosS3 = [];
-                for (const d of docs) {
-                    const formData = new FormData();
-                    formData.append("arquivo", estado.arquivosSelecionados[d.id]);
-                    formData.append("tipo_doc", d.id);
+                const chavesS3Map = {};
 
-                    const upRes = await fetch('/api/inscricao/upload-documento', {
-                        method: 'POST',
-                        body: formData
-                    });
-                    const upData = await parseJsonSeguro(upRes);
-                    if (!upData.sucesso) {
-                        mostrarAlerta(upData.mensagem || "Erro ao enviar documento.", "error");
-                        return;
+                for (const d of docs) {
+                    if (!estado.chavesS3EmValidacao[d.id]) {
+                        const formData = new FormData();
+                        formData.append("arquivo", estado.arquivosSelecionados[d.id]);
+                        formData.append("tipo_doc", d.id);
+
+                        const upRes = await fetch('/api/inscricao/upload-documento', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        const upData = await parseJsonSeguro(upRes);
+                        if (!upData.sucesso) {
+                            mostrarAlerta(upData.mensagem || "Erro ao enviar documento.", "error");
+                            return;
+                        }
+                        estado.chavesS3EmValidacao[d.id] = {
+                            tipo: upData.tipo_doc,
+                            chave_s3: upData.chave_s3,
+                            nome: upData.nome_arquivo
+                        };
                     }
-                    urlsDocumentosS3.push({
-                        tipo: upData.tipo_doc,
-                        chave_s3: upData.chave_s3,
-                        nome: upData.nome_arquivo
-                    });
+
+                    const docSalvo = estado.chavesS3EmValidacao[d.id];
+                    urlsDocumentosS3.push(docSalvo);
+                    chavesS3Map[d.id] = docSalvo.chave_s3;
+                }
+
+                definirEstadoBotao(btn, true, "Validando documentos...", textoOriginal);
+
+                const chkRevisaoRh = document.getElementById("chk-solicitar-revisao-rh");
+                const solicitarRevisaoRh = Boolean(estado.liberarRevisaoRh && chkRevisaoRh && chkRevisaoRh.checked);
+
+                const valRes = await fetch('/api/inscricao/validar-dependente', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fluxo: estado.beneficiarioEmEdicao.fluxo_codigo,
+                        nome_dependente: estado.beneficiarioEmEdicao.nome_filho,
+                        data_nascimento: estado.beneficiarioEmEdicao.data_nascimento,
+                        genero: estado.beneficiarioEmEdicao.genero,
+                        chaves_s3: chavesS3Map,
+                        solicitar_revisao_rh: solicitarRevisaoRh
+                    })
+                });
+                const valData = await parseJsonSeguro(valRes);
+
+                if (!valData.sucesso) {
+                    exibirRetornoValidacaoIa(
+                        valData.mensagem || "Divergência na validação dos documentos.",
+                        Boolean(valData.liberar_revisao_rh),
+                        Boolean(valData.erro_tecnico)
+                    );
+                    mostrarToast(
+                        valData.mensagem || "Verifique os documentos enviados.",
+                        valData.erro_tecnico ? "warn" : "error",
+                        valData.erro_tecnico ? "Instabilidade temporária" : "Atenção na validação"
+                    );
+                    return;
+                }
+
+                const statusValidacao = valData.status_validacao || "PENDENTE_RH";
+                const motivoReprovaIa = valData.motivo_reprova_ia || (valData.requer_revisao_rh ? valData.mensagem : "");
+
+                if (valData.requer_revisao_rh) {
+                    mostrarToast(valData.mensagem || "Documento encaminhado para revisão do RH.", "warn", "Revisão do RH necessária");
+                } else if (statusValidacao === "APROVADO_IA") {
+                    mostrarToast("Documentos validados automaticamente com sucesso!", "success", "Aprovado pela IA");
                 }
 
                 const novoItem = {
                     ...estado.beneficiarioEmEdicao,
                     aceite_ia: true,
                     aceite_lgpd: true,
+                    status_validacao: statusValidacao,
+                    motivo_reprova_ia: motivoReprovaIa,
                     urls_documentos_s3: urlsDocumentosS3,
                     modelo_kit_escolhido: ""
                 };
 
                 estado.beneficiarioEmEdicao = null;
+                estado.tipoDocumentoIdentidade = "certidao";
                 estado.arquivosSelecionados = {};
+                estado.chavesS3EmValidacao = {};
+                resetarEstadoValidacaoIa();
                 document.getElementById("form-documentos").reset();
 
                 if (estado.isJovem) {
@@ -1526,7 +1771,8 @@
                     if (modData.modo_estoque) algumModoEstoque = true;
                 }
 
-                document.getElementById("aviso-reserva-pos-aprovacao").classList.toggle("hidden", !algumModoEstoque);
+                const temPendenteRh = estado.carrinho.some(item => item.status_validacao !== "APROVADO_IA");
+                document.getElementById("aviso-reserva-pos-aprovacao").classList.toggle("hidden", !(algumModoEstoque && temPendenteRh));
                 document.getElementById("step-4-subtitulo").textContent = algumModoEstoque
                     ? "Exibindo apenas modelos com sobra disponível. Clique na lupa para ampliar a foto."
                     : "Escolha qualquer modelo ativo para cada dependente (modo pré-compra). Clique na lupa para ampliar a foto.";
@@ -1669,7 +1915,7 @@
             const itensFinais = estado.carrinho.map(item => ({
                 ...item,
                 aceite_variacao_kit: true,
-                status_validacao: "PENDENTE_RH"
+                status_validacao: item.status_validacao || "PENDENTE_RH"
             }));
 
             const payload = estado.isJovem

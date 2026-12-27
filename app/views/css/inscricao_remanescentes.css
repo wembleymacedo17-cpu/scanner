@@ -554,6 +554,97 @@ body:has(.insc-shell.is-login-view) {
     line-height: 1.35;
 }
 
+.doc-tipo-selector {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    margin-bottom: 14px;
+}
+
+.doc-tipo-label {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 10px;
+}
+
+.doc-tipo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.doc-tipo-btn {
+    background: var(--surface);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.doc-tipo-btn:hover {
+    border-color: var(--brand);
+    background: #f0f9ff;
+}
+
+.doc-tipo-btn.active {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    box-shadow: 0 0 0 2px rgba(0, 86, 158, 0.18);
+}
+
+.doc-tipo-title {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.doc-tipo-sub {
+    font-size: 0.71rem;
+    color: var(--text-muted);
+    line-height: 1.3;
+}
+
+.ia-retorno-box {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-left: 4px solid var(--warn);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    margin-bottom: 14px;
+    color: #78350f;
+}
+
+.ia-retorno-header {
+    font-size: 0.86rem;
+    margin-bottom: 4px;
+}
+
+.ia-retorno-box p {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    margin-bottom: 8px;
+}
+
+.ia-retorno-dica {
+    color: #92400e;
+    font-weight: 600;
+}
+
+.ia-bypass-check {
+    background: #ffffff;
+    border-color: #fcd34d;
+    margin-top: 8px;
+    margin-bottom: 0;
+}
+
 .insc-alert {
     display: flex;
     align-items: flex-start;
@@ -1284,7 +1375,6 @@ body:has(.insc-shell.is-login-view) {
 .insc-success-box h2 { font-size: 1.22rem; margin-bottom: 6px; }
 .insc-success-box p { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5; }
 
-/* ===== SIDEBAR / CARRINHO (Desktop: fixa | Mobile: Bottom Sheet) ===== */
 .insc-cart-fab {
     display: none;
 }
@@ -1394,6 +1484,14 @@ body:has(.insc-shell.is-login-view) {
 .cart-item-remove:hover { background: var(--danger); color: #ffffff; }
 .cart-item-meta { font-size: 0.75rem; color: var(--text-secondary); }
 
+.cart-item-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
 .cart-item-fluxo {
     display: inline-block;
     background: var(--brand-soft);
@@ -1402,8 +1500,24 @@ body:has(.insc-shell.is-login-view) {
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 6px;
-    align-self: flex-start;
-    margin-top: 2px;
+}
+
+.cart-item-status {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+
+.cart-item-status.is-aprovado {
+    background: var(--success-soft);
+    color: #166534;
+}
+
+.cart-item-status.is-pendente {
+    background: var(--warn-soft);
+    color: #92400e;
 }
 
 .cart-item-kit {
@@ -1416,7 +1530,6 @@ body:has(.insc-shell.is-login-view) {
 .cart-btn-add { width: 100%; margin-bottom: 8px; }
 .cart-btn-finish { width: 100%; }
 
-/* ===== MODO MOBILE / TABLET (Bottom Sheet + FAB Flutuante) ===== */
 @media (max-width: 900px) {
     .insc-shell:not(.is-login-view) {
         margin-bottom: calc(96px + env(safe-area-inset-bottom));
@@ -1552,7 +1665,6 @@ body:has(.insc-shell.is-login-view) {
         padding: 10px;
     }
 
-    /* Evita zoom automático no iOS Safari ao tocar nos campos */
     .insc-field input,
     .insc-field select {
         font-size: 16px;
@@ -1601,6 +1713,10 @@ body:has(.insc-shell.is-login-view) {
 
     .fluxo-cat-grid {
         grid-template-columns: repeat(2, 1fr);
+    }
+
+    .doc-tipo-grid {
+        grid-template-columns: 1fr;
     }
 
     .insc-modelos-grid {
