@@ -4,10 +4,11 @@ import uuid
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError
 import json
+from io import BytesIO
+from PIL import Image, ImageOps
 
 
-
-EXTENSOES_PERMITIDAS = {'pdf', 'png', 'jpg', 'jpeg'}
+EXTENSOES_PERMITIDAS = {'pdf', 'png', 'jpg', 'jpeg', 'webp'}
 EXTENSOES_IMAGEM_KIT = {'.png', '.jpg', '.jpeg', '.webp'}
 TAMANHO_MAXIMO_BYTES = 10 * 1024 * 1024
 
@@ -31,6 +32,49 @@ def _normalizar_codigo_edital(codigo_edital: str) -> str:
     return re.sub(r'[^A-Za-z0-9_-]', '_', (codigo_edital or 'PADRAO').strip())
 
 
+def otimizar_imagem_para_webp(
+    file_bytes: bytes,
+    nome_original: str,
+    mime_type: str,
+    max_lado: int = 1600,
+    qualidade: int = 82,
+) -> tuple[bytes, str, str]:
+    """
+    Converte imagens (PNG/JPG/JPEG/WEBP) para WebP otimizado.
+    Se for PDF ou falhar a leitura como imagem, retorna os bytes originais.
+    """
+    ext = nome_original.rsplit('.', 1)[-1].lower() if '.' in (nome_original or '') else ''
+    if ext == 'pdf' or (mime_type or '').lower() == 'application/pdf':
+        return file_bytes, 'pdf', 'application/pdf'
+
+    if ext not in {'png', 'jpg', 'jpeg', 'webp'}:
+        return file_bytes, (ext or 'bin'), (mime_type or 'application/octet-stream')
+
+    try:
+        with Image.open(BytesIO(file_bytes)) as img:
+            # Corrige fotos tiradas na vertical no celular
+            img = ImageOps.exif_transpose(img)
+
+            # Preserva transparência apenas se existir (útil para fotos de mochilas)
+            if img.mode in ('RGBA', 'LA'):
+                pass
+            elif img.mode == 'P':
+                img = img.convert('RGBA')
+            elif img.mode != 'RGB':
+                img = img.convert('RGB')
+
+            # Redimensiona mantendo proporção apenas se ultrapassar o limite
+            if max(img.size) > max_lado:
+                img.thumbnail((max_lado, max_lado), Image.Resampling.LANCZOS)
+
+            saida = BytesIO()
+            img.save(saida, format='WEBP', quality=qualidade, method=6)
+            return saida.getvalue(), 'webp', 'image/webp'
+    except Exception:
+        # Fallback seguro: nunca bloqueia o upload se o Pillow não conseguir converter
+        return file_bytes, (ext or 'bin'), (mime_type or 'application/octet-stream')
+
+
 def validar_arquivo_upload(file_storage) -> tuple[bool, str]:
     if not file_storage or not file_storage.filename:
         return False, 'Arquivo não enviado.'
@@ -52,7 +96,13 @@ def validar_arquivo_upload(file_storage) -> tuple[bool, str]:
 
 
 def upload_documento_privado(file_bytes: bytes, nome_original: str, mime_type: str, tipo_doc: str, cracha: int, codigo_edital: str) -> str | None:
-    extensao = nome_original.rsplit('.', 1)[-1].lower() if '.' in nome_original else 'bin'
+    file_bytes, extensao, content_type = otimizar_imagem_para_webp(
+        file_bytes,
+        nome_original,
+        mime_type,
+        max_lado=1600,
+        qualidade=82,
+    )
     sufixo = uuid.uuid4().hex[:8]
     edital_limpo = str(codigo_edital or 'geral').strip().lower()
     chave_s3 = f'docs/{edital_limpo}/{cracha}/{tipo_doc}-{sufixo}.{extensao}'
@@ -64,7 +114,7 @@ def upload_documento_privado(file_bytes: bytes, nome_original: str, mime_type: s
             Bucket=bucket,
             Key=chave_s3,
             Body=file_bytes,
-            ContentType=mime_type or 'application/octet-stream',
+            ContentType=content_type,
         )
         return chave_s3
     except (ClientError, NoCredentialsError, ValueError):
@@ -89,9 +139,17 @@ def gerar_url_assinada_documento(chave_s3: str, expiracao_segundos: int = 3600) 
 
 
 def upload_imagem_kit(file_bytes: bytes, nome_original: str, mime_type: str, codigo_edital: str, codigo_kit: str) -> str | None:
-    ext = os.path.splitext(nome_original or '')[1].lower()
+    file_bytes, ext_final, content_type = otimizar_imagem_para_webp(
+        file_bytes,
+        nome_original,
+        mime_type,
+        max_lado=900,
+        qualidade=80,
+    )
+    ext = f'.{ext_final}'
     if ext not in EXTENSOES_IMAGEM_KIT:
         ext = '.png'
+        content_type = mime_type or 'image/png'
 
     edital_limpo = _normalizar_codigo_edital(codigo_edital)
     kit_limpo = _normalizar_nome_kit(codigo_kit)
@@ -114,7 +172,7 @@ def upload_imagem_kit(file_bytes: bytes, nome_original: str, mime_type: str, cod
             Bucket=bucket,
             Key=chave_s3,
             Body=file_bytes,
-            ContentType=mime_type or 'image/png',
+            ContentType=content_type,
         )
         return chave_s3
     except (ClientError, NoCredentialsError, ValueError) as e:
@@ -227,4 +285,4 @@ def excluir_imagem_kit(codigo_edital: str, codigo_kit: str) -> None:
             except ClientError:
                 pass
     except (ClientError, NoCredentialsError, ValueError):
-        pass    
+        pass   
