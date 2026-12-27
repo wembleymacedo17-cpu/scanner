@@ -83,32 +83,18 @@ body:has(.insc-shell.is-login-view) {
     background: linear-gradient(135deg, var(--funfarme-blue) 0%, var(--funfarme-blue-mid) 65%, var(--funfarme-accent) 100%);
     color: #ffffff;
     text-align: center;
-    padding: 28px 26px 24px;
+    padding: 18px 24px 20px;
     margin-bottom: 22px;
 }
 
 .insc-login-logo {
     display: block;
-    margin: 0 auto 14px auto;
-    height: 48px;
+    margin: 0 auto 8px auto;
+    height: 120px;
     width: auto;
-    max-width: 220px;
+    max-width: 380px;
     object-fit: contain;
     filter: brightness(0) invert(1);
-}
-
-.insc-login-kicker {
-    display: inline-block;
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.9px;
-    text-transform: uppercase;
-    color: #e0f2fe;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    padding: 4px 12px;
-    border-radius: 999px;
-    margin-bottom: 10px;
 }
 
 .insc-login-hero h1 {
@@ -183,7 +169,7 @@ body:has(.insc-shell.is-login-view) {
 }
 
 .insc-header-logo {
-    height: 36px;
+    height: 42px;
     width: auto;
     object-fit: contain;
     filter: brightness(0) invert(1);
@@ -1423,7 +1409,7 @@ body:has(.insc-shell.is-login-view) {
     }
 
     .insc-login-hero {
-        padding: 22px 18px 18px;
+        padding: 16px 16px 18px;
     }
 
     .insc-login-card form {
@@ -1439,7 +1425,8 @@ body:has(.insc-shell.is-login-view) {
     }
 
     .insc-login-logo {
-        height: 42px;
+        height: 92px;
+        max-width: 300px;
     }
 
     .insc-login-hero h1 {
@@ -1451,7 +1438,7 @@ body:has(.insc-shell.is-login-view) {
     }
 
     .insc-header-logo {
-        height: 28px;
+        height: 32px;
     }
 
     .insc-header h1 {
