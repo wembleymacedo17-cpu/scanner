@@ -237,7 +237,17 @@
             </div>
         </section>
 
-        <div id="wizard-container" class="hidden" style="width: 100%;">
+        <div
+            id="wizard-container"
+            class="hidden"
+            style="width: 100%;"
+            data-continuar-wizard="{{ '1' if (continuar_wizard and otp_verificado) else '0' }}"
+            data-cracha="{{ session.get('inscricao_cracha', '') }}"
+            data-nome="{{ session.get('inscricao_nome', 'Colaborador') | e }}"
+            data-is-jovem="{{ '1' if session.get('inscricao_is_jovem') else '0' }}"
+            data-email="{{ (contato_email or '') | e }}"
+            data-telefone="{{ (contato_telefone or '') | e }}"
+        >
             <header class="insc-header">
                 <div class="insc-header-top">
                     <div class="insc-header-brand-row">
@@ -1246,7 +1256,9 @@
             const payload = {
                 cracha: crachaEl.value.trim(),
                 cpf: cpfEl.value.trim(),
-                data_nascimento: nascEl.value
+                data_nascimento: nascEl.value,
+                email: emailEl.value.trim(),
+                telefone: telEl.value.trim()
             };
 
             try {
@@ -1259,6 +1271,12 @@
 
                 if (!data.sucesso) {
                     mostrarAlerta(data.mensagem || "Não foi possível validar seus dados.", "error");
+                    return;
+                }
+
+                if (data.redirect) {
+                    mostrarToast("Enviamos o código de ativação para o seu e-mail.", "info", "Verificação necessária");
+                    window.location.href = data.redirect;
                     return;
                 }
 
@@ -1691,6 +1709,43 @@
                 definirEstadoBotao(btn, false, "", "Confirmar Inscrição");
             }
         }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const wizardEl = document.getElementById("wizard-container");
+            if (!wizardEl || wizardEl.dataset.continuarWizard !== "1") return;
+
+            const isJovem = wizardEl.dataset.isJovem === "1";
+            const cracha = wizardEl.dataset.cracha || "";
+            const nome = wizardEl.dataset.nome || "Colaborador";
+
+            estado.colaborador = {
+                cracha,
+                nome,
+                tipo_publico: isJovem ? "Jovem Aprendiz" : "Dependente",
+                titulo_reduzido_cargo: ""
+            };
+            estado.isJovem = isJovem;
+            estado.email = wizardEl.dataset.email || "";
+            estado.telefone = wizardEl.dataset.telefone || "";
+
+            const box = document.getElementById("resumo-colab-box");
+            if (box) {
+                box.innerHTML = `
+                    <strong>${escaparHtml(estado.colaborador.nome)}</strong>
+                    <div class="insc-colab-meta">Crachá: ${escaparHtml(estado.colaborador.cracha)} • Perfil: ${escaparHtml(estado.colaborador.tipo_publico)}</div>
+                `;
+            }
+
+            if (estado.isJovem) {
+                document.getElementById("bloco-dependente-campos").classList.add("hidden");
+                document.getElementById("btn-validar-beneficiario").textContent = "Continuar para Kit";
+                atualizarResumoFluxoNoStepDados();
+                irParaPasso(2);
+            } else {
+                renderizarSeletorFluxo();
+                irParaPasso(1);
+            }
+        });
     </script>
 </body>
 </html>
