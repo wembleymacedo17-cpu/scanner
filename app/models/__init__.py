@@ -15,6 +15,7 @@ from app.models.inscricao_models import (
     InscricaoDependente,
     InscricaoJovemAprendiz,
     LogAuditoriaInscricao,
+    ValidacaoOtpInscricao,
 )
 from app.models.acesso_models import (
     PerfilAcesso,
