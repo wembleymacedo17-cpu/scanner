@@ -222,6 +222,12 @@ def validar_otp(cracha: int, codigo_digitado: str) -> tuple[bool, str, dict]:
     if not registro:
         return False, 'Código de ativação não encontrado. Faça a identificação novamente.', {}
 
+    # Bloqueia reuso de código já utilizado
+    if registro.verificado:
+        return False, 'Este código já foi utilizado. Se precisar continuar, retorne ao portal ou solicite um novo código.', {
+            'ja_utilizado': True,
+        }
+
     if registro.bloqueio_ate and agora < registro.bloqueio_ate:
         segundos_rest = int((registro.bloqueio_ate - agora).total_seconds())
         minutos_rest = max(1, (segundos_rest + 59) // 60)
@@ -252,7 +258,10 @@ def validar_otp(cracha: int, codigo_digitado: str) -> tuple[bool, str, dict]:
             'tentativas_restantes': restantes,
         }
 
+    # Uso único: marca como verificado e invalida o hash/expiração imediatamente
     registro.verificado = True
+    registro.codigo_hash = generate_password_hash(secrets.token_hex(16))
+    registro.expira_em = agora
     registro.tentativas_erradas = 0
     registro.bloqueio_ate = None
     db.session.commit()

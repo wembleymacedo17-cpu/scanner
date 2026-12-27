@@ -1,7 +1,5 @@
 import re
-
-from flask import Blueprint, jsonify, render_template, request, session, url_for
-
+from flask import Blueprint, jsonify, make_response, redirect, render_template, request, session, url_for
 from app.controllers.config_campanha_controller import CATALOGO_PADRAO_KITS
 from app.services.campanha_config_service import obter_configuracao_campanha
 from app.services.inscricao_service import (
@@ -80,7 +78,7 @@ def pagina_inscricao():
 def pagina_ativar_inscricao():
     cracha = session.get('inscricao_cracha')
     if not cracha:
-        return render_template(
+        return make_response(render_template(
             'ativador_inscricao.html',
             sessao_valida=False,
             email_mascarado='',
@@ -90,7 +88,11 @@ def pagina_ativar_inscricao():
             segundos_restantes_expiracao=0,
             bloqueado=False,
             url_inscricao=url_for('inscricao.pagina_inscricao'),
-        )
+        ))
+
+    # Se já validou o OTP nesta sessão, não deixa voltar para a tela do código
+    if _otp_verificado_na_sessao(cracha):
+        return redirect(url_for('inscricao.pagina_inscricao') + '?continuar=1')
 
     try:
         status = obter_status_otp(int(cracha))
@@ -100,7 +102,7 @@ def pagina_ativar_inscricao():
     email_sessao = session.get('inscricao_email', '')
     tel_sessao = session.get('inscricao_telefone', '')
 
-    return render_template(
+    resp = make_response(render_template(
         'ativador_inscricao.html',
         sessao_valida=True,
         email_mascarado=status.get('email_mascarado') or mascarar_email(email_sessao),
@@ -110,7 +112,10 @@ def pagina_ativar_inscricao():
         segundos_restantes_expiracao=int(status.get('segundos_restantes_expiracao', 0) or 0),
         bloqueado=bool(status.get('bloqueado', False)),
         url_inscricao=url_for('inscricao.pagina_inscricao'),
-    )
+    ))
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    resp.headers['Pragma'] = 'no-cache'
+    return resp
 
 
 @inscricao_bp.route('/api/inscricao/status', methods=['GET'])
