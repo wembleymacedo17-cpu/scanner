@@ -350,21 +350,19 @@
                 html5QrCode = new Html5Qrcode("reader");
             }
 
-            const qrboxFn = (viewfinderWidth, viewfinderHeight) => {
-                const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-                const size = Math.max(180, Math.min(250, Math.floor(minEdge * 0.72)));
-                return { width: size, height: size };
-            };
-
             html5QrCode.start(
                 { facingMode: "environment" },
-                { fps: 10, qrbox: qrboxFn, aspectRatio: 1.0 },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
                 onScanSuccess
             ).then(() => {
                 atualizarStatusScanner("Aponte a câmera para o QR Code do colaborador.", false);
             }).catch(err => {
-                console.warn("Câmera não iniciada: " + err);
-                atualizarStatusScanner("Não foi possível acessar a câmera. Verifique as permissões do navegador e tente novamente.", true);
+                const detalhe = (err && (err.message || err.name)) ? String(err.message || err.name) : String(err || "");
+                console.warn("Câmera não iniciada: " + detalhe);
+                atualizarStatusScanner(
+                    `Não foi possível acessar a câmera (${detalhe || "verifique as permissões do navegador"}).`,
+                    true
+                );
             });
         }
 
