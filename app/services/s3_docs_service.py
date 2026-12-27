@@ -286,3 +286,18 @@ def excluir_imagem_kit(codigo_edital: str, codigo_kit: str) -> None:
                 pass
     except (ClientError, NoCredentialsError, ValueError):
         pass   
+
+def baixar_documento_privado(chave_s3: str) -> tuple[bytes | None, str]:
+    chave = str(chave_s3 or '').strip()
+    if not chave:
+        return None, 'application/octet-stream'
+
+    try:
+        bucket = _obter_bucket_docs()
+        cliente = _obter_cliente_s3()
+        resp = cliente.get_object(Bucket=bucket, Key=chave)
+        conteudo = resp['Body'].read()
+        content_type = resp.get('ContentType') or 'application/octet-stream'
+        return conteudo, content_type
+    except (ClientError, NoCredentialsError, ValueError):
+        return None, 'application/octet-stream'    

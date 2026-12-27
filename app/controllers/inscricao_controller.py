@@ -25,6 +25,28 @@ from app.services.s3_docs_service import (
     validar_arquivo_upload,
 )
 
+from app.services.ia_documentos_service import (
+    analisa_certidao_averbacao,
+    analisa_declaracao_escolar,
+    analisa_doc_complementar,
+    analisa_guarda_adocao,
+    analisa_guarda_judicial,
+    analisa_identidade,
+    analisa_tutela_judicial,
+    analisa_uniao_estavel,
+    compara_nomes_flexivel,
+    mensagem_erro_tecnico_ia,
+    padroniza_texto,
+    valida_com_doc_complementar,
+    valida_dados_crianca_certidao,
+    valida_declaracao_escolar,
+    valida_documento_judicial,
+    valida_nome_pais_certidao,
+)
+from app.services.s3_docs_service import baixar_documento_privado
+
+
+
 inscricao_bp = Blueprint('inscricao', __name__)
 
 
@@ -507,3 +529,313 @@ def finalizar_inscricao():
         }), 200
     except Exception as e:
         return jsonify({'sucesso': False, 'mensagem': f'Erro ao finalizar inscrição: {e}'}), 500
+
+
+def _chave_erro_ia_sessao(cracha: int, fluxo: str, nome_dependente: str) -> str:
+    nome_slug = padroniza_texto(nome_dependente or 'sem_nome').replace(' ', '_')[:40]
+    return f'inscricao_ia_erro_{cracha}_{fluxo}_{nome_slug}'
+
+
+def _registrar_falha_ia(cracha: int, fluxo: str, nome_dependente: str, mensagem: str) -> tuple[int, bool, bool]:
+    erro_tecnico = mensagem_erro_tecnico_ia(mensagem)
+    if erro_tecnico:
+        return 0, True, False
+
+    chave_base = _chave_erro_ia_sessao(cracha, fluxo, nome_dependente)
+    ultimo_erro = session.get(f'{chave_base}_msg')
+    tentativas = int(session.get(f'{chave_base}_qtd', 0))
+
+    if ultimo_erro == mensagem:
+        tentativas += 1
+    else:
+        tentativas = 1
+
+    session[f'{chave_base}_msg'] = mensagem
+    session[f'{chave_base}_qtd'] = tentativas
+    return tentativas, False, tentativas >= 2
+
+
+def _limpar_falha_ia(cracha: int, fluxo: str, nome_dependente: str) -> None:
+    chave_base = _chave_erro_ia_sessao(cracha, fluxo, nome_dependente)
+    session.pop(f'{chave_base}_msg', None)
+    session.pop(f'{chave_base}_qtd', None)
+
+
+def _carregar_doc_s3_do_colaborador(chaves_s3: dict, campo: str, cracha: int) -> tuple[bytes | None, str, str | None]:
+    chave = str(chaves_s3.get(campo) or '').strip()
+    if not chave:
+        return None, '', f'Documento obrigatório ausente: {campo}.'
+
+    if not chave.startswith('docs/') or f'/{int(cracha)}/' not in chave:
+        return None, '', 'Chave de documento inválida para esta sessão.'
+
+    conteudo, mime_type = baixar_documento_privado(chave)
+    if not conteudo:
+        return None, '', f'Não foi possível ler o arquivo {campo} no armazenamento.'
+
+    return conteudo, mime_type, None
+
+
+@inscricao_bp.route('/api/inscricao/validar-dependente', methods=['POST'])
+def validar_dependente():
+    cracha = session.get('inscricao_cracha')
+    if not cracha:
+        return jsonify({'sucesso': False, 'mensagem': 'Sessão expirada. Faça a identificação novamente.'}), 401
+
+    if not _otp_verificado_na_sessao(cracha):
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Confirme o código de ativação enviado por e-mail antes de validar documentos.',
+        }), 403
+
+    cracha_int = int(cracha)
+    config = obter_configuracao_campanha()
+    dados = request.get_json(silent=True) or {}
+
+    fluxo = (dados.get('fluxo') or '').strip().upper()
+    nome_dependente = (dados.get('nome_dependente') or '').strip()
+    data_nasc_raw = (dados.get('data_nascimento') or '').strip()
+    genero = (dados.get('genero') or '').strip()
+    chaves_s3 = dados.get('chaves_s3') or {}
+    solicitar_revisao_rh = bool(dados.get('solicitar_revisao_rh', False))
+    nome_colaborador = session.get('inscricao_nome') or ''
+
+    if not config.usar_ia_automatica:
+        return jsonify({
+            'sucesso': True,
+            'modo_ia': False,
+            'status_validacao': 'PENDENTE_RH',
+            'mensagem': 'Validação automática desativada. O cadastro seguirá para conferência do RH.',
+            'liberar_revisao_rh': False,
+        }), 200
+
+    if not fluxo:
+        return jsonify({'sucesso': False, 'mensagem': 'Fluxo de inscrição não informado.'}), 400
+
+    data_nasc = parse_data_nascimento(data_nasc_raw) if data_nasc_raw else None
+    if fluxo not in {'ESTAGIARIO', 'JOVEM_APRENDIZ'} and (not nome_dependente or data_nasc is None):
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Informe o nome completo e a data de nascimento válida antes de validar os documentos.',
+        }), 400
+
+    def responder_falha(mensagem: str, forcar_revisao_rh: bool = False):
+        if forcar_revisao_rh:
+            return jsonify({
+                'sucesso': True,
+                'modo_ia': True,
+                'status_validacao': 'PENDENTE_RH',
+                'mensagem': mensagem,
+                'requer_revisao_rh': True,
+                'liberar_revisao_rh': False,
+            }), 200
+
+        tentativas, erro_tecnico, liberar_bypass = _registrar_falha_ia(cracha_int, fluxo, nome_dependente, mensagem)
+        if solicitar_revisao_rh and liberar_bypass and not erro_tecnico:
+            _limpar_falha_ia(cracha_int, fluxo, nome_dependente)
+            return jsonify({
+                'sucesso': True,
+                'modo_ia': True,
+                'status_validacao': 'PENDENTE_RH',
+                'mensagem': 'Cadastro encaminhado para revisão manual do RH.',
+                'motivo_reprova_ia': mensagem,
+                'liberar_revisao_rh': False,
+            }), 200
+
+        status_http = 503 if erro_tecnico else 422
+        return jsonify({
+            'sucesso': False,
+            'modo_ia': True,
+            'mensagem': mensagem,
+            'erro_tecnico': erro_tecnico,
+            'tentativas': tentativas,
+            'liberar_revisao_rh': liberar_bypass,
+        }), status_http
+
+    if fluxo in {'ESTAGIARIO', 'JOVEM_APRENDIZ'}:
+        decl_bytes, decl_mime, erro_decl = _carregar_doc_s3_do_colaborador(chaves_s3, 'declaracao_escolar', cracha_int)
+        if erro_decl:
+            return jsonify({'sucesso': False, 'mensagem': erro_decl}), 400
+
+        dados_decl, err_ia = analisa_declaracao_escolar(
+            decl_bytes,
+            decl_mime,
+            ciclo_ano=config.ciclo_ano,
+            ano_escolar_referencia=config.ano_escolar_referencia,
+        )
+        if err_ia:
+            return responder_falha(err_ia)
+
+        ok_decl, msg_decl = valida_declaracao_escolar(
+            dados_decl,
+            nome_referencia=nome_colaborador or nome_dependente,
+            ciclo_ano=config.ciclo_ano,
+            ano_escolar_referencia=config.ano_escolar_referencia,
+        )
+        if not ok_decl:
+            return responder_falha(msg_decl)
+
+        _limpar_falha_ia(cracha_int, fluxo, nome_dependente)
+        return jsonify({
+            'sucesso': True,
+            'modo_ia': True,
+            'status_validacao': 'APROVADO_IA',
+            'mensagem': msg_decl,
+            'dados_extraidos': {'declaracao': dados_decl},
+        }), 200
+
+    arquivos_identidade = []
+    if chaves_s3.get('identidade_frente') or chaves_s3.get('identidade_verso'):
+        if not chaves_s3.get('identidade_frente') or not chaves_s3.get('identidade_verso'):
+            return responder_falha('Para RG/CIN, envie tanto a foto da frente quanto a foto do verso.')
+        f_bytes, f_mime, err_f = _carregar_doc_s3_do_colaborador(chaves_s3, 'identidade_frente', cracha_int)
+        v_bytes, v_mime, err_v = _carregar_doc_s3_do_colaborador(chaves_s3, 'identidade_verso', cracha_int)
+        if err_f or err_v:
+            return jsonify({'sucesso': False, 'mensagem': err_f or err_v}), 400
+        arquivos_identidade = [(f_bytes, f_mime), (v_bytes, v_mime)]
+    elif chaves_s3.get('certidao_averbada') and fluxo == 'A2':
+        a_bytes, a_mime, err_a = _carregar_doc_s3_do_colaborador(chaves_s3, 'certidao_averbada', cracha_int)
+        if err_a:
+            return jsonify({'sucesso': False, 'mensagem': err_a}), 400
+        arquivos_identidade = [(a_bytes, a_mime)]
+    elif chaves_s3.get('doc_judicial') and fluxo == 'A3':
+        j_bytes, j_mime, err_j = _carregar_doc_s3_do_colaborador(chaves_s3, 'doc_judicial', cracha_int)
+        if err_j:
+            return jsonify({'sucesso': False, 'mensagem': err_j}), 400
+        arquivos_identidade = [(j_bytes, j_mime)]
+    else:
+        i_bytes, i_mime, err_i = _carregar_doc_s3_do_colaborador(chaves_s3, 'identidade', cracha_int)
+        if err_i:
+            return jsonify({'sucesso': False, 'mensagem': err_i}), 400
+        arquivos_identidade = [(i_bytes, i_mime)]
+
+    decl_bytes, decl_mime, erro_decl = _carregar_doc_s3_do_colaborador(chaves_s3, 'declaracao_escolar', cracha_int)
+    if erro_decl:
+        return jsonify({'sucesso': False, 'mensagem': erro_decl}), 400
+
+    dados_extraidos = {}
+
+    if fluxo == 'A2':
+        dados_av, err_av = analisa_certidao_averbacao(arquivos_identidade[0][0], arquivos_identidade[0][1])
+        if err_av:
+            return responder_falha(err_av)
+        if not dados_av.get('documento_valido') or dados_av.get('legivel') is False:
+            return responder_falha('A Certidão com averbação está inválida ou ilegível.')
+        if not dados_av.get('tem_averbacao_adocao'):
+            return responder_falha('Não foi identificada averbação de adoção na certidão enviada.')
+        pais_av = dados_av.get('nomes_pais_responsaveis') or []
+        if not any(compara_nomes_flexivel(nome_colaborador, p) for p in pais_av):
+            return responder_falha(f'O nome do colaborador ({nome_colaborador}) não confere com os pais/responsáveis na averbação.')
+        nome_ref = dados_av.get('nome_crianca') or nome_dependente
+        dados_extraidos['identidade'] = dados_av
+
+    elif fluxo == 'A3':
+        dados_jud, err_jud = analisa_guarda_adocao(arquivos_identidade[0][0], arquivos_identidade[0][1])
+        if err_jud:
+            return responder_falha(err_jud)
+        ok_jud, msg_jud, rev_rh = valida_documento_judicial(
+            dados_jud,
+            nome_colaborador=nome_colaborador,
+            campo_responsavel='nome_guardiao',
+            exigir_fins_adocao=True,
+        )
+        if rev_rh:
+            return responder_falha(msg_jud, forcar_revisao_rh=True)
+        if not ok_jud:
+            return responder_falha(msg_jud)
+        nome_ref = dados_jud.get('nome_crianca') or nome_dependente
+        dados_extraidos['doc_judicial'] = dados_jud
+
+    else:
+        dados_id, err_id = analisa_identidade(arquivos_identidade)
+        if err_id:
+            return responder_falha(err_id)
+        ok_id, msg_id = valida_dados_crianca_certidao(dados_id, nome_dependente, data_nasc, genero)
+        if not ok_id:
+            return responder_falha(msg_id)
+        if fluxo == 'A1':
+            ok_pai, msg_pai = valida_nome_pais_certidao(dados_id, nome_colaborador)
+            if not ok_pai:
+                return responder_falha(msg_pai)
+        nome_ref = dados_id.get('nome_crianca') or nome_dependente
+        dados_extraidos['identidade'] = dados_id
+
+    if fluxo == 'B1':
+        u_bytes, u_mime, err_u = _carregar_doc_s3_do_colaborador(chaves_s3, 'uniao_estavel', cracha_int)
+        if err_u:
+            return jsonify({'sucesso': False, 'mensagem': err_u}), 400
+        dados_u, err_ia_u = analisa_uniao_estavel(u_bytes, u_mime)
+        if err_ia_u:
+            return responder_falha(err_ia_u)
+        if not dados_u.get('documento_valido') or not dados_u.get('firma_reconhecida') or not dados_u.get('cartorio_valido'):
+            return responder_falha('A declaração de União Estável precisa estar válida e com firma reconhecida em cartório.')
+        dados_extraidos['uniao_estavel'] = dados_u
+
+    elif fluxo == 'B2':
+        c_bytes, c_mime, err_c = _carregar_doc_s3_do_colaborador(chaves_s3, 'casamento', cracha_int)
+        if err_c:
+            return jsonify({'sucesso': False, 'mensagem': err_c}), 400
+        dados_c, err_ia_c = analisa_doc_complementar(c_bytes, c_mime)
+        if err_ia_c:
+            return responder_falha(err_ia_c)
+        ok_c, msg_c = valida_com_doc_complementar(dados_c, nome_colaborador, dados_extraidos.get('identidade', {}).get('nome_mae') or dados_extraidos.get('identidade', {}).get('nome_pai') or nome_colaborador)
+        if not ok_c:
+            return responder_falha(msg_c)
+        dados_extraidos['casamento'] = dados_c
+
+    elif fluxo == 'C1':
+        g_bytes, g_mime, err_g = _carregar_doc_s3_do_colaborador(chaves_s3, 'guarda_judicial', cracha_int)
+        if err_g:
+            return jsonify({'sucesso': False, 'mensagem': err_g}), 400
+        dados_g, err_ia_g = analisa_guarda_judicial(g_bytes, g_mime)
+        if err_ia_g:
+            return responder_falha(err_ia_g)
+        ok_g, msg_g, rev_rh = valida_documento_judicial(dados_g, nome_colaborador, campo_responsavel='nome_guardiao', exigir_fins_adocao=False)
+        if rev_rh:
+            return responder_falha(msg_g, forcar_revisao_rh=True)
+        if not ok_g:
+            return responder_falha(msg_g)
+        dados_extraidos['guarda_judicial'] = dados_g
+
+    elif fluxo == 'C2':
+        t_bytes, t_mime, err_t = _carregar_doc_s3_do_colaborador(chaves_s3, 'tutela_judicial', cracha_int)
+        if err_t:
+            return jsonify({'sucesso': False, 'mensagem': err_t}), 400
+        dados_t, err_ia_t = analisa_tutela_judicial(t_bytes, t_mime)
+        if err_ia_t:
+            return responder_falha(err_ia_t)
+        ok_t, msg_t, rev_rh = valida_documento_judicial(dados_t, nome_colaborador, campo_responsavel='nome_tutor', exigir_fins_adocao=False)
+        if rev_rh:
+            return responder_falha(msg_t, forcar_revisao_rh=True)
+        if not ok_t:
+            return responder_falha(msg_t)
+        dados_extraidos['tutela_judicial'] = dados_t
+
+    dados_decl, err_decl_ia = analisa_declaracao_escolar(
+        decl_bytes,
+        decl_mime,
+        ciclo_ano=config.ciclo_ano,
+        ano_escolar_referencia=config.ano_escolar_referencia,
+    )
+    if err_decl_ia:
+        return responder_falha(err_decl_ia)
+
+    ok_decl, msg_decl = valida_declaracao_escolar(
+        dados_decl,
+        nome_referencia=nome_ref,
+        ciclo_ano=config.ciclo_ano,
+        ano_escolar_referencia=config.ano_escolar_referencia,
+    )
+    if not ok_decl:
+        return responder_falha(msg_decl)
+
+    dados_extraidos['declaracao'] = dados_decl
+    _limpar_falha_ia(cracha_int, fluxo, nome_dependente)
+
+    return jsonify({
+        'sucesso': True,
+        'modo_ia': True,
+        'status_validacao': 'APROVADO_IA',
+        'mensagem': 'Documentos validados automaticamente com sucesso!',
+        'dados_extraidos': dados_extraidos,
+    }), 200    
