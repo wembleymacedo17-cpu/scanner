@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Funfarme | Ativação da Inscrição</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ativador_inscricao.css') }}">
+</head>
+<body>
+    <main class="card-container">
+        <div class="otp-hero">
+            <img src="{{ url_for('static', filename='img/Logo_funfarme.webp') }}" alt="Logo FUNFARME" class="otp-logo">
+            <div class="otp-hero-kicker">Kit Escolar • Confirmação de Acesso</div>
+        </div>
+
+        {% if not sessao_valida %}
+        <section class="state-content">
+            <h2>Sessão expirada</h2>
+            <p>Faça a identificação inicial novamente para receber um novo código de ativação.</p>
+            <a href="{{ url_inscricao }}" class="btn-result" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#00569e;">
+                Voltar para Identificação
+            </a>
+        </section>
+        {% else %}
+        <form id="otp-form" novalidate onsubmit="event.preventDefault(); iniciarVerificacao();">
+            <input type="hidden" name="codigo_completo" id="codigo_completo">
+
+            <div id="input-state" class="state-content">
+                <h2>Insira o Código de Acesso</h2>
+
+                <div class="channels-badge">
+                    <span>E-mail</span>
+                    {% if sms_ativo %}
+                    <span>|</span>
+                    <span>SMS</span>
+                    {% endif %}
+                </div>
+
+                <p>
+                    Enviamos um código de 4 dígitos por <strong>E-mail</strong>
+                    {% if sms_ativo %}e <strong>SMS</strong>{% endif %} para:<br>
+                    <strong id="email-exibicao" class="email-destaque">{{ email_mascarado or 'seu e-mail cadastrado' }}</strong>
+                    {% if telefone_mascarado and sms_ativo %}
+                    <br><small style="color:#64748b;">Celular: {{ telefone_mascarado }}</small>
+                    {% endif %}
+                </p>
+
+                <div class="otp-wrapper">
+                    <input type="text" class="otp-box box-1" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autofocus required aria-label="Primeiro dígito">
+                    <input type="text" class="otp-box box-2" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required aria-label="Segundo dígito">
+                    <input type="text" class="otp-box box-3" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required aria-label="Terceiro dígito">
+                    <input type="text" class="otp-box box-4" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required aria-label="Quarto dígito">
+                </div>
+
+                <div class="timer-box" id="timer-box">
+                    <span>O código expira em:</span>
+                    <strong id="timer-count">15:00</strong>
+                </div>
+
+                <div class="resend-text">
+                    Não recebeu?
+                    <button type="button" id="btn-reenviar-otp" class="resend-btn" onclick="reenviarCodigoOtp()">Reenviar código</button>
+                    <br>
+                    <button type="button" class="link-corrigir-email" onclick="toggleCorrigirContato()">Digitou o e-mail errado? Corrigir contato</button>
+                </div>
+
+                <div class="correction-box" id="box-corrigir">
+                    <p class="correction-title">Atualizar contato e reenviar código:</p>
+                    <input type="email" id="input-novo-email" inputmode="email" autocomplete="email" placeholder="Novo e-mail pessoal correto">
+                    <input type="tel" id="input-novo-telefone" inputmode="tel" autocomplete="tel" placeholder="WhatsApp / Celular (opcional)">
+                    <button type="button" id="btn-corrigir-contato" onclick="enviarCorrecaoContato()">Salvar e Reenviar Código</button>
+                    <div id="msg-retorno"></div>
+                </div>
+            </div>
+
+            <div id="verifying-state" class="state-content hidden">
+                <h2>Verificando...</h2>
+                <p>Validando seu código de ativação.</p>
+                <div class="orbit-container">
+                    <div class="orbit-trail"></div>
+                    <div class="orbit-center"></div>
+                    <div class="orbit">
+                        <div class="orbit-slot" style="--a:0deg"><div class="orbit-box"></div></div>
+                        <div class="orbit-slot" style="--a:90deg"><div class="orbit-box"></div></div>
+                        <div class="orbit-slot" style="--a:180deg"><div class="orbit-box"></div></div>
+                        <div class="orbit-slot" style="--a:270deg"><div class="orbit-box"></div></div>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <div id="result-state" class="state-content hidden">
+            <div class="result-icon-wrap">
+                <div class="result-icon">
+                    <svg viewBox="0 0 24 24"><path id="result-path" d=""></path></svg>
+                </div>
+            </div>
+            <h2 id="result-title"></h2>
+            <p id="result-msg"></p>
+            <div class="result-badge" id="result-badge"></div>
+            <button type="button" class="btn-result" id="btn-result"></button>
+        </div>
+        {% endif %}
+    </main>
+
+    {% if sessao_valida %}
+    <script>
+        const inputs = Array.from(document.querySelectorAll('.otp-box'));
+        const hiddenInput = document.getElementById('codigo_completo');
+        const inputState = document.getElementById('input-state');
+        const verifyingState = document.getElementById('verifying-state');
+        const resultState = document.getElementById('result-state');
+        const timerCountEl = document.getElementById('timer-count');
+        const timerBoxEl = document.getElementById('timer-box');
+        const btnReenviar = document.getElementById('btn-reenviar-otp');
+
+        let tempoRestante = Number('{{ segundos_restantes_expiracao or 900 }}') || 900;
+        let cooldownRestante = Number('{{ cooldown_segundos or 0 }}') || 0;
+        let bloqueadoInicial = ('{{ "true" if bloqueado else "false" }}' === 'true');
+        let verificando = false;
+
+        const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
+        const CROSS = 'M7 7l10 10M17 7L7 17';
+
+        function atualizarTimer() {
+            if (tempoRestante <= 0) {
+                timerCountEl.textContent = '00:00';
+                timerBoxEl.innerHTML = "<strong style='color:#dc2626;'>Código expirado. Clique em Reenviar código.</strong>";
+                inputs.forEach(i => { i.disabled = true; });
+                return;
+            }
+            const min = String(Math.floor(tempoRestante / 60)).padStart(2, '0');
+            const seg = String(tempoRestante % 60).padStart(2, '0');
+            timerCountEl.textContent = `${min}:${seg}`;
+            tempoRestante -= 1;
+        }
+
+        function atualizarCooldown() {
+            if (cooldownRestante > 0) {
+                btnReenviar.disabled = true;
+                btnReenviar.textContent = `Reenviar em ${cooldownRestante}s`;
+                cooldownRestante -= 1;
+            } else if (!bloqueadoInicial) {
+                btnReenviar.disabled = false;
+                btnReenviar.textContent = 'Reenviar código';
+            }
+        }
+
+        atualizarTimer();
+        atualizarCooldown();
+        setInterval(atualizarTimer, 1000);
+        setInterval(atualizarCooldown, 1000);
+
+        if (bloqueadoInicial) {
+            inputs.forEach(i => { i.disabled = true; });
+            btnReenviar.disabled = true;
+        }
+
+        function obterCodigoDigitado() {
+            return inputs.map(i => i.value).join('');
+        }
+
+        function aplicarCodigoEmCaixas(texto) {
+            const digitos = String(texto || '').replace(/\D/g, '').slice(0, 4).split('');
+            if (!digitos.length) return;
+            inputs.forEach((inp, idx) => {
+                inp.value = digitos[idx] || '';
+                inp.classList.toggle('filled', Boolean(inp.value));
+            });
+            hiddenInput.value = obterCodigoDigitado();
+            const proximo = inputs[Math.min(digitos.length, 3)];
+            if (proximo) proximo.focus();
+            if (digitos.length === 4 && !verificando) {
+                setTimeout(iniciarVerificacao, 180);
+            }
+        }
+
+        inputs.forEach((input, idx) => {
+            input.addEventListener('paste', (e) => {
+                e.preventDefault();
+                const colado = (e.clipboardData || window.clipboardData).getData('text');
+                aplicarCodigoEmCaixas(colado);
+            });
+
+            input.addEventListener('input', () => {
+                const limpo = input.value.replace(/\D/g, '').slice(0, 4);
+                if (limpo.length > 1) {
+                    aplicarCodigoEmCaixas(limpo);
+                    return;
+                }
+                input.value = limpo;
+                input.classList.toggle('filled', Boolean(input.value));
+                if (input.value && idx < inputs.length - 1) {
+                    inputs[idx + 1].focus();
+                }
+                hiddenInput.value = obterCodigoDigitado();
+                if (hiddenInput.value.length === 4 && !verificando) {
+                    setTimeout(iniciarVerificacao, 180);
+                }
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace') {
+                    if (!input.value && idx > 0) {
+                        inputs[idx - 1].value = '';
+                        inputs[idx - 1].classList.remove('filled');
+                        inputs[idx - 1].focus();
+                    } else {
+                        input.value = '';
+                        input.classList.remove('filled');
+                    }
+                    hiddenInput.value = obterCodigoDigitado();
+                }
+            });
+        });
+
+        async function iniciarVerificacao() {
+            const codigo = obterCodigoDigitado();
+            if (codigo.length !== 4 || verificando) return;
+            verificando = true;
+
+            document.querySelectorAll('.orbit-box').forEach((box, i) => {
+                box.textContent = codigo[i] || '';
+            });
+
+            inputState.classList.add('hidden');
+            verifyingState.classList.remove('hidden');
+
+            const esperaMinima = new Promise(r => setTimeout(r, 900));
+            const requisicao = fetch('/api/inscricao/validar-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ codigo_completo: codigo }),
+            })
+                .then(r => r.json())
+                .catch(() => ({ sucesso: false, mensagem: 'Erro de conexão com o servidor.' }));
+
+            const [, res] = await Promise.all([esperaMinima, requisicao]);
+            verificando = false;
+            mostrarResultado(res);
+        }
+
+        function mostrarResultado(res) {
+            const ok = Boolean(res && res.sucesso);
+            verifyingState.classList.add('hidden');
+            resultState.className = 'state-content ' + (ok ? 'sucesso' : 'erro');
+
+            document.getElementById('result-path').setAttribute('d', ok ? CHECK : CROSS);
+            document.getElementById('result-title').textContent = ok ? 'Acesso Confirmado!' : 'Código Inválido';
+            document.getElementById('result-msg').textContent = (res && res.mensagem) || (ok ? 'Continuando para o formulário.' : 'Verifique o código e tente novamente.');
+            document.getElementById('result-badge').textContent = ok ? 'Verificação Concluída' : 'Falha na Verificação';
+
+            const btn = document.getElementById('btn-result');
+            btn.textContent = ok ? 'Continuar Inscrição' : 'Tentar Novamente';
+            btn.onclick = ok
+                ? () => { window.location.href = (res && res.redirect) || '{{ url_inscricao }}?continuar=1'; }
+                : reiniciar;
+        }
+
+        function reiniciar() {
+            inputs.forEach(i => { i.value = ''; i.disabled = false; i.classList.remove('filled'); });
+            hiddenInput.value = '';
+            resultState.classList.add('hidden');
+            inputState.classList.remove('hidden');
+            inputs[0].focus();
+        }
+
+        async function reenviarCodigoOtp() {
+            btnReenviar.disabled = true;
+            try {
+                const res = await fetch('/api/inscricao/reenviar-otp', { method: 'POST' });
+                const data = await res.json();
+                if (data.sucesso) {
+                    tempoRestante = 900;
+                    cooldownRestante = (data.otp && data.otp.cooldown_segundos) || 60;
+                    inputs.forEach(i => { i.value = ''; i.disabled = false; i.classList.remove('filled'); });
+                    hiddenInput.value = '';
+                    inputs[0].focus();
+                } else {
+                    alert(data.mensagem || 'Não foi possível reenviar o código.');
+                    cooldownRestante = (data.otp && data.otp.cooldown_segundos) || 0;
+                    atualizarCooldown();
+                }
+            } catch (_) {
+                btnReenviar.disabled = false;
+                alert('Erro de conexão ao reenviar o código.');
+            }
+        }
+
+        function toggleCorrigirContato() {
+            document.getElementById('box-corrigir').classList.toggle('open');
+        }
+
+        async function enviarCorrecaoContato() {
+            const novoEmail = document.getElementById('input-novo-email').value.trim();
+            const novoTelefone = document.getElementById('input-novo-telefone').value.trim();
+            const msgEl = document.getElementById('msg-retorno');
+            const btn = document.getElementById('btn-corrigir-contato');
+
+            if (!novoEmail) {
+                msgEl.style.color = '#dc2626';
+                msgEl.textContent = 'Informe o novo e-mail pessoal.';
+                return;
+            }
+
+            btn.disabled = true;
+            msgEl.style.color = '#475569';
+            msgEl.textContent = 'Enviando novo código...';
+
+            try {
+                const res = await fetch('/api/inscricao/corrigir-contato-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ novo_email: novoEmail, novo_telefone: novoTelefone }),
+                });
+                const data = await res.json();
+                if (data.sucesso) {
+                    msgEl.style.color = '#059669';
+                    msgEl.textContent = data.mensagem;
+                    if (data.otp && data.otp.email_mascarado) {
+                        document.getElementById('email-exibicao').textContent = data.otp.email_mascarado;
+                    }
+                    tempoRestante = 900;
+                    cooldownRestante = (data.otp && data.otp.cooldown_segundos) || 60;
+                    setTimeout(() => {
+                        document.getElementById('box-corrigir').classList.remove('open');
+                        msgEl.textContent = '';
+                    }, 2200);
+                } else {
+                    msgEl.style.color = '#dc2626';
+                    msgEl.textContent = data.mensagem || 'Não foi possível atualizar o contato.';
+                }
+            } catch (_) {
+                msgEl.style.color = '#dc2626';
+                msgEl.textContent = 'Erro de conexão com o servidor.';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+    {% endif %}
+</body>
+</html>
