@@ -2,7 +2,7 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Kit Escolar Funfarme — Portal de Inscrição</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/inscricao_remanescentes.css') }}">
     <style>
@@ -94,20 +94,20 @@
         }
 
         .insc-choice-btn:focus-visible {
-            outline: 2px solid #0284c7;
+            outline: 2px solid #00569e;
             outline-offset: 2px;
         }
 
         .insc-choice-btn.is-primary {
-            background: #0284c7;
-            border: 1px solid #0284c7;
+            background: #00569e;
+            border: 1px solid #00569e;
             color: #ffffff;
-            box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25);
+            box-shadow: 0 8px 20px rgba(0, 86, 158, 0.25);
         }
 
         .insc-choice-btn.is-primary:hover {
-            background: #0369a1;
-            border-color: #0369a1;
+            background: #003a70;
+            border-color: #003a70;
             transform: translateY(-2px);
         }
 
@@ -201,27 +201,27 @@
                     <div class="insc-grid">
                         <div class="insc-field">
                             <label for="auth-cracha">Nº do Crachá</label>
-                            <input type="text" id="auth-cracha" inputmode="numeric" required placeholder="Ex: 12345">
+                            <input type="text" id="auth-cracha" inputmode="numeric" autocomplete="off" required placeholder="Ex: 12345">
                         </div>
                         <div class="insc-field">
                             <label for="auth-cpf">CPF</label>
-                            <input type="text" id="auth-cpf" inputmode="numeric" maxlength="14" required placeholder="000.000.000-00" oninput="aplicarMascaraCpf(this)">
+                            <input type="text" id="auth-cpf" inputmode="numeric" maxlength="14" autocomplete="off" required placeholder="000.000.000-00" oninput="aplicarMascaraCpf(this)">
                         </div>
                     </div>
 
                     <div class="insc-field">
                         <label for="auth-nascimento">Data de Nascimento</label>
-                        <input type="date" id="auth-nascimento" required>
+                        <input type="date" id="auth-nascimento" autocomplete="bday" required>
                     </div>
 
                     <div class="insc-grid">
                         <div class="insc-field">
                             <label for="contato-email">E-mail pessoal</label>
-                            <input type="email" id="contato-email" required placeholder="voce@email.com">
+                            <input type="email" id="contato-email" inputmode="email" autocomplete="email" required placeholder="voce@email.com">
                         </div>
                         <div class="insc-field">
                             <label for="contato-telefone">WhatsApp</label>
-                            <input type="tel" id="contato-telefone" inputmode="tel" maxlength="15" required placeholder="(17) 99999-9999" oninput="aplicarMascaraTelefone(this)">
+                            <input type="tel" id="contato-telefone" inputmode="tel" autocomplete="tel" maxlength="15" required placeholder="(17) 99999-9999" oninput="aplicarMascaraTelefone(this)">
                         </div>
                     </div>
 
@@ -302,7 +302,7 @@
                                 <div class="insc-grid">
                                     <div class="insc-field">
                                         <label for="dep-nome">Nome completo da criança / dependente</label>
-                                        <input type="text" id="dep-nome" placeholder="Igual à certidão de nascimento ou RG">
+                                        <input type="text" id="dep-nome" autocomplete="name" placeholder="Igual à certidão de nascimento ou RG">
                                     </div>
                                     <div class="insc-field">
                                         <label for="dep-nascimento">Data de nascimento</label>
@@ -348,7 +348,7 @@
 
                     <section id="step-3" class="insc-card hidden">
                         <h2 class="insc-card-title">Envio de Documentos</h2>
-                        <p class="insc-card-sub">Toque em cada card ou arraste o arquivo (PDF, JPG ou PNG). Quando anexado corretamente, o card ficará verde.</p>
+                        <p class="insc-card-sub">Toque em cada card para tirar foto ou escolher um arquivo (PDF, JPG ou PNG). Quando anexado, o card ficará verde.</p>
 
                         <div class="insc-step-summary" id="resumo-beneficiario-docs"></div>
 
@@ -406,10 +406,23 @@
                     </section>
                 </div>
 
+                <!-- Overlay escuro para mobile (Bottom Sheet) -->
+                <div id="cart-mobile-backdrop" class="insc-cart-backdrop" onclick="fecharCarrinhoMobile()"></div>
+
+                <!-- Sidebar (Desktop) / Bottom Sheet (Mobile <= 900px) -->
                 <aside id="sidebar-carrinho" class="insc-sidebar-cart hidden" aria-label="Carrinho de Dependentes">
+                    <div class="cart-sheet-handle" aria-hidden="true"></div>
                     <div class="cart-header">
-                        <h3>Carrinho de Dependentes</h3>
-                        <span class="cart-badge-count" id="cart-count-badge">0</span>
+                        <div class="cart-header-left">
+                            <h3>Carrinho de Dependentes</h3>
+                            <span class="cart-badge-count" id="cart-count-badge">0</span>
+                        </div>
+                        <button type="button" class="cart-close-btn" onclick="fecharCarrinhoMobile()" aria-label="Fechar carrinho">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
                     </div>
                     <div class="cart-colab-info" id="cart-colab-nome">Colaborador: ---</div>
 
@@ -428,6 +441,17 @@
         </div>
         {% endif %}
     </main>
+
+    <!-- Botão Flutuante (FAB) do Carrinho — visível apenas em telas <= 900px -->
+    <button type="button" id="btn-cart-fab" class="insc-cart-fab hidden" onclick="abrirCarrinhoMobile()" aria-label="Abrir carrinho de dependentes" aria-controls="sidebar-carrinho" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+        </svg>
+        <span>Carrinho</span>
+        <span class="insc-cart-fab-badge" id="cart-fab-badge">0</span>
+    </button>
 
     <div id="modal-pos-carrinho" class="insc-choice-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pos-carrinho">
         <div class="insc-choice-card">
@@ -627,6 +651,74 @@
             depIdx: null,
             codigoKit: ""
         };
+
+        let carrinhoMobileAberto = false;
+
+        function ehViewportMobile() {
+            return window.matchMedia('(max-width: 900px)').matches;
+        }
+
+        function abrirCarrinhoMobile() {
+            const sidebar = document.getElementById("sidebar-carrinho");
+            const backdrop = document.getElementById("cart-mobile-backdrop");
+            const fab = document.getElementById("btn-cart-fab");
+            if (!sidebar || !backdrop || !ehViewportMobile()) return;
+
+            carrinhoMobileAberto = true;
+            sidebar.classList.add("is-open");
+            backdrop.classList.add("open");
+            if (fab) fab.setAttribute("aria-expanded", "true");
+            document.body.style.overflow = "hidden";
+
+            try {
+                history.pushState({ carrinhoAberto: true }, "");
+            } catch (_) {}
+        }
+
+        function fecharCarrinhoMobile(viaPopstate = false) {
+            const sidebar = document.getElementById("sidebar-carrinho");
+            const backdrop = document.getElementById("cart-mobile-backdrop");
+            const fab = document.getElementById("btn-cart-fab");
+            if (!sidebar || !backdrop) return;
+
+            const estavaAberto = carrinhoMobileAberto;
+            carrinhoMobileAberto = false;
+            sidebar.classList.remove("is-open");
+            backdrop.classList.remove("open");
+            if (fab) fab.setAttribute("aria-expanded", "false");
+
+            const modalPos = document.getElementById("modal-pos-carrinho");
+            const modalZoom = document.getElementById("modal-zoom-kit");
+            if ((!modalPos || modalPos.classList.contains("hidden")) && (!modalZoom || modalZoom.classList.contains("hidden"))) {
+                document.body.style.overflow = "";
+            }
+
+            if (estavaAberto && !viaPopstate && history.state && history.state.carrinhoAberto) {
+                try {
+                    history.back();
+                } catch (_) {}
+            }
+        }
+
+        window.addEventListener("popstate", () => {
+            if (carrinhoMobileAberto) {
+                fecharCarrinhoMobile(true);
+            }
+        });
+
+        window.addEventListener("resize", () => {
+            if (!ehViewportMobile() && carrinhoMobileAberto) {
+                fecharCarrinhoMobile(true);
+            }
+        });
+
+        function pulsarBotaoCarrinhoFab() {
+            const fab = document.getElementById("btn-cart-fab");
+            if (!fab || fab.classList.contains("hidden")) return;
+            fab.classList.remove("pulse");
+            void fab.offsetWidth;
+            fab.classList.add("pulse");
+        }
 
         function abrirModalPosCarrinho(nomeDependente) {
             const modal = document.getElementById("modal-pos-carrinho");
@@ -915,6 +1007,9 @@
         function irParaPasso(numero) {
             limparAlerta();
             limparErrosVisuais();
+            if (carrinhoMobileAberto) {
+                fecharCarrinhoMobile(true);
+            }
             estado.passoAtual = numero;
 
             const shell = document.getElementById("insc-shell");
@@ -940,16 +1035,19 @@
             }
 
             const sidebar = document.getElementById("sidebar-carrinho");
-            if (sidebar) {
-                const mostrarSidebar = !emLogin && estado.colaborador && !estado.isJovem && numero >= 1 && numero <= 4;
-                sidebar.classList.toggle("hidden", !mostrarSidebar);
-            }
+            const fab = document.getElementById("btn-cart-fab");
+            const mostrarSidebar = !emLogin && estado.colaborador && !estado.isJovem && numero >= 1 && numero <= 4;
+
+            if (sidebar) sidebar.classList.toggle("hidden", !mostrarSidebar);
+            if (fab) fab.classList.toggle("hidden", !mostrarSidebar);
+
             atualizarSidebar();
             window.scrollTo({ top: 0, behavior: "smooth" });
         }
 
         function atualizarSidebar() {
             const countBadge = document.getElementById("cart-count-badge");
+            const fabBadge = document.getElementById("cart-fab-badge");
             const container = document.getElementById("cart-items-container");
             const btnIrKits = document.getElementById("btn-sidebar-ir-kits");
             const btnAddMais = document.getElementById("btn-sidebar-add-mais");
@@ -960,10 +1058,13 @@
             lblColab.textContent = estado.colaborador
                 ? `Colaborador: ${estado.colaborador.nome}`
                 : "Colaborador: ---";
-            countBadge.textContent = estado.carrinho.length;
 
-            if (estado.carrinho.length === 0) {
-                container.innerHTML = `<div class="cart-empty">Seu carrinho está vazio.<br>Adicione os dependentes ao lado.</div>`;
+            const total = estado.carrinho.length;
+            if (countBadge) countBadge.textContent = total;
+            if (fabBadge) fabBadge.textContent = total;
+
+            if (total === 0) {
+                container.innerHTML = `<div class="cart-empty">Seu carrinho está vazio.<br>Adicione os dependentes para continuar.</div>`;
                 btnIrKits.classList.add("hidden");
                 btnAddMais.classList.add("hidden");
                 return;
@@ -1003,6 +1104,9 @@
         }
 
         function novoDependenteNoFormulario() {
+            if (carrinhoMobileAberto) {
+                fecharCarrinhoMobile(true);
+            }
             document.getElementById("form-dados-beneficiario").reset();
             document.getElementById("form-documentos").reset();
             estado.beneficiarioEmEdicao = null;
@@ -1029,7 +1133,7 @@
                 const temArquivo = Boolean(arquivo);
                 const subtexto = temArquivo
                     ? `${arquivo.name} (${formatarTamanhoArquivo(arquivo.size)})`
-                    : "Toque para selecionar ou arraste o arquivo • PDF, JPG ou PNG (máx. 10 MB)";
+                    : "Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)";
 
                 return `
                     <div class="dropzone-card ${temArquivo ? 'has-file' : ''}" id="dropzone-${d.id}" data-doc-id="${d.id}">
@@ -1378,6 +1482,7 @@
                     renderizarSeletorFluxo();
                     atualizarAnosEscolares();
                     atualizarSidebar();
+                    pulsarBotaoCarrinhoFab();
                     abrirModalPosCarrinho(novoItem.nome_filho);
                 }
             } catch (err) {
@@ -1388,6 +1493,9 @@
         }
 
         async function irParaEscolhaDosKits() {
+            if (carrinhoMobileAberto) {
+                fecharCarrinhoMobile(true);
+            }
             if (estado.carrinho.length === 0) {
                 mostrarAlerta("Adicione pelo menos um dependente antes de escolher os kits.", "error");
                 return;
@@ -1480,7 +1588,7 @@
             document.getElementById("modal-zoom-kit").classList.add("hidden");
             document.getElementById("zoom-kit-img").src = "";
             const modalPos = document.getElementById("modal-pos-carrinho");
-            if (!modalPos || modalPos.classList.contains("hidden")) {
+            if ((!modalPos || modalPos.classList.contains("hidden")) && !carrinhoMobileAberto) {
                 document.body.style.overflow = "";
             }
         }
@@ -1501,6 +1609,10 @@
 
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
+                if (carrinhoMobileAberto) {
+                    fecharCarrinhoMobile();
+                    return;
+                }
                 const modalPos = document.getElementById("modal-pos-carrinho");
                 if (modalPos && !modalPos.classList.contains("hidden")) {
                     adicionarOutroDependentePeloModal();

@@ -335,11 +335,11 @@ body:has(.insc-shell.is-login-view) {
 .insc-field input,
 .insc-field select {
     width: 100%;
-    min-height: 44px;
+    min-height: 46px;
     padding: 10px 12px;
     border: 1.5px solid var(--border-strong);
     border-radius: 10px;
-    font-size: 0.92rem;
+    font-size: 0.94rem;
     background: var(--surface-subtle);
     color: var(--text-primary);
     outline: none;
@@ -597,9 +597,9 @@ body:has(.insc-shell.is-login-view) {
 
 .insc-toast-container {
     position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 12000;
+    top: 16px;
+    right: 16px;
+    z-index: 12500;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -870,8 +870,8 @@ body:has(.insc-shell.is-login-view) {
 }
 
 .dropzone-action-btn {
-    min-height: 34px;
-    padding: 5px 12px;
+    min-height: 36px;
+    padding: 6px 12px;
     border-radius: 8px;
     font-size: 0.76rem;
     font-weight: 700;
@@ -926,8 +926,8 @@ body:has(.insc-shell.is-login-view) {
 
 .insc-check-row input[type="checkbox"] {
     margin-top: 2px;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
     accent-color: var(--brand);
 }
@@ -1044,8 +1044,8 @@ body:has(.insc-shell.is-login-view) {
     position: absolute;
     top: 6px;
     right: 6px;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     border: 1px solid var(--border-strong);
     background: rgba(255, 255, 255, 0.94);
@@ -1118,8 +1118,8 @@ body:has(.insc-shell.is-login-view) {
 }
 
 .insc-lightbox-close {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     border-radius: 10px;
     border: 1px solid var(--border-strong);
     background: var(--surface-subtle);
@@ -1176,7 +1176,7 @@ body:has(.insc-shell.is-login-view) {
 }
 
 .btn-insc {
-    min-height: 44px;
+    min-height: 46px;
     padding: 11px 20px;
     border-radius: 10px;
     font-size: 0.9rem;
@@ -1284,6 +1284,23 @@ body:has(.insc-shell.is-login-view) {
 .insc-success-box h2 { font-size: 1.22rem; margin-bottom: 6px; }
 .insc-success-box p { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5; }
 
+/* ===== SIDEBAR / CARRINHO (Desktop: fixa | Mobile: Bottom Sheet) ===== */
+.insc-cart-fab {
+    display: none;
+}
+
+.insc-cart-backdrop {
+    display: none;
+}
+
+.cart-sheet-handle {
+    display: none;
+}
+
+.cart-close-btn {
+    display: none;
+}
+
 .insc-sidebar-cart {
     width: 310px;
     flex-shrink: 0;
@@ -1300,9 +1317,16 @@ body:has(.insc-shell.is-login-view) {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 12px;
+}
+
+.cart-header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .cart-header h3 { font-size: 0.98rem; font-weight: 800; color: var(--text-primary); }
@@ -1360,8 +1384,8 @@ body:has(.insc-shell.is-login-view) {
     color: #b91c1c;
     border: 1px solid #fecaca;
     border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 0.72rem;
+    padding: 6px 10px;
+    font-size: 0.74rem;
     font-weight: 700;
     cursor: pointer;
     flex-shrink: 0;
@@ -1392,20 +1416,146 @@ body:has(.insc-shell.is-login-view) {
 .cart-btn-add { width: 100%; margin-bottom: 8px; }
 .cart-btn-finish { width: 100%; }
 
+/* ===== MODO MOBILE / TABLET (Bottom Sheet + FAB Flutuante) ===== */
 @media (max-width: 900px) {
+    .insc-shell:not(.is-login-view) {
+        margin-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
     .insc-layout-wrapper {
-        flex-direction: column-reverse;
+        display: block;
+    }
+
+    .insc-cart-fab {
+        position: fixed;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 10500;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 52px;
+        padding: 0 18px 0 15px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: linear-gradient(135deg, var(--funfarme-blue) 0%, var(--funfarme-blue-mid) 100%);
+        color: #ffffff;
+        font-size: 0.9rem;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 10px 26px rgba(0, 43, 84, 0.38);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .insc-cart-fab:active {
+        transform: scale(0.96);
+    }
+
+    .insc-cart-fab.pulse {
+        animation: cartFabPulse 0.45s ease;
+    }
+
+    @keyframes cartFabPulse {
+        0% { transform: scale(1); }
+        45% { transform: scale(1.1); }
+        100% { transform: scale(1); }
+    }
+
+    .insc-cart-fab-badge {
+        min-width: 24px;
+        height: 24px;
+        padding: 0 7px;
+        border-radius: 999px;
+        background: #ffffff;
+        color: var(--funfarme-blue);
+        font-size: 0.78rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .insc-cart-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.58);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        z-index: 10900;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.24s ease;
+    }
+
+    .insc-cart-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
     }
 
     .insc-sidebar-cart {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto;
         width: 100%;
-        position: static;
+        max-height: 82vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 22px 22px 0 0;
+        border: 1px solid var(--border);
+        border-bottom: none;
+        padding: 10px 18px calc(20px + env(safe-area-inset-bottom));
+        z-index: 11000;
+        box-shadow: 0 -16px 40px rgba(15, 23, 42, 0.26);
+        transform: translateY(105%);
+        visibility: hidden;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+    }
+
+    .insc-sidebar-cart.is-open {
+        transform: translateY(0);
+        visibility: visible;
+    }
+
+    .cart-sheet-handle {
+        display: block;
+        width: 42px;
+        height: 4px;
+        border-radius: 999px;
+        background: #cbd5e1;
+        margin: 2px auto 12px auto;
+    }
+
+    .cart-close-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface-subtle);
+        color: var(--text-primary);
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+
+    .cart-close-btn:active {
+        background: #e2e8f0;
     }
 }
 
 @media (max-width: 640px) {
     body {
         padding: 10px;
+    }
+
+    /* Evita zoom automático no iOS Safari ao tocar nos campos */
+    .insc-field input,
+    .insc-field select {
+        font-size: 16px;
     }
 
     .insc-login-hero {
