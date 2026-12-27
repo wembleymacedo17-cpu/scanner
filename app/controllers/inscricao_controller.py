@@ -1,4 +1,6 @@
-from flask import Blueprint, jsonify, render_template, request, session
+import re
+
+from flask import Blueprint, jsonify, render_template, request, session, url_for
 
 from app.controllers.config_campanha_controller import CATALOGO_PADRAO_KITS
 from app.services.campanha_config_service import obter_configuracao_campanha
@@ -10,6 +12,13 @@ from app.services.inscricao_service import (
     registrar_inscricao_jovem_aprendiz,
     verificar_duplicidade_dependente,
 )
+from app.services.otp_service import (
+    gerar_e_enviar_otp,
+    mascarar_email,
+    mascarar_telefone,
+    obter_status_otp,
+    validar_otp,
+)
 from app.services.s3_docs_service import (
     carregar_catalogo_edital,
     listar_urls_imagens_kits,
@@ -19,6 +28,8 @@ from app.services.s3_docs_service import (
 
 inscricao_bp = Blueprint('inscricao', __name__)
 
+MAX_CORRECOES_CONTATO_OTP = 3
+
 
 def _obter_ip_cliente() -> str:
     forwarded = request.headers.get('X-Forwarded-For', '')
@@ -27,9 +38,29 @@ def _obter_ip_cliente() -> str:
     return request.remote_addr or ''
 
 
+def _otp_verificado_na_sessao(cracha) -> bool:
+    if not cracha:
+        return False
+    if session.get('inscricao_otp_verificado') is True and str(session.get('inscricao_otp_cracha')) == str(cracha):
+        return True
+    try:
+        status = obter_status_otp(int(cracha))
+        if status.get('existe') and status.get('verificado'):
+            session['inscricao_otp_verificado'] = True
+            session['inscricao_otp_cracha'] = int(cracha)
+            return True
+    except (ValueError, TypeError):
+        pass
+    return False
+
+
 @inscricao_bp.route('/inscricao', methods=['GET'])
 def pagina_inscricao():
     config = obter_configuracao_campanha()
+    cracha = session.get('inscricao_cracha')
+    otp_verificado = _otp_verificado_na_sessao(cracha)
+    continuar_wizard = request.args.get('continuar') == '1' and otp_verificado
+
     return render_template(
         'inscricao_remanescentes.html',
         inscricoes_abertas=config.inscricoes_abertas,
@@ -38,6 +69,47 @@ def pagina_inscricao():
         ciclo_ano=config.ciclo_ano,
         ano_escolar_referencia=config.ano_escolar_referencia,
         controlar_estoque=config.controlar_estoque_inscricao,
+        otp_verificado=otp_verificado,
+        continuar_wizard=continuar_wizard,
+        contato_email=session.get('inscricao_email', ''),
+        contato_telefone=session.get('inscricao_telefone', ''),
+    )
+
+
+@inscricao_bp.route('/inscricao/ativar', methods=['GET'])
+def pagina_ativar_inscricao():
+    cracha = session.get('inscricao_cracha')
+    if not cracha:
+        return render_template(
+            'ativador_inscricao.html',
+            sessao_valida=False,
+            email_mascarado='',
+            telefone_mascarado='',
+            sms_ativo=False,
+            cooldown_segundos=0,
+            segundos_restantes_expiracao=0,
+            bloqueado=False,
+            url_inscricao=url_for('inscricao.pagina_inscricao'),
+        )
+
+    try:
+        status = obter_status_otp(int(cracha))
+    except (ValueError, TypeError):
+        status = {}
+
+    email_sessao = session.get('inscricao_email', '')
+    tel_sessao = session.get('inscricao_telefone', '')
+
+    return render_template(
+        'ativador_inscricao.html',
+        sessao_valida=True,
+        email_mascarado=status.get('email_mascarado') or mascarar_email(email_sessao),
+        telefone_mascarado=status.get('telefone_mascarado') or mascarar_telefone(tel_sessao),
+        sms_ativo=bool(status.get('sms_ativo', False)),
+        cooldown_segundos=int(status.get('cooldown_segundos', 0) or 0),
+        segundos_restantes_expiracao=int(status.get('segundos_restantes_expiracao', 0) or 0),
+        bloqueado=bool(status.get('bloqueado', False)),
+        url_inscricao=url_for('inscricao.pagina_inscricao'),
     )
 
 
@@ -59,6 +131,9 @@ def status_campanha_publico():
 @inscricao_bp.route('/api/inscricao/autenticar', methods=['POST'])
 def autenticar_colaborador():
     dados = request.get_json(silent=True) or {}
+    email_contato = (dados.get('email') or '').strip()
+    telefone_contato = (dados.get('telefone') or '').strip()
+
     sucesso, mensagem, payload = autenticar_colaborador_triplo(
         cracha_raw=dados.get('cracha'),
         cpf_raw=dados.get('cpf'),
@@ -69,13 +144,146 @@ def autenticar_colaborador():
     if not sucesso:
         return jsonify({'sucesso': False, 'mensagem': mensagem}), 400
 
-    session['inscricao_cracha'] = payload['cracha']
+    cracha_int = int(payload['cracha'])
+    session['inscricao_cracha'] = cracha_int
     session['inscricao_is_jovem'] = payload['is_jovem_aprendiz']
+    session['inscricao_nome'] = payload.get('nome') or f'Colaborador {cracha_int}'
+    session['inscricao_otp_verificado'] = False
+    session.pop('inscricao_otp_cracha', None)
+
+    if email_contato:
+        session['inscricao_email'] = email_contato
+    if telefone_contato:
+        session['inscricao_telefone'] = telefone_contato
+
+    exigir_otp = bool(email_contato)
+    otp_info = {}
+    if exigir_otp:
+        link_ativacao = request.host_url.rstrip('/') + url_for('inscricao.pagina_ativar_inscricao')
+        otp_ok, otp_msg, otp_info = gerar_e_enviar_otp(
+            cracha=cracha_int,
+            nome=session['inscricao_nome'],
+            email=email_contato,
+            telefone=telefone_contato,
+            link_ativacao=link_ativacao,
+            forcar_reenvio=False,
+        )
+        if not otp_ok:
+            return jsonify({
+                'sucesso': False,
+                'mensagem': otp_msg,
+                'otp': otp_info,
+            }), 400
 
     return jsonify({
         'sucesso': True,
         'mensagem': mensagem,
         'colaborador': payload,
+        'exigir_otp': exigir_otp,
+        'redirect': url_for('inscricao.pagina_ativar_inscricao') if exigir_otp else None,
+        'otp': otp_info,
+    }), 200
+
+
+@inscricao_bp.route('/api/inscricao/validar-otp', methods=['POST'])
+def validar_otp_inscricao():
+    cracha = session.get('inscricao_cracha')
+    if not cracha:
+        return jsonify({'sucesso': False, 'mensagem': 'Sessão expirada. Faça a identificação novamente.'}), 401
+
+    dados = request.get_json(silent=True) or request.form or {}
+    codigo = str(dados.get('codigo_completo') or dados.get('codigo') or '').strip()
+
+    ok, msg, info = validar_otp(int(cracha), codigo)
+    if not ok:
+        status_http = 429 if info.get('bloqueado') else 400
+        return jsonify({'sucesso': False, 'mensagem': msg, 'otp': info}), status_http
+
+    session['inscricao_otp_verificado'] = True
+    session['inscricao_otp_cracha'] = int(cracha)
+    if info.get('email_destino'):
+        session['inscricao_email'] = info['email_destino']
+    if info.get('telefone_destino'):
+        session['inscricao_telefone'] = info['telefone_destino']
+
+    return jsonify({
+        'sucesso': True,
+        'mensagem': msg,
+        'redirect': url_for('inscricao.pagina_inscricao') + '?continuar=1',
+    }), 200
+
+
+@inscricao_bp.route('/api/inscricao/reenviar-otp', methods=['POST'])
+def reenviar_otp_inscricao():
+    cracha = session.get('inscricao_cracha')
+    email = session.get('inscricao_email', '')
+    telefone = session.get('inscricao_telefone', '')
+    nome = session.get('inscricao_nome') or f'Colaborador {cracha}'
+
+    if not cracha or not email:
+        return jsonify({'sucesso': False, 'mensagem': 'Sessão expirada. Faça a identificação novamente.'}), 401
+
+    link_ativacao = request.host_url.rstrip('/') + url_for('inscricao.pagina_ativar_inscricao')
+    ok, msg, info = gerar_e_enviar_otp(
+        cracha=int(cracha),
+        nome=nome,
+        email=email,
+        telefone=telefone,
+        link_ativacao=link_ativacao,
+        forcar_reenvio=True,
+    )
+    if not ok:
+        status_http = 429 if (info.get('bloqueado') or info.get('cooldown_segundos')) else 400
+        return jsonify({'sucesso': False, 'mensagem': msg, 'otp': info}), status_http
+
+    return jsonify({'sucesso': True, 'mensagem': msg, 'otp': info}), 200
+
+
+@inscricao_bp.route('/api/inscricao/corrigir-contato-otp', methods=['POST'])
+def corrigir_contato_otp_inscricao():
+    cracha = session.get('inscricao_cracha')
+    if not cracha:
+        return jsonify({'sucesso': False, 'mensagem': 'Sessão expirada. Faça a identificação novamente.'}), 401
+
+    chave_tentativas = f'inscricao_otp_correcoes_{cracha}'
+    tentativas = int(session.get(chave_tentativas, 0)) + 1
+    session[chave_tentativas] = tentativas
+    if tentativas > MAX_CORRECOES_CONTATO_OTP:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Limite de correções de contato atingido. Reinicie a identificação.',
+        }), 403
+
+    dados = request.get_json(silent=True) or request.form or {}
+    novo_email = (dados.get('novo_email') or '').strip().lower()
+    novo_telefone = (dados.get('novo_telefone') or session.get('inscricao_telefone') or '').strip()
+
+    if not novo_email or not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', novo_email):
+        return jsonify({'sucesso': False, 'mensagem': 'Informe um e-mail pessoal válido.'}), 400
+
+    nome = session.get('inscricao_nome') or f'Colaborador {cracha}'
+    link_ativacao = request.host_url.rstrip('/') + url_for('inscricao.pagina_ativar_inscricao')
+
+    ok, msg, info = gerar_e_enviar_otp(
+        cracha=int(cracha),
+        nome=nome,
+        email=novo_email,
+        telefone=novo_telefone,
+        link_ativacao=link_ativacao,
+        forcar_reenvio=False,
+    )
+    if not ok:
+        return jsonify({'sucesso': False, 'mensagem': msg, 'otp': info}), 400
+
+    session['inscricao_email'] = novo_email
+    if novo_telefone:
+        session['inscricao_telefone'] = novo_telefone
+    session.pop(chave_tentativas, None)
+
+    return jsonify({
+        'sucesso': True,
+        'mensagem': 'E-mail atualizado e novo código enviado!',
+        'otp': info,
     }), 200
 
 
@@ -144,6 +352,9 @@ def upload_documento():
     if not cracha:
         return jsonify({'sucesso': False, 'mensagem': 'Sessão expirada. Faça a identificação novamente.'}), 401
 
+    if not _otp_verificado_na_sessao(cracha):
+        return jsonify({'sucesso': False, 'mensagem': 'Confirme o código de ativação enviado por e-mail antes de enviar documentos.'}), 403
+
     if 'arquivo' not in request.files:
         return jsonify({'sucesso': False, 'mensagem': 'Nenhum arquivo enviado.'}), 400
 
@@ -187,6 +398,9 @@ def finalizar_inscricao():
     if not cracha:
         return jsonify({'sucesso': False, 'mensagem': 'Sessão expirada. Faça a identificação novamente.'}), 401
 
+    if not _otp_verificado_na_sessao(cracha):
+        return jsonify({'sucesso': False, 'mensagem': 'Confirme o código de ativação enviado por e-mail antes de finalizar.'}), 403
+
     dados = request.get_json(silent=True) or {}
     email = (dados.get('email') or '').strip()
     telefone = (dados.get('telefone') or '').strip()
@@ -224,6 +438,11 @@ def finalizar_inscricao():
 
         session.pop('inscricao_cracha', None)
         session.pop('inscricao_is_jovem', None)
+        session.pop('inscricao_nome', None)
+        session.pop('inscricao_email', None)
+        session.pop('inscricao_telefone', None)
+        session.pop('inscricao_otp_verificado', None)
+        session.pop('inscricao_otp_cracha', None)
 
         return jsonify({
             'sucesso': True,
