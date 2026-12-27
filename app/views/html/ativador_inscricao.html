@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Funfarme | Ativação da Inscrição</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/ativador_inscricao.css') }}">
+    <link rel="stylesheet" href="/views/css/ativador_inscricao.css">
 </head>
 <body>
     <main class="card-container">
         <div class="otp-hero">
-            <img src="{{ url_for('static', filename='img/Logo_funfarme.webp') }}" alt="Logo FUNFARME" class="otp-logo">
+            <img src="/views/img/Logo_funfarme.webp" alt="Logo FUNFARME" class="otp-logo">
             <div class="otp-hero-kicker">Kit Escolar • Confirmação de Acesso</div>
         </div>
 
@@ -51,6 +51,10 @@
                     <input type="text" class="otp-box box-3" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required aria-label="Terceiro dígito">
                     <input type="text" class="otp-box box-4" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required aria-label="Quarto dígito">
                 </div>
+
+                <button type="submit" id="btn-confirmar-otp" class="btn-result" style="background:#00569e;margin-bottom:14px;" disabled>
+                    Confirmar Código
+                </button>
 
                 <div class="timer-box" id="timer-box">
                     <span>O código expira em:</span>
@@ -107,6 +111,7 @@
     <script>
         const inputs = Array.from(document.querySelectorAll('.otp-box'));
         const hiddenInput = document.getElementById('codigo_completo');
+        const btnConfirmar = document.getElementById('btn-confirmar-otp');
         const inputState = document.getElementById('input-state');
         const verifyingState = document.getElementById('verifying-state');
         const resultState = document.getElementById('result-state');
@@ -116,17 +121,27 @@
 
         let tempoRestante = Number('{{ segundos_restantes_expiracao or 900 }}') || 900;
         let cooldownRestante = Number('{{ cooldown_segundos or 0 }}') || 0;
-        let bloqueadoInicial = ('{{ "true" if bloqueado else "false" }}' === 'true');
+        let bloqueadoInicial = '{{ "true" if bloqueado else "false" }}' === 'true';
         let verificando = false;
 
         const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
         const CROSS = 'M7 7l10 10M17 7L7 17';
+
+        function atualizarEstadoBotaoConfirmar() {
+            const codigo = obterCodigoDigitado();
+            hiddenInput.value = codigo;
+            const pronto = codigo.length === 4 && !bloqueadoInicial && tempoRestante > 0 && !verificando;
+            btnConfirmar.disabled = !pronto;
+            btnConfirmar.style.opacity = pronto ? '1' : '0.55';
+            btnConfirmar.style.cursor = pronto ? 'pointer' : 'not-allowed';
+        }
 
         function atualizarTimer() {
             if (tempoRestante <= 0) {
                 timerCountEl.textContent = '00:00';
                 timerBoxEl.innerHTML = "<strong style='color:#dc2626;'>Código expirado. Clique em Reenviar código.</strong>";
                 inputs.forEach(i => { i.disabled = true; });
+                atualizarEstadoBotaoConfirmar();
                 return;
             }
             const min = String(Math.floor(tempoRestante / 60)).padStart(2, '0');
@@ -160,18 +175,19 @@
             return inputs.map(i => i.value).join('');
         }
 
-        function aplicarCodigoEmCaixas(texto) {
+        function aplicarCodigoEmCaixas(texto, focarBotao = false) {
             const digitos = String(texto || '').replace(/\D/g, '').slice(0, 4).split('');
             if (!digitos.length) return;
             inputs.forEach((inp, idx) => {
                 inp.value = digitos[idx] || '';
                 inp.classList.toggle('filled', Boolean(inp.value));
             });
-            hiddenInput.value = obterCodigoDigitado();
-            const proximo = inputs[Math.min(digitos.length, 3)];
-            if (proximo) proximo.focus();
-            if (digitos.length === 4 && !verificando) {
-                setTimeout(iniciarVerificacao, 180);
+            atualizarEstadoBotaoConfirmar();
+            if (digitos.length === 4 && focarBotao && !btnConfirmar.disabled) {
+                btnConfirmar.focus();
+            } else {
+                const proximo = inputs[Math.min(digitos.length, 3)];
+                if (proximo) proximo.focus();
             }
         }
 
@@ -179,13 +195,13 @@
             input.addEventListener('paste', (e) => {
                 e.preventDefault();
                 const colado = (e.clipboardData || window.clipboardData).getData('text');
-                aplicarCodigoEmCaixas(colado);
+                aplicarCodigoEmCaixas(colado, true);
             });
 
             input.addEventListener('input', () => {
                 const limpo = input.value.replace(/\D/g, '').slice(0, 4);
                 if (limpo.length > 1) {
-                    aplicarCodigoEmCaixas(limpo);
+                    aplicarCodigoEmCaixas(limpo, true);
                     return;
                 }
                 input.value = limpo;
@@ -193,9 +209,9 @@
                 if (input.value && idx < inputs.length - 1) {
                     inputs[idx + 1].focus();
                 }
-                hiddenInput.value = obterCodigoDigitado();
-                if (hiddenInput.value.length === 4 && !verificando) {
-                    setTimeout(iniciarVerificacao, 180);
+                atualizarEstadoBotaoConfirmar();
+                if (hiddenInput.value.length === 4 && !btnConfirmar.disabled) {
+                    btnConfirmar.focus();
                 }
             });
 
@@ -209,15 +225,29 @@
                         input.value = '';
                         input.classList.remove('filled');
                     }
-                    hiddenInput.value = obterCodigoDigitado();
+                    atualizarEstadoBotaoConfirmar();
                 }
             });
         });
 
+        // Preenche automaticamente via link do e-mail (?codigo=XXXX) e limpa a URL
+        (function preencherViaUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const codigoUrl = params.get('codigo');
+            if (!codigoUrl) return;
+            window.history.replaceState({}, document.title, window.location.pathname);
+            if (!bloqueadoInicial && tempoRestante > 0) {
+                aplicarCodigoEmCaixas(codigoUrl, true);
+            }
+        })();
+
+        atualizarEstadoBotaoConfirmar();
+
         async function iniciarVerificacao() {
             const codigo = obterCodigoDigitado();
-            if (codigo.length !== 4 || verificando) return;
+            if (codigo.length !== 4 || verificando || bloqueadoInicial || tempoRestante <= 0) return;
             verificando = true;
+            atualizarEstadoBotaoConfirmar();
 
             document.querySelectorAll('.orbit-box').forEach((box, i) => {
                 box.textContent = codigo[i] || '';
@@ -259,9 +289,9 @@
 
         function reiniciar() {
             inputs.forEach(i => { i.value = ''; i.disabled = false; i.classList.remove('filled'); });
-            hiddenInput.value = '';
             resultState.classList.add('hidden');
             inputState.classList.remove('hidden');
+            atualizarEstadoBotaoConfirmar();
             inputs[0].focus();
         }
 
@@ -274,7 +304,7 @@
                     tempoRestante = 900;
                     cooldownRestante = (data.otp && data.otp.cooldown_segundos) || 60;
                     inputs.forEach(i => { i.value = ''; i.disabled = false; i.classList.remove('filled'); });
-                    hiddenInput.value = '';
+                    atualizarEstadoBotaoConfirmar();
                     inputs[0].focus();
                 } else {
                     alert(data.mensagem || 'Não foi possível reenviar o código.');

@@ -56,12 +56,16 @@ def _enviar_email_otp(email_destino: str, nome: str, codigo_otp: str, link_ativa
     primeiro_nome = (nome or 'Colaborador').strip().split()[0]
     assunto = f'Código de ativação: {codigo_otp} — Kit Escolar Funfarme'
 
+    base_link = (link_ativacao or '/inscricao/ativar').strip()
+    separador = '&' if '?' in base_link else '?'
+    link_com_codigo = f'{base_link}{separador}codigo={codigo_otp}'
+
     corpo_texto = (
         f'Olá, {primeiro_nome}!\n\n'
         f'Seu código de ativação para o Portal de Inscrição do Kit Escolar Funfarme é:\n'
         f'{codigo_otp}\n\n'
         f'Ele expira em {OTP_EXPIRACAO_MINUTOS} minutos.\n'
-        f'Acesse para informar o código: {link_ativacao}\n'
+        f'Acesse já com o código preenchido: {link_com_codigo}\n'
     )
 
     html = f"""
@@ -78,15 +82,13 @@ def _enviar_email_otp(email_destino: str, nome: str, codigo_otp: str, link_ativa
                     Olá, <strong>{primeiro_nome}</strong>! Use o código abaixo para confirmar seu acesso e continuar a inscrição:
                 </p>
                 <div style="text-align:center;margin:20px 0;padding:18px 12px;background:#f0f9ff;border:2px dashed #0284c7;border-radius:12px;">
-                    <span style="font-family:'Courier New',monospace;font-size:36px;font-weight:800;letter-spacing:14px;color:#003a70;user-select:all;-webkit-user-select:all;">
-                        {codigo_otp}
-                    </span>
+                    <span style="display:inline-block;font-family:'Courier New',monospace;font-size:36px;font-weight:800;letter-spacing:14px;padding-left:14px;color:#003a70;user-select:all;-webkit-user-select:all;">{codigo_otp}</span>
                 </div>
                 <p style="margin:0 0 20px 0;font-size:13px;color:#64748b;text-align:center;">
-                    Válido por <strong>{OTP_EXPIRACAO_MINUTOS} minutos</strong>. Toque e segure no código acima para copiar, se necessário.
+                    Válido por <strong>{OTP_EXPIRACAO_MINUTOS} minutos</strong>. Dê um duplo clique (ou toque e segure) no código acima para copiar.
                 </p>
                 <div style="text-align:center;">
-                    <a href="{link_ativacao}" style="display:inline-block;background:#00569e;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:14px;">
+                    <a href="{link_com_codigo}" style="display:inline-block;background:#00569e;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:14px;">
                         Abrir Tela de Ativação
                     </a>
                 </div>
