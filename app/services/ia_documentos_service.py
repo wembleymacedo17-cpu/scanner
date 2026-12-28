@@ -499,24 +499,57 @@ def mensagem_erro_tecnico_ia(mensagem: str) -> bool:
 
 # ==================== EXECUÇÃO COM FALLBACK ====================
 
+BACKOFF_PROGRESSIVO = (2, 4, 8)
+
+
+def _emitir_status(on_status, etapa: str, mensagem: str, **extras) -> None:
+    if not callable(on_status):
+        return
+    payload = {'etapa': etapa, 'mensagem': mensagem}
+    payload.update(extras)
+    try:
+        on_status(payload)
+    except Exception:
+        pass
+
+
 def executar_gemini_com_fallback(
     contents_data: list,
     config_schema: types.GenerateContentConfig,
     titulo_doc: str = 'documento',
-    tentativas_por_modelo: int = 2,
+    tentativas_por_modelo: int = 3,
     modelos: list[str] | None = None,
+    on_status=None,
 ) -> tuple[dict | None, str | None]:
     try:
         client = _obter_cliente_gemini()
     except Exception as e:
         logger.error('Erro ao inicializar cliente Gemini: %s', e)
-        return None, 'Serviço de validação indisponível (GEMINI_API_KEY não configurada).'
+        msg = 'Serviço de validação indisponível (GEMINI_API_KEY não configurada).'
+        _emitir_status(on_status, 'erro', msg, doc=titulo_doc, erro_tecnico=True)
+        return None, msg
 
     lista_modelos = modelos or MODELOS_GEMINI_PADRAO
 
     for index_modelo, modelo in enumerate(lista_modelos, start=1):
         for tentativa in range(1, tentativas_por_modelo + 1):
-            logger.info('Analisando %s no modelo %s (tentativa %s/%s)', titulo_doc, modelo, tentativa, tentativas_por_modelo)
+            logger.info(
+                'Analisando %s no modelo %s (tentativa %s/%s)',
+                titulo_doc,
+                modelo,
+                tentativa,
+                tentativas_por_modelo,
+            )
+            _emitir_status(
+                on_status,
+                'analisando',
+                f'Analisando {titulo_doc} com IA (tentativa {tentativa}/{tentativas_por_modelo})...',
+                doc=titulo_doc,
+                modelo=modelo,
+                tentativa=tentativa,
+                total_tentativas=tentativas_por_modelo,
+                eh_fallback=index_modelo > 1,
+            )
             try:
                 response = client.models.generate_content(
                     model=modelo,
@@ -527,12 +560,34 @@ def executar_gemini_com_fallback(
                     raise ValueError('Resposta vazia retornada pelo modelo de IA.')
 
                 dados_json = json.loads(response.text.strip())
+                _emitir_status(
+                    on_status,
+                    'doc_ok',
+                    f'{titulo_doc} lido com sucesso.',
+                    doc=titulo_doc,
+                    modelo=modelo,
+                )
                 return dados_json, None
 
             except json.JSONDecodeError:
-                logger.warning('JSON inválido retornado por %s na tentativa %s para %s.', modelo, tentativa, titulo_doc)
+                logger.warning(
+                    'JSON inválido retornado por %s na tentativa %s para %s.',
+                    modelo,
+                    tentativa,
+                    titulo_doc,
+                )
                 if tentativa < tentativas_por_modelo:
-                    time.sleep(2)
+                    espera = BACKOFF_PROGRESSIVO[min(tentativa - 1, len(BACKOFF_PROGRESSIVO) - 1)]
+                    _emitir_status(
+                        on_status,
+                        'retry',
+                        f'Resposta inesperada em {titulo_doc}. Aguardando {espera}s para tentar novamente...',
+                        doc=titulo_doc,
+                        modelo=modelo,
+                        tentativa=tentativa,
+                        espera=espera,
+                    )
+                    time.sleep(espera)
                     continue
                 break
 
@@ -541,14 +596,37 @@ def executar_gemini_com_fallback(
                 logger.warning('Erro no modelo %s (%s): %s', modelo, titulo_doc, e)
                 tem_retry = any(cod in erro_str for cod in ERROS_RETRY)
                 if tem_retry and tentativa < tentativas_por_modelo:
-                    time.sleep(3 * tentativa)
+                    espera = BACKOFF_PROGRESSIVO[min(tentativa - 1, len(BACKOFF_PROGRESSIVO) - 1)]
+                    _emitir_status(
+                        on_status,
+                        'retry',
+                        f'A IA está ocupada no momento. Aguardando {espera}s antes de tentar {titulo_doc} novamente...',
+                        doc=titulo_doc,
+                        modelo=modelo,
+                        tentativa=tentativa,
+                        espera=espera,
+                    )
+                    time.sleep(espera)
                     continue
                 if index_modelo < len(lista_modelos):
-                    logger.info('Alternando %s para modelo reserva %s.', titulo_doc, lista_modelos[index_modelo])
-                    time.sleep(1.5)
+                    proximo = lista_modelos[index_modelo]
+                    espera_fallback = BACKOFF_PROGRESSIVO[0]
+                    logger.info('Alternando %s para modelo reserva %s.', titulo_doc, proximo)
+                    _emitir_status(
+                        on_status,
+                        'fallback',
+                        f'Ativando fallback para outro motor de IA em {espera_fallback}s...',
+                        doc=titulo_doc,
+                        modelo_anterior=modelo,
+                        modelo_novo=proximo,
+                        espera=espera_fallback,
+                    )
+                    time.sleep(espera_fallback)
                 break
 
-    return None, 'Todos os serviços de IA estão com alta demanda momentânea. Por favor, tente novamente em alguns instantes.'
+    msg_final = 'Todos os serviços de IA estão com alta demanda momentânea. Por favor, tente novamente em alguns instantes.'
+    _emitir_status(on_status, 'erro', msg_final, doc=titulo_doc, erro_tecnico=True)
+    return None, msg_final
 
 
 # ==================== FUNÇÕES DE ANÁLISE ====================
@@ -559,8 +637,7 @@ def _montar_parts(arquivos: list[tuple[bytes, str]], prompt: str) -> list:
     return parts
 
 
-def analisa_identidade(arquivos: list[tuple[bytes, str]]) -> tuple[dict | None, str | None]:
-    """Analisa Certidão de Nascimento ou RG/CIN (suporta 1 arquivo ou [frente, verso])."""
+def analisa_identidade(arquivos: list[tuple[bytes, str]], on_status=None) -> tuple[dict | None, str | None]:
     if not arquivos:
         return None, 'Nenhum arquivo de identidade enviado.'
     hoje_str = date.today().strftime('%d/%m/%Y')
@@ -574,6 +651,7 @@ def analisa_identidade(arquivos: list[tuple[bytes, str]]) -> tuple[dict | None, 
         _montar_parts(arquivos, prompt),
         generation_config_certidao,
         titulo_doc='Documento de Identidade',
+        on_status=on_status,
     )
 
 
@@ -582,6 +660,7 @@ def analisa_declaracao_escolar(
     mime_type: str,
     ciclo_ano: int | None = None,
     ano_escolar_referencia: int | None = None,
+    on_status=None,
 ) -> tuple[dict | None, str | None]:
     hoje_str = date.today().strftime('%d/%m/%Y')
     anos_str = ', '.join(str(a) for a in sorted(_anos_escolares_aceitos(ciclo_ano, ano_escolar_referencia)))
@@ -593,58 +672,65 @@ def analisa_declaracao_escolar(
     return executar_gemini_com_fallback(
         _montar_parts([(file_bytes, mime_type)], prompt),
         generation_config_declaracao_escolar,
-        titulo_doc='Comprovante Escolar/Acadêmico',
+        titulo_doc='Comprovante Escolar',
+        on_status=on_status,
     )
 
 
-def analisa_uniao_estavel(file_bytes: bytes, mime_type: str) -> tuple[dict | None, str | None]:
+def analisa_uniao_estavel(file_bytes: bytes, mime_type: str, on_status=None) -> tuple[dict | None, str | None]:
     return executar_gemini_com_fallback(
         _montar_parts([(file_bytes, mime_type)], 'Analise esta declaração de união estável e extraia os dados conforme as regras.'),
         generation_config_uniao_estavel,
         titulo_doc='União Estável',
+        on_status=on_status,
     )
 
 
-def analisa_guarda_adocao(file_bytes: bytes, mime_type: str) -> tuple[dict | None, str | None]:
+def analisa_guarda_adocao(file_bytes: bytes, mime_type: str, on_status=None) -> tuple[dict | None, str | None]:
     hoje_str = date.today().strftime('%d/%m/%Y')
     return executar_gemini_com_fallback(
         _montar_parts([(file_bytes, mime_type)], f'Data de referência hoje: {hoje_str}. Analise este documento judicial de guarda para fins de adoção.'),
         generation_config_guarda_adocao,
         titulo_doc='Guarda para Adoção',
+        on_status=on_status,
     )
 
 
-def analisa_certidao_averbacao(file_bytes: bytes, mime_type: str) -> tuple[dict | None, str | None]:
+def analisa_certidao_averbacao(file_bytes: bytes, mime_type: str, on_status=None) -> tuple[dict | None, str | None]:
     return executar_gemini_com_fallback(
         _montar_parts([(file_bytes, mime_type)], 'Analise esta certidão de nascimento com averbação de adoção.'),
         generation_config_adocao_averbacao,
         titulo_doc='Certidão com Averbação',
+        on_status=on_status,
     )
 
 
-def analisa_guarda_judicial(file_bytes: bytes, mime_type: str) -> tuple[dict | None, str | None]:
+def analisa_guarda_judicial(file_bytes: bytes, mime_type: str, on_status=None) -> tuple[dict | None, str | None]:
     hoje_str = date.today().strftime('%d/%m/%Y')
     return executar_gemini_com_fallback(
         _montar_parts([(file_bytes, mime_type)], f'Data de referência hoje: {hoje_str}. Analise este termo ou certidão de guarda judicial.'),
         generation_config_guarda_judicial,
         titulo_doc='Guarda Judicial',
+        on_status=on_status,
     )
 
 
-def analisa_tutela_judicial(file_bytes: bytes, mime_type: str) -> tuple[dict | None, str | None]:
+def analisa_tutela_judicial(file_bytes: bytes, mime_type: str, on_status=None) -> tuple[dict | None, str | None]:
     hoje_str = date.today().strftime('%d/%m/%Y')
     return executar_gemini_com_fallback(
         _montar_parts([(file_bytes, mime_type)], f'Data de referência hoje: {hoje_str}. Analise este termo de tutela judicial.'),
         generation_config_tutela_judicial,
         titulo_doc='Tutela Judicial',
+        on_status=on_status,
     )
 
 
-def analisa_doc_complementar(file_bytes: bytes, mime_type: str) -> tuple[dict | None, str | None]:
+def analisa_doc_complementar(file_bytes: bytes, mime_type: str, on_status=None) -> tuple[dict | None, str | None]:
     return executar_gemini_com_fallback(
         _montar_parts([(file_bytes, mime_type)], 'Analise esta certidão de casamento ou divórcio e extraia os nomes.'),
         generation_config_doc_complementar,
         titulo_doc='Documento Complementar',
+        on_status=on_status,
     )
 
 
