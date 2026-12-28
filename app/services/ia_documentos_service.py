@@ -4,12 +4,18 @@ import os
 import re
 import time
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 from google import genai
 from google.genai import types
 
 logger = logging.getLogger(__name__)
+
+MODELOS_GEMINI_FALLBACK_FIXOS = [
+    'gemini-3.1-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+]
 
 # ==================== CONFIGURAÇÃO DE MODELOS ====================
 
@@ -46,6 +52,89 @@ def _obter_cliente_gemini() -> genai.Client:
         )
     return _cliente_gemini  
 
+def obter_modelos_gemini_ativos() -> list[str]:
+    try:
+        from app.models.inscricao_models import ConfiguracaoModeloIA
+
+        cfg = ConfiguracaoModeloIA.query.filter_by(id=1).first()
+        if cfg and isinstance(cfg.modelos_ordem, list):
+            limpos = [str(m).strip() for m in cfg.modelos_ordem if str(m).strip()]
+            if limpos:
+                return limpos
+    except Exception:
+        pass
+    return list(MODELOS_GEMINI_PADRAO or MODELOS_GEMINI_FALLBACK_FIXOS)
+
+
+def _registrar_telemetria_ia(
+    modelo: str,
+    titulo_doc: str,
+    status: str,
+    latencia_ms: int,
+    tentativa: int = 1,
+    eh_fallback: bool = False,
+    erro_resumo: str | None = None,
+) -> None:
+    try:
+        from app.models.models import db
+        from app.models.inscricao_models import LogTelemetriaIA
+
+        registro = LogTelemetriaIA(
+            modelo=(modelo or '')[:80],
+            titulo_doc=(titulo_doc or 'documento')[:80],
+            status=(status or 'ERRO')[:20],
+            latencia_ms=max(0, int(latencia_ms or 0)),
+            tentativa=max(1, int(tentativa or 1)),
+            eh_fallback=bool(eh_fallback),
+            erro_resumo=(str(erro_resumo)[:250] if erro_resumo else None),
+            criado_em=datetime.now(timezone.utc),
+        )
+        db.session.add(registro)
+        db.session.commit()
+    except Exception:
+        try:
+            from app.models.models import db
+            db.session.rollback()
+        except Exception:
+            pass
+
+
+def testar_modelos_ia_ao_vivo(modelos: list[str] | None = None) -> list[dict]:
+    client = _obter_cliente_gemini()
+    lista = modelos or obter_modelos_gemini_ativos()
+    resultados = []
+
+    for modelo in lista:
+        inicio = time.monotonic()
+        try:
+            resp = client.models.generate_content(
+                model=modelo,
+                contents=['Responda apenas: OK'],
+                config=types.GenerateContentConfig(temperature=0),
+            )
+            latencia_ms = int((time.monotonic() - inicio) * 1000)
+            texto = (resp.text or '').strip()[:40]
+            _registrar_telemetria_ia(modelo, 'Teste Ao Vivo', 'SUCESSO', latencia_ms, 1, False)
+            resultados.append({
+                'modelo': modelo,
+                'ok': True,
+                'latencia_ms': latencia_ms,
+                'resposta': texto or 'OK',
+                'erro': None,
+            })
+        except Exception as exc:
+            latencia_ms = int((time.monotonic() - inicio) * 1000)
+            erro_str = str(exc)[:180]
+            _registrar_telemetria_ia(modelo, 'Teste Ao Vivo', 'ERRO', latencia_ms, 1, False, erro_str)
+            resultados.append({
+                'modelo': modelo,
+                'ok': False,
+                'latencia_ms': latencia_ms,
+                'resposta': None,
+                'erro': erro_str,
+            })
+
+    return resultados
 
 def _anos_escolares_aceitos(ciclo_ano: int | None = None, ano_escolar_referencia: int | None = None) -> set[int]:
     """
@@ -560,9 +649,10 @@ def executar_gemini_com_fallback(
         _emitir_status(on_status, 'erro', msg, doc=titulo_doc, erro_tecnico=True)
         return None, msg
 
-    lista_modelos = modelos or MODELOS_GEMINI_PADRAO
+    lista_modelos = modelos or obter_modelos_gemini_ativos()
 
     for index_modelo, modelo in enumerate(lista_modelos, start=1):
+        eh_fallback = index_modelo > 1
         for tentativa in range(1, tentativas_por_modelo + 1):
             logger.info(
                 'Analisando %s no modelo %s (tentativa %s/%s)',
@@ -579,18 +669,21 @@ def executar_gemini_com_fallback(
                 modelo=modelo,
                 tentativa=tentativa,
                 total_tentativas=tentativas_por_modelo,
-                eh_fallback=index_modelo > 1,
+                eh_fallback=eh_fallback,
             )
+            inicio = time.monotonic()
             try:
                 response = client.models.generate_content(
                     model=modelo,
                     contents=contents_data,
                     config=config_schema,
                 )
+                latencia_ms = int((time.monotonic() - inicio) * 1000)
                 if not response.text:
                     raise ValueError('Resposta vazia retornada pelo modelo de IA.')
 
                 dados_json = json.loads(response.text.strip())
+                _registrar_telemetria_ia(modelo, titulo_doc, 'SUCESSO', latencia_ms, tentativa, eh_fallback)
                 _emitir_status(
                     on_status,
                     'doc_ok',
@@ -601,6 +694,8 @@ def executar_gemini_com_fallback(
                 return dados_json, None
 
             except json.JSONDecodeError:
+                latencia_ms = int((time.monotonic() - inicio) * 1000)
+                _registrar_telemetria_ia(modelo, titulo_doc, 'RETRY', latencia_ms, tentativa, eh_fallback, 'JSON inválido')
                 logger.warning(
                     'JSON inválido retornado por %s na tentativa %s para %s.',
                     modelo,
@@ -623,9 +718,12 @@ def executar_gemini_com_fallback(
                 break
 
             except Exception as e:
+                latencia_ms = int((time.monotonic() - inicio) * 1000)
                 erro_str = str(e).lower()
-                logger.warning('Erro no modelo %s (%s): %s', modelo, titulo_doc, e)
                 tem_retry = any(cod in erro_str for cod in ERROS_RETRY)
+                status_tel = 'RETRY' if (tem_retry and tentativa < tentativas_por_modelo) else ('FALLBACK' if index_modelo < len(lista_modelos) else 'ERRO')
+                _registrar_telemetria_ia(modelo, titulo_doc, status_tel, latencia_ms, tentativa, eh_fallback, str(e))
+                logger.warning('Erro no modelo %s (%s): %s', modelo, titulo_doc, e)
                 if tem_retry and tentativa < tentativas_por_modelo:
                     espera = BACKOFF_PROGRESSIVO[min(tentativa - 1, len(BACKOFF_PROGRESSIVO) - 1)]
                     _emitir_status(
