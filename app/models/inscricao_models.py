@@ -319,3 +319,47 @@ class TentativaValidacaoIA(db.Model):
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+class ConfiguracaoModeloIA(db.Model):
+    __tablename__ = 'configuracoes_modelos_ia'
+
+    id = db.Column(db.Integer, primary_key=True, default=1)
+    modelos_ordem = db.Column(db.JSON, nullable=False, default=lambda: [
+        'gemini-3.1-flash-lite',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash-lite',
+    ])
+    atualizado_por = db.Column(db.String(255), nullable=True)
+    atualizado_em = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'modelos_ordem': list(self.modelos_ordem or []),
+            'atualizado_por': self.atualizado_por or '',
+            'atualizado_em': self.atualizado_em.isoformat() if self.atualizado_em else None,
+        }
+
+
+class LogTelemetriaIA(db.Model):
+    __tablename__ = 'logs_telemetria_ia'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    modelo = db.Column(db.String(80), nullable=False, index=True)
+    titulo_doc = db.Column(db.String(80), nullable=False)
+    status = db.Column(db.String(20), nullable=False, index=True)
+    latencia_ms = db.Column(db.Integer, nullable=False, default=0)
+    tentativa = db.Column(db.Integer, nullable=False, default=1)
+    eh_fallback = db.Column(db.Boolean, nullable=False, default=False)
+    erro_resumo = db.Column(db.String(255), nullable=True)
+    criado_em = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+        index=True,
+    )    

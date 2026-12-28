@@ -6,180 +6,39 @@
     <title>Configuração Global do Sistema — Kit Escolar</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/config_campanha.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/configuracoes_globais.css') }}">
-    <style>
-        .cfg-hub-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 28px;
-            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
-            margin-bottom: 20px;
-        }
-
-        .cfg-hub-header {
-            margin-bottom: 22px;
-        }
-
-        .cfg-hub-header h1 {
-            font-size: 1.35rem;
-            font-weight: 800;
-            color: #0f172a;
-            margin: 0 0 6px 0;
-        }
-
-        .cfg-hub-header p {
-            font-size: 0.9rem;
-            color: #64748b;
-            margin: 0;
-        }
-
-        .cfg-hub-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 18px;
-        }
-
-        .cfg-option-card {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            text-align: left;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 22px;
-            cursor: pointer;
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
-            font-family: inherit;
-        }
-
-        .cfg-option-card:hover {
-            background: #ffffff;
-            border-color: #cbd5e1;
-            transform: translateY(-2px);
-            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
-        }
-
-        .cfg-option-card:focus-visible {
-            outline: 2px solid #0284c7;
-            outline-offset: 2px;
-        }
-
-        .cfg-option-icon {
-            width: 44px;
-            height: 44px;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 16px;
-        }
-
-        .cfg-option-icon.is-blue {
-            background: #eff6ff;
-            color: #2563eb;
-        }
-
-        .cfg-option-icon.is-emerald {
-            background: #ecfdf5;
-            color: #059669;
-        }
-
-        .cfg-option-title {
-            font-size: 1.05rem;
-            font-weight: 800;
-            color: #0f172a;
-            margin: 0 0 8px 0;
-        }
-
-        .cfg-option-desc {
-            font-size: 0.85rem;
-            line-height: 1.5;
-            color: #64748b;
-            margin: 0 0 18px 0;
-            flex: 1;
-        }
-
-        .cfg-option-cta {
-            font-size: 0.86rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .cfg-option-cta.is-blue {
-            color: #2563eb;
-        }
-
-        .cfg-option-cta.is-emerald {
-            color: #059669;
-        }
-
-        .cfg-subview-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-bottom: 14px;
-        }
-
-        .cfg-btn-hub-back {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: #ffffff;
-            color: #0f172a;
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
-            padding: 9px 14px;
-            font-size: 0.86rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background 0.16s ease, border-color 0.16s ease;
-        }
-
-        .cfg-btn-hub-back:hover {
-            background: #f1f5f9;
-            border-color: #94a3b8;
-        }
-
-        .cfg-btn-hub-back:focus-visible {
-            outline: 2px solid #0284c7;
-            outline-offset: 2px;
-        }
-
-        .cfg-subview-title {
-            font-size: 1rem;
-            font-weight: 800;
-            color: #334155;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-    </style>
 </head>
 <body>
     <div id="cfg-toast-container" class="cfg-toast-container" aria-live="polite" aria-atomic="true"></div>
 
-    <div class="cfg-container">
+    <div
+        class="cfg-container"
+        id="cfg-root"
+        data-perm-editais="{{ '1' if permissoes_hubs.editais else '0' }}"
+        data-perm-bolsas="{{ '1' if permissoes_hubs.bolsas else '0' }}"
+        data-perm-ia="{{ '1' if permissoes_hubs.ia_modelos else '0' }}"
+    >
         <header class="cfg-header">
             <div>
                 <h1>Configuração Global do Sistema</h1>
-                <p>Gerencie editais ativos, regras da campanha e catálogo de imagens das bolsas no Amazon S3</p>
+                <p>Gerencie editais ativos, regras da campanha, catálogo de imagens das bolsas e modelos de IA conforme as permissões do seu perfil</p>
             </div>
-            <a href="/estoque" class="cfg-btn-back">← Voltar para Estoque</a>
+            <a href="/estoque" class="cfg-btn-back">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Voltar para Estoque</span>
+            </a>
         </header>
 
         <section id="cfg-hub-view" class="cfg-hub-card" aria-label="Menu de Configuração Global">
             <div class="cfg-hub-header">
-                <h1>Configuração Global do Sistema</h1>
+                <h2>Módulos Disponíveis</h2>
                 <p>Selecione o módulo que deseja gerenciar abaixo.</p>
             </div>
 
             <div class="cfg-hub-grid">
+                {% if permissoes_hubs.editais %}
                 <button type="button" class="cfg-option-card" onclick="abrirSecaoConfig('editais')">
                     <span class="cfg-option-icon is-blue" aria-hidden="true">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -193,7 +52,9 @@
                     <span class="cfg-option-desc">Selecione o edital ativo, crie novos ciclos, exporte a planilha de pré-compra e controle as chaves globais (Inscrições, Modo Estoque e Validação IA).</span>
                     <span class="cfg-option-cta is-blue">Gerenciar editais e regras <span aria-hidden="true">→</span></span>
                 </button>
+                {% endif %}
 
+                {% if permissoes_hubs.bolsas %}
                 <button type="button" class="cfg-option-card" onclick="abrirSecaoConfig('bolsas')">
                     <span class="cfg-option-icon is-emerald" aria-hidden="true">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -206,6 +67,29 @@
                     <span class="cfg-option-desc">Adicione, renomeie ou remova modelos por escolaridade e faça o upload das fotos salvas no S3 para o edital <strong id="lbl-edital-hub">---</strong>.</span>
                     <span class="cfg-option-cta is-emerald">Gerenciar imagens das bolsas <span aria-hidden="true">→</span></span>
                 </button>
+                {% endif %}
+
+                {% if permissoes_hubs.ia_modelos %}
+                <button type="button" class="cfg-option-card" onclick="abrirSecaoConfig('ia')">
+                    <span class="cfg-option-icon is-violet" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                            <rect x="9" y="9" width="6" height="6"></rect>
+                            <line x1="9" y1="1" x2="9" y2="4"></line>
+                            <line x1="15" y1="1" x2="15" y2="4"></line>
+                            <line x1="9" y1="20" x2="9" y2="23"></line>
+                            <line x1="15" y1="20" x2="15" y2="23"></line>
+                            <line x1="20" y1="9" x2="23" y2="9"></line>
+                            <line x1="20" y1="14" x2="23" y2="14"></line>
+                            <line x1="1" y1="9" x2="4" y2="9"></line>
+                            <line x1="1" y1="14" x2="4" y2="14"></line>
+                        </svg>
+                    </span>
+                    <span class="cfg-option-title">Modelos de IA &amp; Desempenho</span>
+                    <span class="cfg-option-desc">Defina a ordem de fallback dos motores Gemini, acompanhe latência e taxa de sucesso (últimos 7 dias) e execute testes ao vivo.</span>
+                    <span class="cfg-option-cta is-violet">Gerenciar modelos de IA <span aria-hidden="true">→</span></span>
+                </button>
+                {% endif %}
             </div>
         </section>
 
@@ -214,6 +98,7 @@
             <span id="cfg-subview-label" class="cfg-subview-title"></span>
         </div>
 
+        {% if permissoes_hubs.editais %}
         <section id="cfg-secao-editais" class="campanha-bar hidden" aria-label="Painel da Campanha e Edital">
             <div class="campanha-bar-left">
                 <div class="campanha-edital-group">
@@ -263,7 +148,9 @@
                 </div>
             </div>
         </section>
+        {% endif %}
 
+        {% if permissoes_hubs.bolsas %}
         <section id="cfg-secao-bolsas" class="cfg-section-card hidden">
             <div class="cfg-section-head">
                 <div>
@@ -274,14 +161,71 @@
 
             <div class="cfg-toolbar-row">
                 <div class="cfg-tabs" id="cfg-tabs-escolaridade"></div>
-                <button type="button" class="cfg-btn-add-kit" onclick="abrirModalAdicionarBolsa()">
-                    + Adicionar Bolsa
-                </button>
+                <button type="button" class="cfg-btn-add-kit" onclick="abrirModalAdicionarBolsa()">+ Adicionar Bolsa</button>
             </div>
             <div class="cfg-kits-grid" id="cfg-kits-grid"></div>
         </section>
+        {% endif %}
+
+        {% if permissoes_hubs.ia_modelos %}
+        <section id="cfg-secao-ia" class="cfg-section-card hidden">
+            <div class="cfg-section-head">
+                <div>
+                    <h2>Modelos de IA &amp; Desempenho</h2>
+                    <p>A validação tenta os modelos na ordem abaixo (fallback automático). Última alteração: <strong id="ia-cfg-meta">—</strong></p>
+                </div>
+                <div class="cfg-ia-head-actions">
+                    <button type="button" class="cfg-btn-cancel" onclick="restaurarPadraoModelosIa()">Restaurar Padrão</button>
+                    <button type="button" id="btn-testar-modelos-ia" class="cfg-btn-secondary-dark" onclick="testarModelosIaAoVivo()">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        <span>Testar Modelos Agora</span>
+                    </button>
+                    <button type="button" id="btn-salvar-modelos-ia" class="cfg-btn-primary" onclick="salvarOrdemModelosIa()">Salvar Ordem</button>
+                </div>
+            </div>
+
+            <div class="cfg-ia-add-row">
+                <input type="text" id="input-novo-modelo-ia" class="cfg-modal-input cfg-ia-input" placeholder="Adicionar modelo Gemini (ex: gemini-2.5-flash)">
+                <button type="button" class="cfg-btn-add-kit" onclick="adicionarModeloIa()">+ Adicionar</button>
+            </div>
+
+            <div id="cfg-ia-lista-modelos" class="cfg-ia-list"></div>
+
+            <div id="cfg-ia-teste-resultado" class="cfg-ia-test-box hidden"></div>
+
+            <div class="cfg-ia-table-wrap">
+                <div class="cfg-ia-table-head">
+                    <h3>Telemetria de Desempenho (Últimos 7 dias • Horário de Brasília)</h3>
+                    <button type="button" class="cfg-btn-cancel" onclick="carregarModelosIa()">Atualizar Métricas</button>
+                </div>
+                <div class="cfg-ia-table-scroll">
+                    <table class="cfg-ia-table">
+                        <thead>
+                            <tr>
+                                <th>Modelo</th>
+                                <th>Chamadas</th>
+                                <th>Sucessos</th>
+                                <th>Retries</th>
+                                <th>Fallbacks</th>
+                                <th>Erros</th>
+                                <th>Taxa Sucesso</th>
+                                <th>Latência Média</th>
+                                <th>Último Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-telemetria-ia">
+                            <tr><td colspan="9" class="cfg-ia-empty">Carregando métricas...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        {% endif %}
     </div>
 
+    {% if permissoes_hubs.editais %}
     <div id="modal-novo-edital" class="campanha-modal-overlay hidden" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-novo-edital')">
         <div class="campanha-modal-card">
             <h3>Criar Novo Edital</h3>
@@ -320,7 +264,9 @@
             </form>
         </div>
     </div>
+    {% endif %}
 
+    {% if permissoes_hubs.bolsas %}
     <div id="modal-adicionar-bolsa" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-add-bolsa" onclick="fecharModalPorBackdrop(event, 'modal-adicionar-bolsa')">
         <div class="cfg-modal-card">
             <h3 id="titulo-modal-add-bolsa">Adicionar Nova Bolsa</h3>
@@ -371,36 +317,59 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
     <script>
+        const cfgRoot = document.getElementById("cfg-root");
+        const PERMS = {
+            editais: cfgRoot.dataset.permEditais === "1",
+            bolsas: cfgRoot.dataset.permBolsas === "1",
+            ia: cfgRoot.dataset.permIa === "1"
+        };
+
         let configAtual = null;
         let catalogoAtual = {};
         let escolaridadeAtiva = "Educação Infantil";
         let bolsaEmEdicao = "";
         let bolsaParaRemover = "";
+        let modelosIaOrdem = [];
+        let modelosIaPadrao = ['gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 
         function abrirSecaoConfig(secao) {
-            const hub = document.getElementById("cfg-hub-view");
-            const subBar = document.getElementById("cfg-subview-bar");
-            const subLabel = document.getElementById("cfg-subview-label");
+            if (secao === "editais" && !PERMS.editais) return;
+            if (secao === "bolsas" && !PERMS.bolsas) return;
+            if (secao === "ia" && !PERMS.ia) return;
+
+            document.getElementById("cfg-hub-view").classList.add("hidden");
+            document.getElementById("cfg-subview-bar").classList.remove("hidden");
+
             const secEditais = document.getElementById("cfg-secao-editais");
             const secBolsas = document.getElementById("cfg-secao-bolsas");
+            const secIa = document.getElementById("cfg-secao-ia");
 
-            hub.classList.add("hidden");
-            subBar.classList.remove("hidden");
-            secEditais.classList.toggle("hidden", secao !== "editais");
-            secBolsas.classList.toggle("hidden", secao !== "bolsas");
+            if (secEditais) secEditais.classList.toggle("hidden", secao !== "editais");
+            if (secBolsas) secBolsas.classList.toggle("hidden", secao !== "bolsas");
+            if (secIa) secIa.classList.toggle("hidden", secao !== "ia");
 
-            subLabel.textContent = secao === "editais"
-                ? "Editais & Regras da Campanha"
-                : "Catálogo e Imagens das Bolsas";
+            const titulos = {
+                editais: "Editais & Regras da Campanha",
+                bolsas: "Catálogo e Imagens das Bolsas",
+                ia: "Modelos de IA & Desempenho"
+            };
+            document.getElementById("cfg-subview-label").textContent = titulos[secao] || "";
+
+            if (secao === "ia") {
+                carregarModelosIa();
+            }
         }
 
         function voltarAoHubConfig() {
             document.getElementById("cfg-hub-view").classList.remove("hidden");
             document.getElementById("cfg-subview-bar").classList.add("hidden");
-            document.getElementById("cfg-secao-editais").classList.add("hidden");
-            document.getElementById("cfg-secao-bolsas").classList.add("hidden");
+            ["cfg-secao-editais", "cfg-secao-bolsas", "cfg-secao-ia"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add("hidden");
+            });
         }
 
         function escaparHtml(valor) {
@@ -420,18 +389,8 @@
             const container = document.getElementById("cfg-toast-container");
             if (!container) return;
 
-            const icones = {
-                success: "✓",
-                error: "!",
-                warn: "!",
-                info: "i"
-            };
-            const titulosPadrao = {
-                success: "Salvo",
-                error: "Atenção",
-                warn: "Aviso",
-                info: "Informação"
-            };
+            const icones = { success: "✓", error: "!", warn: "!", info: "i" };
+            const titulosPadrao = { success: "Salvo", error: "Atenção", warn: "Aviso", info: "Informação" };
 
             const toast = document.createElement("div");
             toast.className = `cfg-toast ${tipo}`;
@@ -452,9 +411,7 @@
 
             toast.querySelector(".cfg-toast-close").addEventListener("click", remover);
             container.appendChild(toast);
-
-            const tempo = tipo === "error" ? 5500 : 3800;
-            setTimeout(remover, tempo);
+            setTimeout(remover, tipo === "error" ? 5500 : 3800);
         }
 
         function abrirModal(id) {
@@ -514,8 +471,15 @@
         }
 
         document.addEventListener("DOMContentLoaded", async () => {
-            await carregarConfig();
-            await carregarCatalogoImagens();
+            if (PERMS.editais) {
+                await carregarConfig();
+            }
+            if (PERMS.bolsas) {
+                await carregarCatalogoImagens();
+            }
+            if (PERMS.ia && !PERMS.editais && !PERMS.bolsas) {
+                abrirSecaoConfig("ia");
+            }
         });
 
         async function carregarConfig() {
@@ -535,6 +499,7 @@
 
         function renderizarBarra(config, editais) {
             const sel = document.getElementById("select-edital-ativo");
+            if (!sel) return;
             sel.innerHTML = "";
             editais.forEach(ed => {
                 const opt = document.createElement("option");
@@ -544,7 +509,8 @@
                 sel.appendChild(opt);
             });
 
-            document.getElementById("lbl-edital-fotos").textContent = config.campanha_atual;
+            const lblFotos = document.getElementById("lbl-edital-fotos");
+            if (lblFotos) lblFotos.textContent = config.campanha_atual;
             const lblHub = document.getElementById("lbl-edital-hub");
             if (lblHub) lblHub.textContent = config.campanha_atual;
 
@@ -600,7 +566,7 @@
                 if (data.sucesso) {
                     mostrarToast(data.mensagem, "success");
                     renderizarBarra(data.config, data.editais || []);
-                    await carregarCatalogoImagens();
+                    if (PERMS.bolsas) await carregarCatalogoImagens();
                 } else {
                     mostrarToast(data.mensagem || "Erro ao trocar edital.", "error");
                 }
@@ -644,7 +610,7 @@
                     fecharModalNovoEdital();
                     mostrarToast(data.mensagem, "success");
                     renderizarBarra(data.config, data.editais || []);
-                    await carregarCatalogoImagens();
+                    if (PERMS.bolsas) await carregarCatalogoImagens();
                 } else {
                     mostrarToast(data.mensagem || "Erro ao criar edital.", "error");
                 }
@@ -664,6 +630,11 @@
                     mostrarToast(data.mensagem || "Erro ao carregar catálogo de kits.", "error");
                     return;
                 }
+                const lblFotos = document.getElementById("lbl-edital-fotos");
+                if (lblFotos && data.codigo_edital) lblFotos.textContent = data.codigo_edital;
+                const lblHub = document.getElementById("lbl-edital-hub");
+                if (lblHub && data.codigo_edital) lblHub.textContent = data.codigo_edital;
+
                 catalogoAtual = data.catalogo || {};
                 const chaves = Object.keys(catalogoAtual);
                 if (chaves.length > 0 && !catalogoAtual[escolaridadeAtiva]) {
@@ -678,6 +649,7 @@
 
         function renderizarTabs() {
             const container = document.getElementById("cfg-tabs-escolaridade");
+            if (!container) return;
             const chaves = Object.keys(catalogoAtual);
             container.innerHTML = chaves.map(esc => `
                 <button type="button" class="cfg-tab-btn ${esc === escolaridadeAtiva ? 'active' : ''}" onclick="selecionarEscolaridade('${escaparJsAttr(esc)}')">
@@ -694,6 +666,7 @@
 
         function renderizarGridKits() {
             const grid = document.getElementById("cfg-kits-grid");
+            if (!grid) return;
             const itens = catalogoAtual[escolaridadeAtiva] || [];
 
             grid.innerHTML = itens.map(item => {
@@ -720,8 +693,20 @@
                         <div class="kit-card-meta-row">
                             <span class="kit-card-nome" title="${escaparHtml(item.codigo_kit)}">${escaparHtml(item.codigo_kit)}</span>
                             <div class="kit-card-actions">
-                                <button type="button" class="kit-icon-btn" title="Editar nome" aria-label="Editar nome de ${escaparHtml(item.codigo_kit)}" onclick="abrirModalRenomearBolsa('${safeNome}')">✏️</button>
-                                <button type="button" class="kit-icon-btn kit-icon-btn-danger" title="Remover bolsa" aria-label="Remover ${escaparHtml(item.codigo_kit)}" onclick="abrirModalRemoverBolsa('${safeNome}')">🗑️</button>
+                                <button type="button" class="kit-icon-btn" title="Editar nome" aria-label="Editar nome de ${escaparHtml(item.codigo_kit)}" onclick="abrirModalRenomearBolsa('${safeNome}')">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M12 20h9"></path>
+                                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                                    </svg>
+                                </button>
+                                <button type="button" class="kit-icon-btn kit-icon-btn-danger" title="Remover bolsa" aria-label="Remover ${escaparHtml(item.codigo_kit)}" onclick="abrirModalRemoverBolsa('${safeNome}')">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                                        <path d="M10 11v6"></path>
+                                        <path d="M14 11v6"></path>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                         <label class="kit-upload-label" id="lbl-${safeId}">
@@ -898,6 +883,187 @@
                 lbl.classList.remove("uploading");
                 inputEl.value = "";
             }
+        }
+
+        async function carregarModelosIa() {
+            try {
+                const res = await fetch('/api/campanha/ia-modelos', { cache: 'no-store' });
+                const data = await parseJsonSeguro(res);
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao carregar modelos de IA.", "error");
+                    return;
+                }
+                modelosIaOrdem = [...(data.modelos_ordem || [])];
+                modelosIaPadrao = [...(data.modelos_padrao || modelosIaPadrao)];
+                document.getElementById("ia-cfg-meta").textContent =
+                    `${data.atualizado_por || 'sistema'} (${data.atualizado_em || '—'})`;
+
+                renderizarListaModelosIa();
+                renderizarTelemetriaIa(data.desempenho || []);
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao carregar modelos de IA.", "error");
+            }
+        }
+
+        function renderizarListaModelosIa() {
+            const lista = document.getElementById("cfg-ia-lista-modelos");
+            if (!lista) return;
+
+            if (modelosIaOrdem.length === 0) {
+                lista.innerHTML = `<div class="cfg-ia-empty">Nenhum modelo configurado.</div>`;
+                return;
+            }
+
+            lista.innerHTML = modelosIaOrdem.map((modelo, idx) => `
+                <div class="cfg-ia-item">
+                    <div class="cfg-ia-item-left">
+                        <span class="cfg-ia-rank">${idx + 1}º</span>
+                        <div>
+                            <strong>${escaparHtml(modelo)}</strong>
+                            <span>${idx === 0 ? 'Motor principal' : `Fallback ${idx}`}</span>
+                        </div>
+                    </div>
+                    <div class="cfg-ia-item-actions">
+                        <button type="button" class="kit-icon-btn" title="Subir prioridade" ${idx === 0 ? 'disabled' : ''} onclick="moverModeloIa(${idx}, -1)">↑</button>
+                        <button type="button" class="kit-icon-btn" title="Descer prioridade" ${idx === modelosIaOrdem.length - 1 ? 'disabled' : ''} onclick="moverModeloIa(${idx}, 1)">↓</button>
+                        <button type="button" class="kit-icon-btn kit-icon-btn-danger" title="Remover modelo" onclick="removerModeloIa(${idx})">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function moverModeloIa(idx, delta) {
+            const novoIdx = idx + delta;
+            if (novoIdx < 0 || novoIdx >= modelosIaOrdem.length) return;
+            const [item] = modelosIaOrdem.splice(idx, 1);
+            modelosIaOrdem.splice(novoIdx, 0, item);
+            renderizarListaModelosIa();
+        }
+
+        function adicionarModeloIa() {
+            const input = document.getElementById("input-novo-modelo-ia");
+            const nome = (input.value || "").trim();
+            if (!nome) return;
+            if (modelosIaOrdem.includes(nome)) {
+                mostrarToast("Este modelo já está na lista.", "warn");
+                return;
+            }
+            modelosIaOrdem.push(nome);
+            input.value = "";
+            renderizarListaModelosIa();
+        }
+
+        function removerModeloIa(idx) {
+            if (modelosIaOrdem.length <= 1) {
+                mostrarToast("Mantenha pelo menos 1 modelo ativo na lista.", "warn");
+                return;
+            }
+            modelosIaOrdem.splice(idx, 1);
+            renderizarListaModelosIa();
+        }
+
+        function restaurarPadraoModelosIa() {
+            modelosIaOrdem = [...modelosIaPadrao];
+            renderizarListaModelosIa();
+            mostrarToast("Ordem padrão restaurada. Clique em 'Salvar Ordem' para confirmar.", "info");
+        }
+
+        async function salvarOrdemModelosIa() {
+            const btn = document.getElementById("btn-salvar-modelos-ia");
+            btn.disabled = true;
+            btn.textContent = "Salvando...";
+
+            try {
+                const res = await fetch('/api/campanha/ia-modelos', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ modelos_ordem: modelosIaOrdem }),
+                });
+                const data = await parseJsonSeguro(res);
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao salvar ordem dos modelos.", "error");
+                    return;
+                }
+                mostrarToast(data.mensagem, "success");
+                await carregarModelosIa();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao salvar modelos.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Salvar Ordem";
+            }
+        }
+
+        async function testarModelosIaAoVivo() {
+            const btn = document.getElementById("btn-testar-modelos-ia");
+            const box = document.getElementById("cfg-ia-teste-resultado");
+            const htmlPadrao = btn.innerHTML;
+            btn.disabled = true;
+            btn.textContent = "Testando...";
+            box.classList.remove("hidden");
+            box.innerHTML = `<div class="cfg-ia-empty">Executando ping ao vivo nos modelos configurados...</div>`;
+
+            try {
+                const res = await fetch('/api/campanha/ia-modelos/testar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ modelos_ordem: modelosIaOrdem }),
+                });
+                const data = await parseJsonSeguro(res);
+                if (!res.ok || !data.sucesso) {
+                    box.innerHTML = `<div class="cfg-ia-test-err">${escaparHtml(data.mensagem || "Falha no teste.")}</div>`;
+                    return;
+                }
+                box.innerHTML = (data.resultados || []).map(r => `
+                    <div class="cfg-ia-test-row ${r.ok ? 'is-ok' : 'is-err'}">
+                        <strong>${escaparHtml(r.modelo)}</strong>
+                        <span>${r.ok ? `ONLINE • ${r.latencia_ms} ms` : `ERRO • ${escaparHtml(r.erro || 'Falha')} (${r.latencia_ms} ms)`}</span>
+                    </div>
+                `).join("");
+                await carregarModelosIa();
+            } catch (err) {
+                box.innerHTML = `<div class="cfg-ia-test-err">${escaparHtml(err.message || "Erro de conexão.")}</div>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = htmlPadrao;
+            }
+        }
+
+        function renderizarTelemetriaIa(linhas) {
+            const tbody = document.getElementById("tbody-telemetria-ia");
+            if (!tbody) return;
+            if (!linhas || linhas.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="cfg-ia-empty">Nenhum dado de telemetria registrado nos últimos 7 dias.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = linhas.map(row => {
+                const badgeClass = row.ultimo_status === 'SUCESSO'
+                    ? 'is-ok'
+                    : (row.ultimo_status === 'RETRY' || row.ultimo_status === 'FALLBACK')
+                        ? 'is-warn'
+                        : row.ultimo_status === 'ERRO'
+                            ? 'is-err'
+                            : '';
+                return `
+                    <tr>
+                        <td><strong>${escaparHtml(row.modelo)}</strong></td>
+                        <td>${row.total_chamadas}</td>
+                        <td>${row.sucessos}</td>
+                        <td>${row.retries}</td>
+                        <td>${row.fallbacks}</td>
+                        <td>${row.erros}</td>
+                        <td>${row.taxa_sucesso_pct}%</td>
+                        <td>${row.latencia_media_ms} ms</td>
+                        <td><span class="cfg-ia-status-pill ${badgeClass}">${escaparHtml(row.ultimo_status)}</span></td>
+                    </tr>
+                `;
+            }).join("");
         }
     </script>
 </body>

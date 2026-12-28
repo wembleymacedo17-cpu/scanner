@@ -6,6 +6,17 @@ from io import StringIO
 from flask import Blueprint, Response, jsonify, render_template, request, session
 
 from app.models import InscricaoDependente, InscricaoJovemAprendiz
+
+from datetime import datetime, timedelta, timezone
+from app.models.models import db
+from app.models.inscricao_models import ConfiguracaoModeloIA, LogTelemetriaIA
+from app.services.acesso_service import requer_permissao, tem_permissao
+from app.services.ia_documentos_service import (
+    MODELOS_GEMINI_FALLBACK_FIXOS,
+    obter_modelos_gemini_ativos,
+    testar_modelos_ia_ao_vivo,
+)
+
 from app.services.campanha_config_service import (
     ativar_edital,
     atualizar_configuracao_campanha,
@@ -14,6 +25,9 @@ from app.services.campanha_config_service import (
     obter_configuracao_campanha,
     obter_resumo_pre_virada,
 )
+
+
+
 from app.services.s3_docs_service import (
     EXTENSOES_IMAGEM_KIT,
     carregar_catalogo_edital,
@@ -42,11 +56,166 @@ def _nome_usuario_logado() -> str:
     return session.get('usuario_nome') or session.get('usuario_email') or 'admin'
 
 
+def _permissoes_hubs_config() -> dict:
+    return {
+        'editais': tem_permissao('config.editais'),
+        'bolsas': tem_permissao('config.bolsas'),
+        'ia_modelos': tem_permissao('config.ia_modelos'),
+    }
+
+
+def _formatar_dt_brasilia_cfg(dt: datetime | None) -> str:
+    if not dt:
+        return ''
+    dt_utc = dt.astimezone(timezone.utc).replace(tzinfo=None) if dt.tzinfo else dt
+    return (dt_utc - timedelta(hours=3)).strftime('%d/%m/%Y %H:%M:%S')
+
+
 @config_campanha_bp.route('/configuracoes', methods=['GET'])
 def pagina_configuracoes_globais():
-    if not _usuario_eh_admin():
+    if not session.get('usuario_id'):
         return render_template('login.html'), 403
-    return render_template('configuracoes_globais.html')
+    hubs = _permissoes_hubs_config()
+    if not any(hubs.values()):
+        return render_template('login.html'), 403
+    return render_template('configuracoes_globais.html', permissoes_hubs=hubs)
+
+
+@config_campanha_bp.route('/api/campanha/ia-modelos', methods=['GET'])
+@requer_permissao('config.ia_modelos', api=True)
+def get_ia_modelos_config():
+    cfg = ConfiguracaoModeloIA.query.filter_by(id=1).first()
+    modelos_ativos = obter_modelos_gemini_ativos()
+
+    limite = datetime.now(timezone.utc) - timedelta(days=7)
+    logs = LogTelemetriaIA.query.filter(LogTelemetriaIA.criado_em >= limite).order_by(LogTelemetriaIA.criado_em.desc()).all()
+
+    mapa_stats = {}
+    for mod in modelos_ativos:
+        mapa_stats[mod] = {
+            'modelo': mod,
+            'total_chamadas': 0,
+            'sucessos': 0,
+            'retries': 0,
+            'fallbacks': 0,
+            'erros': 0,
+            'soma_latencia_ms': 0,
+            'ultimo_status': None,
+            'ultima_chamada': None,
+        }
+
+    for log in logs:
+        st = mapa_stats.setdefault(log.modelo, {
+            'modelo': log.modelo,
+            'total_chamadas': 0,
+            'sucessos': 0,
+            'retries': 0,
+            'fallbacks': 0,
+            'erros': 0,
+            'soma_latencia_ms': 0,
+            'ultimo_status': None,
+            'ultima_chamada': None,
+        })
+        st['total_chamadas'] += 1
+        st['soma_latencia_ms'] += int(log.latencia_ms or 0)
+        if log.status == 'SUCESSO':
+            st['sucessos'] += 1
+        elif log.status == 'RETRY':
+            st['retries'] += 1
+        elif log.status == 'FALLBACK':
+            st['fallbacks'] += 1
+        else:
+            st['erros'] += 1
+        if st['ultimo_status'] is None:
+            st['ultimo_status'] = log.status
+            st['ultima_chamada'] = _formatar_dt_brasilia_cfg(log.criado_em)
+
+    desempenho = []
+    for info in mapa_stats.values():
+        total = info['total_chamadas']
+        taxa_sucesso = round((info['sucessos'] / total) * 100, 1) if total > 0 else 0.0
+        latencia_media = int(round(info['soma_latencia_ms'] / total)) if total > 0 else 0
+        desempenho.append({
+            'modelo': info['modelo'],
+            'total_chamadas': total,
+            'sucessos': info['sucessos'],
+            'retries': info['retries'],
+            'fallbacks': info['fallbacks'],
+            'erros': info['erros'],
+            'taxa_sucesso_pct': taxa_sucesso,
+            'latencia_media_ms': latencia_media,
+            'ultimo_status': info['ultimo_status'] or 'SEM DADOS',
+            'ultima_chamada': info['ultima_chamada'] or '—',
+        })
+
+    return jsonify({
+        'sucesso': True,
+        'modelos_ordem': modelos_ativos,
+        'modelos_padrao': list(MODELOS_GEMINI_FALLBACK_FIXOS),
+        'atualizado_por': cfg.atualizado_por if cfg else 'padrão (.env)',
+        'atualizado_em': _formatar_dt_brasilia_cfg(cfg.atualizado_em) if cfg else '—',
+        'desempenho': desempenho,
+    }), 200
+
+
+@config_campanha_bp.route('/api/campanha/ia-modelos', methods=['PUT'])
+@requer_permissao('config.ia_modelos', api=True)
+def put_ia_modelos_config():
+    dados = request.get_json(silent=True) or {}
+    bruto = dados.get('modelos_ordem') or []
+    if not isinstance(bruto, list):
+        return jsonify({'sucesso': False, 'mensagem': 'Informe uma lista válida de modelos.'}), 400
+
+    modelos_limpos = []
+    vistos = set()
+    for item in bruto:
+        nome = str(item or '').strip()
+        if not nome or nome in vistos:
+            continue
+        vistos.add(nome)
+        modelos_limpos.append(nome[:80])
+
+    if not modelos_limpos:
+        return jsonify({'sucesso': False, 'mensagem': 'Mantenha pelo menos 1 modelo ativo na lista.'}), 400
+
+    cfg = ConfiguracaoModeloIA.query.filter_by(id=1).first()
+    if cfg is None:
+        cfg = ConfiguracaoModeloIA(
+            id=1,
+            modelos_ordem=modelos_limpos,
+            atualizado_por=_nome_usuario_logado(),
+            atualizado_em=datetime.now(timezone.utc),
+        )
+        db.session.add(cfg)
+    else:
+        cfg.modelos_ordem = modelos_limpos
+        cfg.atualizado_por = _nome_usuario_logado()
+        cfg.atualizado_em = datetime.now(timezone.utc)
+
+    db.session.commit()
+    return jsonify({
+        'sucesso': True,
+        'mensagem': 'Ordem de modelos de IA atualizada com sucesso!',
+        'modelos_ordem': modelos_limpos,
+        'atualizado_por': cfg.atualizado_por,
+        'atualizado_em': _formatar_dt_brasilia_cfg(cfg.atualizado_em),
+    }), 200
+
+
+@config_campanha_bp.route('/api/campanha/ia-modelos/testar', methods=['POST'])
+@requer_permissao('config.ia_modelos', api=True)
+def post_testar_ia_modelos():
+    dados = request.get_json(silent=True) or {}
+    modelos = dados.get('modelos_ordem')
+    if isinstance(modelos, list):
+        modelos = [str(m).strip() for m in modelos if str(m).strip()]
+    else:
+        modelos = None
+    try:
+        resultados = testar_modelos_ia_ao_vivo(modelos)
+        return jsonify({'sucesso': True, 'resultados': resultados}), 200
+    except Exception as exc:
+        return jsonify({'sucesso': False, 'mensagem': f'Erro ao testar modelos: {exc}'}), 500
 
 
 @config_campanha_bp.route('/api/campanha/config', methods=['GET'])

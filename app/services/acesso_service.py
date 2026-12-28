@@ -80,9 +80,19 @@ CATALOGO_PERMISSOES = [
                 'descricao': 'Gerenciar usuários, perfis personalizados e convites por hash.',
             },
             {
-                'codigo': 'config.global',
-                'nome': 'Configuração Global',
-                'descricao': 'Gerenciar editais, chaves da campanha e fotos dos kits no S3.',
+                'codigo': 'config.editais',
+                'nome': 'Config. Global — Editais & Regras',
+                'descricao': 'Gerenciar editais ativos, chaves da campanha e exportação de pré-compra.',
+            },
+            {
+                'codigo': 'config.bolsas',
+                'nome': 'Config. Global — Catálogo e Bolsas',
+                'descricao': 'Gerenciar modelos de bolsas por escolaridade e fotos no Amazon S3.',
+            },
+            {
+                'codigo': 'config.ia_modelos',
+                'nome': 'Config. Global — Modelos de IA',
+                'descricao': 'Gerenciar ordem de fallback dos modelos Gemini, telemetria e testes ao vivo.',
             },
         ],
     },
@@ -101,7 +111,9 @@ PERMISSOES_ADMIN_LEGADO = {
     'estoque.gerenciar',
     'revisao_rh.acessar',
     'acessos.gerenciar',
-    'config.global',
+    'config.editais',
+    'config.bolsas',
+    'config.ia_modelos',
 }
 
 
