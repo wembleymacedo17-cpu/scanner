@@ -156,7 +156,6 @@ class InscricaoDependente(db.Model):
     def to_dict(self):
         return {
             'id_inscricao': self.id_inscricao,
-            'tipo_publico': 'Dependente',
             'id_edital': self.id_edital,
             'id_colaborador': self.id_colaborador,
             'ciclo_ano': self.ciclo_ano,
@@ -229,12 +228,12 @@ class InscricaoJovemAprendiz(db.Model):
     def to_dict(self):
         return {
             'id_inscricao': self.id_inscricao,
-            'tipo_publico': 'Jovem Aprendiz',
             'id_edital': self.id_edital,
             'id_colaborador': self.id_colaborador,
             'ciclo_ano': self.ciclo_ano,
             'campanha': self.campanha,
             'nome_jovem': self.nome_jovem,
+            'cpf': self.cpf,
             'data_nascimento': self.data_nascimento.isoformat() if self.data_nascimento else None,
             'genero': self.genero,
             'escolaridade': self.escolaridade,
@@ -254,6 +253,23 @@ class InscricaoJovemAprendiz(db.Model):
             'revisado_por': self.revisado_por,
             'revisado_em': self.revisado_em.isoformat() if self.revisado_em else None,
         }
+
+
+class ValidacaoOtpInscricao(db.Model):
+    __tablename__ = 'validacoes_otp_inscricao'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    cracha = db.Column(db.Integer, nullable=False, index=True)
+    email_destino = db.Column(db.String(255), nullable=False)
+    telefone_destino = db.Column(db.String(50), nullable=True)
+    codigo_hash = db.Column(db.String(255), nullable=False)
+    canal_envio = db.Column(db.String(30), nullable=False, default='EMAIL')
+    verificado = db.Column(db.Boolean, nullable=False, default=False)
+    tentativas_erradas = db.Column(db.Integer, nullable=False, default=0)
+    bloqueio_ate = db.Column(db.DateTime, nullable=True)
+    expira_em = db.Column(db.DateTime, nullable=False)
+    ultimo_envio_em = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 
 class LogAuditoriaInscricao(db.Model):
@@ -278,41 +294,28 @@ class LogAuditoriaInscricao(db.Model):
             'criado_em': self.criado_em.isoformat() if self.criado_em else None,
         }
 
-class ValidacaoOtpInscricao(db.Model):
-    __tablename__ = 'validacoes_otp_inscricao'
+
+class TentativaValidacaoIA(db.Model):
+    __tablename__ = 'tentativas_validacao_ia'
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            'cracha',
+            'fluxo',
+            'nome_slug',
+            name='uq_tentativa_ia_colab_fluxo_nome',
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     cracha = db.Column(db.Integer, nullable=False, index=True)
-    email_destino = db.Column(db.String(255), nullable=False)
-    telefone_destino = db.Column(db.String(50), nullable=True)
-    codigo_hash = db.Column(db.String(255), nullable=False)
-    canal_envio = db.Column(db.String(30), nullable=False, default='EMAIL')
-    verificado = db.Column(db.Boolean, nullable=False, default=False)
-    tentativas_erradas = db.Column(db.Integer, nullable=False, default=0)
-    bloqueio_ate = db.Column(db.DateTime, nullable=True)
-    expira_em = db.Column(db.DateTime, nullable=False)
-    ultimo_envio_em = db.Column(
+    fluxo = db.Column(db.String(40), nullable=False)
+    nome_slug = db.Column(db.String(60), nullable=False)
+    ultima_mensagem = db.Column(db.Text, nullable=False)
+    tentativas = db.Column(db.Integer, nullable=False, default=1)
+    atualizado_em = db.Column(
         db.DateTime,
         default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
-    criado_em = db.Column(
-        db.DateTime,
-        default=lambda: datetime.now(timezone.utc),
-        nullable=False,
-    )
-
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'cracha': self.cracha,
-            'email_destino': self.email_destino,
-            'telefone_destino': self.telefone_destino,
-            'canal_envio': self.canal_envio,
-            'verificado': self.verificado,
-            'tentativas_erradas': self.tentativas_erradas,
-            'bloqueio_ate': self.bloqueio_ate.isoformat() if self.bloqueio_ate else None,
-            'expira_em': self.expira_em.isoformat() if self.expira_em else None,
-            'ultimo_envio_em': self.ultimo_envio_em.isoformat() if self.ultimo_envio_em else None,
-            'criado_em': self.criado_em.isoformat() if self.criado_em else None,
-        }    
