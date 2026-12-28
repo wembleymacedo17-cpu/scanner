@@ -1869,11 +1869,12 @@
                 if (done) break;
                 buffer += decoder.decode(value, { stream: true });
 
-                const blocos = buffer.split("\n\n");
+                const blocos = buffer.split(/\r?\n\r?\n/);
                 buffer = blocos.pop() || "";
 
                 for (const bloco of blocos) {
-                    const linhas = bloco.split("\n");
+                    if (!bloco || bloco.trim().startsWith(":")) continue;
+                    const linhas = bloco.split(/\r?\n/);
                     let evento = "message";
                     let dadosRaw = "";
                     for (const linha of linhas) {
@@ -1959,6 +1960,8 @@
             );
 
             let ativouCooldown = false;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 110000);
 
             try {
                 const urlsDocumentosS3 = [];
@@ -1975,7 +1978,8 @@
 
                         const upRes = await fetch('/api/inscricao/upload-documento', {
                             method: 'POST',
-                            body: formData
+                            body: formData,
+                            signal: controller.signal
                         });
                         const upData = await parseJsonSeguro(upRes);
                         if (!upData.sucesso) {
@@ -2014,7 +2018,8 @@
                         genero: estado.beneficiarioEmEdicao.genero,
                         chaves_s3: chavesS3Map,
                         solicitar_revisao_rh: solicitarRevisaoRh
-                    })
+                    }),
+                    signal: controller.signal
                 });
 
                 const { httpStatus, payload: valData } = await lerStreamValidacaoIa(valRes);
@@ -2099,9 +2104,13 @@
                     abrirModalPosCarrinho(novoItem.nome_filho);
                 }
             } catch (err) {
-                finalizarModalRoboComErro(err.message || "Erro de conexão ao enviar documentos.", false, true);
-                mostrarAlerta(err.message || "Erro de conexão ao enviar documentos.", "error");
+                const msgErro = err && err.name === "AbortError"
+                    ? "A validação excedeu o tempo limite. Tente novamente em alguns instantes."
+                    : (err.message || "Erro de conexão ao enviar documentos.");
+                finalizarModalRoboComErro(msgErro, false, true);
+                mostrarAlerta(msgErro, "error");
             } finally {
+                clearTimeout(timeoutId);
                 if (!ativouCooldown) {
                     definirEstadoBotao(btn, false, "", textoOriginal);
                 }

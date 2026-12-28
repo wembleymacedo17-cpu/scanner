@@ -40,8 +40,11 @@ def _obter_cliente_gemini() -> genai.Client:
         api_key = os.getenv('GEMINI_API_KEY', '').strip()
         if not api_key:
             raise RuntimeError('GEMINI_API_KEY não configurada no ambiente (.env).')
-        _cliente_gemini = genai.Client(api_key=api_key)
-    return _cliente_gemini
+        _cliente_gemini = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=35_000),
+        )
+    return _cliente_gemini  
 
 
 def _anos_escolares_aceitos(ciclo_ano: int | None = None, ano_escolar_referencia: int | None = None) -> set[int]:

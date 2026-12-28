@@ -2038,3 +2038,16 @@ body:has(.insc-shell.is-login-view) {
 .btn-insc-warning:hover:not(:disabled) {
     background: #b45309;
 }
+
+.field-highlight-pulse {
+    animation: fieldPulseHighlight 0.9s ease-in-out 3;
+}
+
+@keyframes fieldPulseHighlight {
+    0%, 100% {
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+    }
+    50% {
+        box-shadow: 0 0 0 7px rgba(220, 38, 38, 0.42);
+    }
+}

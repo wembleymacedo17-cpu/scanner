@@ -620,44 +620,53 @@ def _registrar_falha_ia(cracha: int, fluxo: str, nome_dependente: str, mensagem:
     codigo_erro = _classificar_codigo_erro_ia(mensagem)
     cracha_int = int(cracha)
 
-    registro = TentativaValidacaoIA.query.filter_by(
-        cracha=cracha_int,
-        fluxo=fluxo_limpo,
-        nome_slug=nome_slug,
-    ).with_for_update().first()
-
-    if registro is None:
-        registro = TentativaValidacaoIA(
+    try:
+        registro = TentativaValidacaoIA.query.filter_by(
             cracha=cracha_int,
             fluxo=fluxo_limpo,
             nome_slug=nome_slug,
-            ultima_mensagem=codigo_erro,
-            tentativas=1,
-            atualizado_em=datetime.now(timezone.utc),
-        )
-        db.session.add(registro)
-        tentativas = 1
-    else:
-        if registro.ultima_mensagem == codigo_erro:
-            registro.tentativas = int(registro.tentativas or 0) + 1
-        else:
-            registro.ultima_mensagem = codigo_erro
-            registro.tentativas = 1
-        registro.atualizado_em = datetime.now(timezone.utc)
-        tentativas = registro.tentativas
+        ).first()
 
-    db.session.commit()
-    return tentativas, False, tentativas >= 2
+        if registro is None:
+            registro = TentativaValidacaoIA(
+                cracha=cracha_int,
+                fluxo=fluxo_limpo,
+                nome_slug=nome_slug,
+                ultima_mensagem=codigo_erro,
+                tentativas=1,
+                atualizado_em=datetime.now(timezone.utc),
+            )
+            db.session.add(registro)
+            tentativas = 1
+        else:
+            if registro.ultima_mensagem == codigo_erro:
+                registro.tentativas = int(registro.tentativas or 0) + 1
+            else:
+                registro.ultima_mensagem = codigo_erro
+                registro.tentativas = 1
+            registro.atualizado_em = datetime.now(timezone.utc)
+            tentativas = registro.tentativas
+
+        db.session.commit()
+        return tentativas, False, tentativas >= 2
+    except Exception:
+        db.session.rollback()
+        logger.exception('Erro ao registrar tentativa IA no banco.')
+        return 1, False, False
 
 
 def _limpar_falha_ia(cracha: int, fluxo: str, nome_dependente: str) -> None:
     fluxo_limpo, nome_slug = _normalizar_chave_tentativa(fluxo, nome_dependente)
-    TentativaValidacaoIA.query.filter_by(
-        cracha=int(cracha),
-        fluxo=fluxo_limpo,
-        nome_slug=nome_slug,
-    ).delete(synchronize_session=False)
-    db.session.commit()
+    try:
+        TentativaValidacaoIA.query.filter_by(
+            cracha=int(cracha),
+            fluxo=fluxo_limpo,
+            nome_slug=nome_slug,
+        ).delete(synchronize_session=False)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception('Erro ao limpar tentativa IA no banco.')
 
 
 def _carregar_doc_s3_do_colaborador(chaves_s3: dict, campo: str, cracha: int) -> tuple[bytes | None, str, str | None]:
@@ -736,6 +745,9 @@ def validar_dependente():
             'mensagem': 'Informe o nome completo e a data de nascimento válida antes de validar os documentos.',
         }), 400
 
+    ciclo_ano = config.ciclo_ano
+    ano_escolar_ref = config.ano_escolar_referencia
+
     def executar_pipeline(emitir):
         def responder_falha(mensagem: str, forcar_revisao_rh: bool = False):
             if forcar_revisao_rh:
@@ -784,8 +796,8 @@ def validar_dependente():
             dados_decl, err_ia = analisa_declaracao_escolar(
                 decl_bytes,
                 decl_mime,
-                ciclo_ano=config.ciclo_ano,
-                ano_escolar_referencia=config.ano_escolar_referencia,
+                ciclo_ano=ciclo_ano,
+                ano_escolar_referencia=ano_escolar_ref,
                 on_status=emitir,
             )
             if err_ia:
@@ -795,8 +807,8 @@ def validar_dependente():
             ok_decl, msg_decl = valida_declaracao_escolar(
                 dados_decl,
                 nome_referencia=nome_colaborador or nome_dependente,
-                ciclo_ano=config.ciclo_ano,
-                ano_escolar_referencia=config.ano_escolar_referencia,
+                ciclo_ano=ciclo_ano,
+                ano_escolar_referencia=ano_escolar_ref,
             )
             if not ok_decl:
                 return responder_falha(msg_decl)
@@ -952,8 +964,8 @@ def validar_dependente():
         dados_decl, err_decl_ia = analisa_declaracao_escolar(
             decl_bytes,
             decl_mime,
-            ciclo_ano=config.ciclo_ano,
-            ano_escolar_referencia=config.ano_escolar_referencia,
+            ciclo_ano=ciclo_ano,
+            ano_escolar_referencia=ano_escolar_ref,
             on_status=emitir,
         )
         if err_decl_ia:
@@ -963,8 +975,8 @@ def validar_dependente():
         ok_decl, msg_decl = valida_declaracao_escolar(
             dados_decl,
             nome_referencia=nome_ref,
-            ciclo_ano=config.ciclo_ano,
-            ano_escolar_referencia=config.ano_escolar_referencia,
+            ciclo_ano=ciclo_ano,
+            ano_escolar_referencia=ano_escolar_ref,
         )
         if not ok_decl:
             return responder_falha(msg_decl)
@@ -1006,13 +1018,35 @@ def validar_dependente():
                 },
             ))
         finally:
+            try:
+                db.session.remove()
+            except Exception:
+                pass
             fila_eventos.put(('fim', None))
 
     threading.Thread(target=worker, daemon=True).start()
 
     def gerar_sse():
+        inicio = time.monotonic()
+        timeout_total = 115.0
         while True:
-            tipo, conteudo = fila_eventos.get()
+            if (time.monotonic() - inicio) > timeout_total:
+                erro_timeout = {
+                    'http_status': 504,
+                    'payload': {
+                        'sucesso': False,
+                        'modo_ia': True,
+                        'erro_tecnico': True,
+                        'mensagem': 'A validação demorou mais que o esperado. Por favor, tente novamente em alguns instantes.',
+                    },
+                }
+                yield f"event: resultado\ndata: {json.dumps(erro_timeout, ensure_ascii=False)}\n\n"
+                break
+            try:
+                tipo, conteudo = fila_eventos.get(timeout=4.0)
+            except queue.Empty:
+                yield ': keepalive\n\n'
+                continue
             if tipo == 'fim':
                 break
             yield f"event: {tipo}\ndata: {json.dumps(conteudo, ensure_ascii=False)}\n\n"
