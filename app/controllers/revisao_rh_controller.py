@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
-import uuid
 
+import uuid
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, render_template, request, session
 from sqlalchemy import func
 
@@ -19,6 +19,17 @@ from app.services.email_service import enviar_email_detalhado
 from app.services.s3_docs_service import gerar_url_assinada_documento
 
 revisao_rh_bp = Blueprint('revisao_rh', __name__)
+
+
+def _formatar_dt_brasilia(dt: datetime | None, fmt: str = '%d/%m/%Y %H:%M') -> str:
+    if not dt:
+        return ''
+    if dt.tzinfo is not None:
+        dt_utc = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    else:
+        dt_utc = dt
+    dt_brasilia = dt_utc - timedelta(hours=3)
+    return dt_brasilia.strftime(fmt)
 
 
 def _agora_utc_naive() -> datetime:
@@ -237,9 +248,9 @@ def get_fila_revisao_rh():
             'email': getattr(d, 'email', '') or '',
             'telefone': getattr(d, 'telefone', '') or '',
             'campanha': d.campanha,
-            'criado_em': d.criado_em.strftime('%d/%m/%Y %H:%M') if d.criado_em else '',
+            'criado_em': _formatar_dt_brasilia(d.criado_em),
             'revisado_por': d.revisado_por or '',
-            'revisado_em': d.revisado_em.strftime('%d/%m/%Y %H:%M') if d.revisado_em else '',
+            'revisado_em': _formatar_dt_brasilia(d.revisado_em),
             'documentos': _montar_documentos_com_url(d.urls_documentos_s3),
         })
 
@@ -265,9 +276,9 @@ def get_fila_revisao_rh():
             'email': getattr(j, 'email', '') or '',
             'telefone': getattr(j, 'telefone', '') or '',
             'campanha': j.campanha,
-            'criado_em': j.criado_em.strftime('%d/%m/%Y %H:%M') if j.criado_em else '',
+            'criado_em': _formatar_dt_brasilia(j.criado_em),
             'revisado_por': j.revisado_por or '',
-            'revisado_em': j.revisado_em.strftime('%d/%m/%Y %H:%M') if j.revisado_em else '',
+            'revisado_em': _formatar_dt_brasilia(j.revisado_em),
             'documentos': _montar_documentos_com_url(j.urls_documentos_s3),
         })
 
@@ -439,4 +450,94 @@ def post_reprovar_revisao_rh():
         'sucesso': True,
         'mensagem': msg,
         'email_enviado': email_ok,
+    }), 200
+
+@revisao_rh_bp.route('/api/revisao-rh/metricas-edital', methods=['GET'])
+@requer_permissao('revisao_rh.acessar', api=True)
+def get_metricas_edital_rh():
+    config = obter_configuracao_campanha()
+    id_edital = request.args.get('id_edital', type=int) or config.id_edital_ativo
+
+    deps = db.session.query(
+        InscricaoDependente.id_colaborador,
+        InscricaoDependente.status_validacao,
+        InscricaoDependente.criado_em,
+    ).filter(
+        InscricaoDependente.id_edital == id_edital
+    ).all()
+
+    jovens = db.session.query(
+        InscricaoJovemAprendiz.id_colaborador,
+        InscricaoJovemAprendiz.status_validacao,
+        InscricaoJovemAprendiz.criado_em,
+    ).filter(
+        InscricaoJovemAprendiz.id_edital == id_edital
+    ).all()
+
+    contagem_status = {
+        'APROVADO_IA': 0,
+        'APROVADO_RH': 0,
+        'PENDENTE_RH': 0,
+        'REPROVADO_RH': 0,
+    }
+    contagem_por_dia_iso: dict[str, int] = {}
+    colaboradores_unicos: set[int] = set()
+
+    def _processar_linhas(linhas):
+        for cracha, status_val, criado_em in linhas:
+            if cracha is not None:
+                colaboradores_unicos.add(int(cracha))
+            st = (status_val or 'PENDENTE_RH').strip().upper()
+            contagem_status[st] = contagem_status.get(st, 0) + 1
+            if criado_em:
+                dt_utc = criado_em.astimezone(timezone.utc).replace(tzinfo=None) if criado_em.tzinfo else criado_em
+                dt_br = dt_utc - timedelta(hours=3)
+                chave_iso = dt_br.strftime('%Y-%m-%d')
+                contagem_por_dia_iso[chave_iso] = contagem_por_dia_iso.get(chave_iso, 0) + 1
+
+    _processar_linhas(deps)
+    _processar_linhas(jovens)
+
+    datas_ordenadas = sorted(contagem_por_dia_iso.keys())
+    labels_dias = [datetime.strptime(d, '%Y-%m-%d').strftime('%d/%m') for d in datas_ordenadas]
+    valores_dias = [contagem_por_dia_iso[d] for d in datas_ordenadas]
+
+    hoje_br_iso = (_agora_utc_naive() - timedelta(hours=3)).strftime('%Y-%m-%d')
+    inscricoes_hoje = contagem_por_dia_iso.get(hoje_br_iso, 0)
+
+    pico_dia_label = '—'
+    pico_dia_qtd = 0
+    if datas_ordenadas:
+        dia_pico_iso = max(datas_ordenadas, key=lambda d: contagem_por_dia_iso[d])
+        pico_dia_label = datetime.strptime(dia_pico_iso, '%Y-%m-%d').strftime('%d/%m/%Y')
+        pico_dia_qtd = contagem_por_dia_iso[dia_pico_iso]
+
+    total_inscricoes = len(deps) + len(jovens)
+    total_aprovadas = contagem_status['APROVADO_IA'] + contagem_status['APROVADO_RH']
+
+    return jsonify({
+        'sucesso': True,
+        'id_edital': id_edital,
+        'campanha_atual': config.campanha_atual,
+        'ciclo_ano': config.ciclo_ano,
+        'ano_escolar_referencia': config.ano_escolar_referencia,
+        'atualizado_em_brasilia': _formatar_dt_brasilia(_agora_utc_naive(), '%d/%m/%Y %H:%M:%S'),
+        'resumo': {
+            'total_inscricoes': total_inscricoes,
+            'colaboradores_unicos': len(colaboradores_unicos),
+            'total_dependentes': len(deps),
+            'total_jovens': len(jovens),
+            'total_aprovadas': total_aprovadas,
+            'aprovadas_ia': contagem_status['APROVADO_IA'],
+            'aprovadas_rh': contagem_status['APROVADO_RH'],
+            'pendentes_rh': contagem_status['PENDENTE_RH'],
+            'reprovadas_rh': contagem_status['REPROVADO_RH'],
+            'inscricoes_hoje': inscricoes_hoje,
+            'pico_dia_label': pico_dia_label,
+            'pico_dia_qtd': pico_dia_qtd,
+        },
+        'evolucao_diaria': {
+            'labels': labels_dias,
+            'valores': valores_dias,
+        },
     }), 200

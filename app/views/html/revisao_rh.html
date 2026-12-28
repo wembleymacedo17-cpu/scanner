@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Revisão RH — Kit Escolar Funfarme</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/revisao_rh.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 </head>
 <body>
     <div id="rh-toast-container" class="rh-toast-container" aria-live="polite" aria-atomic="true"></div>
@@ -46,6 +47,12 @@
 
             <div class="rh-toolbar-right">
                 <span class="rh-counter-pill" id="rh-counter-pendentes">0 pendentes</span>
+                <button type="button" id="btn-rh-metricas-edital" class="rh-btn rh-btn-primary" onclick="abrirModalMetricasEdital()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                    </svg>
+                    <span>Inscrições do Edital</span>
+                </button>
                 <button type="button" id="btn-rh-refresh" class="rh-btn rh-btn-secondary" onclick="carregarFilaRevisao()">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="23 4 23 10 17 10"></polyline>
@@ -79,6 +86,68 @@
             </article>
         </section>
     </main>
+
+    <div id="modal-metricas-edital-rh" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="metricas-edital-titulo" onclick="fecharModalPorBackdrop(event, 'modal-metricas-edital-rh')">
+        <div class="rh-metrics-card">
+            <div class="rh-metrics-head">
+                <div>
+                    <span class="rh-compare-badge" id="metricas-edital-badge">Campanha Ativa • Horário de Brasília (UTC-3)</span>
+                    <h3 id="metricas-edital-titulo">Acompanhamento de Inscrições — {{ campanha_atual }}</h3>
+                    <p id="metricas-edital-sub">Resultados exclusivos do edital ativo no portal de inscrição.</p>
+                </div>
+                <div class="rh-metrics-head-actions">
+                    <button type="button" id="btn-refresh-metricas-edital" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="carregarMetricasEdital(true)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                        </svg>
+                        <span>Atualizar</span>
+                    </button>
+                    <button type="button" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="fecharModal('modal-metricas-edital-rh')" aria-label="Fechar painel de métricas">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>Fechar</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="rh-metrics-kpis">
+                <div class="rh-kpi-box is-blue">
+                    <span class="rh-kpi-label">Total Inscrito no Edital</span>
+                    <strong class="rh-kpi-value" id="kpi-edital-total">0</strong>
+                    <span class="rh-kpi-sub" id="kpi-edital-publico">0 dependentes • 0 jovens</span>
+                </div>
+                <div class="rh-kpi-box is-green">
+                    <span class="rh-kpi-label">Aprovadas (IA + RH)</span>
+                    <strong class="rh-kpi-value" id="kpi-edital-aprovadas">0</strong>
+                    <span class="rh-kpi-sub" id="kpi-edital-aprovadas-det">0 IA • 0 RH</span>
+                </div>
+                <div class="rh-kpi-box is-amber">
+                    <span class="rh-kpi-label">Aguardando Revisão RH</span>
+                    <strong class="rh-kpi-value" id="kpi-edital-pendentes">0</strong>
+                    <span class="rh-kpi-sub" id="kpi-edital-hoje">0 registradas hoje (Brasília)</span>
+                </div>
+                <div class="rh-kpi-box is-red">
+                    <span class="rh-kpi-label">Reprovadas RH</span>
+                    <strong class="rh-kpi-value" id="kpi-edital-reprovadas">0</strong>
+                    <span class="rh-kpi-sub" id="kpi-edital-pico">Pico: —</span>
+                </div>
+            </div>
+
+            <div class="rh-metrics-chart-panel">
+                <div class="rh-metrics-chart-head">
+                    <div>
+                        <h4>Evolução Temporal de Inscrições por Dia</h4>
+                        <p>Quantidade de inscrições registradas por dia no edital ativo (fuso horário de Brasília • UTC-3)</p>
+                    </div>
+                    <span class="rh-metrics-sync-lbl" id="metricas-edital-sync">—</span>
+                </div>
+                <div id="chart-edital-evolucao-diaria" class="rh-metrics-chart-box"></div>
+            </div>
+        </div>
+    </div>
 
     <div id="modal-comparar-rh" class="rh-modal-overlay rh-compare-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="compare-rh-titulo">
         <div class="rh-compare-shell">
@@ -236,7 +305,8 @@
             controlarEstoque: false,
             campanhaAtual: "",
             modeloSubstitutoObrigatorio: false,
-            compareTransforms: {}
+            compareTransforms: {},
+            chartEditalInstance: null
         };
 
         function escaparHtml(valor) {
@@ -339,7 +409,13 @@
 
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
-            const ordem = ["modal-lightbox-rh", "modal-reprovar-rh", "modal-aprovar-rh", "modal-comparar-rh"];
+            const ordem = [
+                "modal-lightbox-rh",
+                "modal-reprovar-rh",
+                "modal-aprovar-rh",
+                "modal-comparar-rh",
+                "modal-metricas-edital-rh"
+            ];
             for (const id of ordem) {
                 const el = document.getElementById(id);
                 if (el && !el.classList.contains("hidden")) {
@@ -412,6 +488,159 @@
             } finally {
                 definirBotaoCarregando(btnRefresh, false, "", htmlPadrao);
             }
+        }
+
+        async function abrirModalMetricasEdital() {
+            abrirModal("modal-metricas-edital-rh");
+            await carregarMetricasEdital(false);
+        }
+
+        async function carregarMetricasEdital(exibirFeedback = false) {
+            const btn = document.getElementById("btn-refresh-metricas-edital");
+            const htmlPadrao = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg><span>Atualizar</span>`;
+            definirBotaoCarregando(btn, true, "Atualizando...", htmlPadrao);
+
+            try {
+                const res = await fetch("/api/revisao-rh/metricas-edital", { cache: "no-store" });
+                const data = await parseJsonSeguro(res);
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Não foi possível carregar as métricas do edital.", "error");
+                    return;
+                }
+
+                const r = data.resumo || {};
+                const ev = data.evolucao_diaria || { labels: [], valores: [] };
+
+                document.getElementById("metricas-edital-titulo").textContent =
+                    `Acompanhamento de Inscrições — ${data.campanha_atual || ""}`;
+                document.getElementById("metricas-edital-sub").textContent =
+                    `Ciclo ${data.ciclo_ano || ""} • Ano escolar de referência: ${data.ano_escolar_referencia || ""} • ${r.colaboradores_unicos || 0} colaboradores únicos`;
+                document.getElementById("metricas-edital-sync").textContent =
+                    `Atualizado em ${data.atualizado_em_brasilia || "—"} (Brasília)`;
+
+                document.getElementById("kpi-edital-total").textContent = String(r.total_inscricoes || 0);
+                document.getElementById("kpi-edital-publico").textContent =
+                    `${r.total_dependentes || 0} dependentes • ${r.total_jovens || 0} jovens`;
+
+                document.getElementById("kpi-edital-aprovadas").textContent = String(r.total_aprovadas || 0);
+                document.getElementById("kpi-edital-aprovadas-det").textContent =
+                    `${r.aprovadas_ia || 0} IA • ${r.aprovadas_rh || 0} RH`;
+
+                document.getElementById("kpi-edital-pendentes").textContent = String(r.pendentes_rh || 0);
+                document.getElementById("kpi-edital-hoje").textContent =
+                    `${r.inscricoes_hoje || 0} registradas hoje (Brasília)`;
+
+                document.getElementById("kpi-edital-reprovadas").textContent = String(r.reprovadas_rh || 0);
+                document.getElementById("kpi-edital-pico").textContent =
+                    r.pico_dia_qtd > 0 ? `Pico: ${r.pico_dia_label} (${r.pico_dia_qtd})` : "Pico: —";
+
+                renderizarGraficoEvolucaoEdital(ev.labels || [], ev.valores || []);
+
+                if (exibirFeedback) {
+                    mostrarToast("Dados do edital atualizados.", "success");
+                }
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao buscar métricas do edital.", "error");
+            } finally {
+                definirBotaoCarregando(btn, false, "", htmlPadrao);
+            }
+        }
+
+        function renderizarGraficoEvolucaoEdital(labels, valores) {
+            const container = document.getElementById("chart-edital-evolucao-diaria");
+            if (!container) return;
+
+            if (rhEstado.chartEditalInstance) {
+                try {
+                    rhEstado.chartEditalInstance.destroy();
+                } catch (_) {}
+                rhEstado.chartEditalInstance = null;
+            }
+
+            if (!labels || labels.length === 0) {
+                container.innerHTML = `<div class="rh-empty-state" style="padding: 36px 16px;"><p>Ainda não há inscrições registradas neste edital.</p></div>`;
+                return;
+            }
+
+            container.innerHTML = "";
+
+            if (typeof ApexCharts === "undefined") {
+                const maxVal = Math.max(...valores, 1);
+                container.innerHTML = `<div class="rh-fallback-bars">${labels.map((lbl, idx) => {
+                    const qtd = valores[idx] || 0;
+                    const pct = Math.max(8, Math.round((qtd / maxVal) * 100));
+                    return `<div class="rh-fallback-bar-col">
+                        <span class="rh-fallback-bar-val">${qtd}</span>
+                        <div class="rh-fallback-bar-fill" style="height:${pct}%;"></div>
+                        <span class="rh-fallback-bar-lbl">${escaparHtml(lbl)}</span>
+                    </div>`;
+                }).join("")}</div>`;
+                return;
+            }
+
+            rhEstado.chartEditalInstance = new ApexCharts(container, {
+                chart: {
+                    type: "area",
+                    height: 295,
+                    toolbar: { show: false },
+                    fontFamily: "inherit",
+                    animations: { enabled: true, speed: 350 }
+                },
+                series: [{ name: "Inscrições no Dia", data: valores }],
+                xaxis: {
+                    categories: labels,
+                    labels: { style: { fontWeight: 700, colors: "#475569" } }
+                },
+                colors: ["#0284c7"],
+                stroke: { curve: "smooth", width: 3 },
+                fill: {
+                    type: "gradient",
+                    gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 }
+                },
+                markers: {
+                    size: 5,
+                    colors: ["#0284c7"],
+                    strokeColors: "#ffffff",
+                    strokeWidth: 2
+                },
+                dataLabels: {
+                    enabled: true,
+                    offsetY: -6,
+                    style: {
+                        fontSize: "11px",
+                        fontWeight: 800,
+                        colors: ["#ffffff"]
+                    },
+                    background: {
+                        enabled: true,
+                        foreColor: "#ffffff",
+                        borderRadius: 4,
+                        padding: 4,
+                        opacity: 0.95,
+                        borderWidth: 0
+                    }
+                },
+                grid: {
+                    borderColor: "#e2e8f0",
+                    strokeDashArray: 3
+                },
+                yaxis: {
+                    title: {
+                        text: "Qtd de Inscrições",
+                        style: { fontWeight: 700, color: "#334155" }
+                    },
+                    min: 0,
+                    forceNiceScale: true
+                },
+                tooltip: {
+                    y: {
+                        formatter: (val) => `${val} ${val === 1 ? "inscrição" : "inscrições"}`
+                    }
+                }
+            });
+
+            rhEstado.chartEditalInstance.render();
         }
 
         function filtrarFilaLocal() {
@@ -611,7 +840,7 @@
                         <span class="rh-info-value">${telefoneTexto}</span>
                     </div>
                     <div class="rh-info-card">
-                        <span class="rh-info-label">Enviado em</span>
+                        <span class="rh-info-label">Enviado em (Brasília)</span>
                         <span class="rh-info-value">${escaparHtml(item.criado_em || "—")}</span>
                     </div>
                 </div>

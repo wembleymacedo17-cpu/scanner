@@ -218,6 +218,7 @@ body {
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-wrap: wrap;
 }
 
 .rh-counter-pill {
@@ -859,6 +860,180 @@ body {
     flex-wrap: wrap;
 }
 
+/* ===== MODAL MÉTRICAS DO EDITAL ATIVO ===== */
+.rh-metrics-card {
+    background: var(--rh-surface);
+    color: var(--rh-text);
+    width: min(1040px, 100%);
+    max-height: 92vh;
+    border-radius: var(--rh-radius-lg);
+    border: 1px solid var(--rh-border);
+    box-shadow: var(--rh-shadow-lg);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.rh-metrics-head {
+    background: #0f172a;
+    color: #ffffff;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.rh-metrics-head h3 {
+    font-size: 1.12rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.rh-metrics-head p {
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    margin-top: 3px;
+}
+
+.rh-metrics-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.rh-metrics-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px 20px 6px 20px;
+}
+
+.rh-kpi-box {
+    background: var(--rh-subtle);
+    border: 1px solid var(--rh-border);
+    border-top: 4px solid var(--rh-brand);
+    border-radius: var(--rh-radius-md);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rh-kpi-box.is-blue { border-top-color: var(--rh-brand); }
+.rh-kpi-box.is-green { border-top-color: var(--rh-success); }
+.rh-kpi-box.is-amber { border-top-color: var(--rh-warn); }
+.rh-kpi-box.is-red { border-top-color: var(--rh-danger); }
+
+.rh-kpi-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--rh-muted);
+}
+
+.rh-kpi-value {
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: var(--rh-text);
+    line-height: 1.15;
+}
+
+.rh-kpi-sub {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--rh-text-secondary);
+}
+
+.rh-metrics-chart-panel {
+    margin: 12px 20px 20px 20px;
+    background: var(--rh-surface);
+    border: 1px solid var(--rh-border);
+    border-radius: var(--rh-radius-md);
+    padding: 16px 18px;
+}
+
+.rh-metrics-chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.rh-metrics-chart-head h4 {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--rh-text);
+}
+
+.rh-metrics-chart-head p {
+    font-size: 0.8rem;
+    color: var(--rh-muted);
+    margin-top: 2px;
+}
+
+.rh-metrics-sync-lbl {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--rh-muted);
+    background: var(--rh-subtle);
+    border: 1px solid var(--rh-border);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.rh-metrics-chart-box {
+    min-height: 295px;
+    width: 100%;
+}
+
+.rh-fallback-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    height: 240px;
+    padding: 16px 8px 4px 8px;
+    overflow-x: auto;
+}
+
+.rh-fallback-bar-col {
+    flex: 1;
+    min-width: 44px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.rh-fallback-bar-val {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: #ffffff;
+    background: var(--rh-brand);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.rh-fallback-bar-fill {
+    width: 100%;
+    max-width: 34px;
+    background: linear-gradient(180deg, #0284c7, #38bdf8);
+    border-radius: 6px 6px 0 0;
+}
+
+.rh-fallback-bar-lbl {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--rh-text-secondary);
+}
+
 /* ===== MODAL COMPARAÇÃO LADO A LADO (TELA CHEIA) ===== */
 .rh-compare-overlay {
     padding: 12px;
@@ -1113,6 +1288,10 @@ body {
     .rh-queue-panel {
         max-height: 320px;
     }
+
+    .rh-metrics-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 720px) {
@@ -1142,5 +1321,14 @@ body {
 
     .rh-docs-grid {
         grid-template-columns: 1fr;
+    }
+
+    .rh-metrics-kpis {
+        grid-template-columns: 1fr;
+        padding: 14px;
+    }
+
+    .rh-metrics-chart-panel {
+        margin: 10px 14px 16px 14px;
     }
 }
