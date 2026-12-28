@@ -558,12 +558,44 @@ def _normalizar_chave_tentativa(fluxo: str, nome_dependente: str) -> tuple[str, 
     return fluxo_limpo, nome_slug
 
 
+def _classificar_codigo_erro_ia(mensagem: str) -> str:
+    texto = padroniza_texto(mensagem or '')
+    if 'apenas a frente' in texto or 'verso' in texto:
+        return 'RG_SO_FRENTE'
+    if 'ilegivel' in texto:
+        return 'DOC_ILEGIVEL'
+    if 'comprovante escolar' in texto:
+        if 'ano' in texto and 'fora dos anos' in texto:
+            return 'ESCOLAR_ANO_INVALIDO'
+        if 'nao confere com o nome' in texto:
+            return 'ESCOLAR_NOME_DIVERGENTE'
+        return 'ESCOLAR_INVALIDO'
+    if 'nome informado nao confere' in texto or 'nao foi possivel identificar o nome da crianca' in texto:
+        return 'NOME_DIVERGENTE'
+    if 'data de nascimento' in texto:
+        return 'DATA_NASC_DIVERGENTE'
+    if 'sexo informado' in texto:
+        return 'SEXO_DIVERGENTE'
+    if 'filiacao' in texto or 'nomes dos pais' in texto or 'pais responsaveis' in texto:
+        return 'FILIACAO_DIVERGENTE'
+    if 'averbacao' in texto:
+        return 'AVERBACAO_INVALIDA'
+    if 'uniao estavel' in texto:
+        return 'UNIAO_ESTAVEL_INVALIDA'
+    if 'judicial' in texto or 'guarda' in texto or 'tutela' in texto:
+        return 'JUDICIAL_INVALIDO'
+    if 'nao e uma certidao' in texto or 'nao reconhecido' in texto:
+        return 'DOC_INVALIDO'
+    return f'OUTRO:{texto[:80]}'
+
+
 def _registrar_falha_ia(cracha: int, fluxo: str, nome_dependente: str, mensagem: str) -> tuple[int, bool, bool]:
     erro_tecnico = mensagem_erro_tecnico_ia(mensagem)
     if erro_tecnico:
         return 0, True, False
 
     fluxo_limpo, nome_slug = _normalizar_chave_tentativa(fluxo, nome_dependente)
+    codigo_erro = _classificar_codigo_erro_ia(mensagem)
     cracha_int = int(cracha)
 
     registro = TentativaValidacaoIA.query.filter_by(
@@ -577,17 +609,17 @@ def _registrar_falha_ia(cracha: int, fluxo: str, nome_dependente: str, mensagem:
             cracha=cracha_int,
             fluxo=fluxo_limpo,
             nome_slug=nome_slug,
-            ultima_mensagem=mensagem,
+            ultima_mensagem=codigo_erro,
             tentativas=1,
             atualizado_em=datetime.now(timezone.utc),
         )
         db.session.add(registro)
         tentativas = 1
     else:
-        if registro.ultima_mensagem == mensagem:
+        if registro.ultima_mensagem == codigo_erro:
             registro.tentativas = int(registro.tentativas or 0) + 1
         else:
-            registro.ultima_mensagem = mensagem
+            registro.ultima_mensagem = codigo_erro
             registro.tentativas = 1
         registro.atualizado_em = datetime.now(timezone.utc)
         tentativas = registro.tentativas

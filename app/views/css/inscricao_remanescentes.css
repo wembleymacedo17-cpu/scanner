@@ -2004,3 +2004,37 @@ body:has(.insc-shell.is-login-view) {
         width: 100%;
     }
 }
+
+
+.ia-bot-bypass-alert {
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    border-left: 4px solid #d97706;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.ia-bot-bypass-alert strong {
+    font-size: 0.82rem;
+    color: #92400e;
+}
+
+.ia-bot-bypass-alert span {
+    font-size: 0.78rem;
+    color: #78350f;
+    line-height: 1.4;
+}
+
+.btn-insc-warning {
+    background: #d97706;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.28);
+}
+
+.btn-insc-warning:hover:not(:disabled) {
+    background: #b45309;
+}

@@ -510,6 +510,34 @@
             <ul class="ia-bot-timeline" id="ia-bot-timeline"></ul>
 
             <div id="ia-bot-bypass-wrap" class="ia-bot-bypass hidden">
+                <div class="ia-bot-bypass-alert">
+                    <strong>Mesmo erro detectado 2 vezes seguidas</strong>
+                    <span>Se você já conferiu tudo e tem certeza de que seus dados e arquivos estão corretos, marque a opção abaixo para enviar para análise manual do RH.</span>
+                </div>
+                <label class="insc-check-row ia-bypass-check">
+                    <input type="checkbox" id="chk-bot-revisao-rh">
+                    <span>Confirmo que revisei os dados e documentos e desejo encaminhar para <strong>Revisão Manual do RH</strong>.</span>
+                </label>
+            </div>
+
+            <div class="ia-bot-actions hidden" id="ia-bot-actions">
+                <button type="button" class="btn-insc btn-insc-secondary" id="btn-bot-corrigir" onclick="fecharModalRoboIa()">Corrigir dados / arquivo</button>
+                <button type="button" class="btn-insc btn-insc-warning hidden" id="btn-bot-enviar-rh" onclick="reenviarParaRevisaoRhPeloRobo()">Enviar para Revisão Manual do RH</button>
+            </div>
+        </div>
+    </div>
+
+            <div class="ia-bot-bubble" id="ia-bot-bubble">
+                <p id="ia-bot-fala">Olá! Estou preparando seus documentos para leitura. Por favor, não feche esta janela.</p>
+            </div>
+
+            <div class="ia-bot-progress-track" id="ia-bot-progress-track">
+                <div class="ia-bot-progress-bar is-indeterminate" id="ia-bot-progress-bar"></div>
+            </div>
+
+            <ul class="ia-bot-timeline" id="ia-bot-timeline"></ul>
+
+            <div id="ia-bot-bypass-wrap" class="ia-bot-bypass hidden">
                 <label class="insc-check-row ia-bypass-check">
                     <input type="checkbox" id="chk-bot-revisao-rh">
                     <span>Confirmo que revisei os dados e documentos e desejo encaminhar para revisão manual do RH.</span>
