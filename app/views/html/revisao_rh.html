@@ -80,6 +80,45 @@
         </section>
     </main>
 
+    <div id="modal-comparar-rh" class="rh-modal-overlay rh-compare-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="compare-rh-titulo">
+        <div class="rh-compare-shell">
+            <div class="rh-compare-head">
+                <div class="rh-compare-head-info">
+                    <span class="rh-compare-badge" id="compare-rh-fluxo">Comparação lado a lado</span>
+                    <h3 id="compare-rh-titulo">Documentos da Inscrição</h3>
+                    <p id="compare-rh-sub"></p>
+                </div>
+                <div class="rh-compare-head-actions">
+                    <div id="compare-rh-decisao-actions" class="rh-compare-decisao hidden">
+                        <button type="button" class="rh-btn rh-btn-danger" onclick="abrirModalReprovarDaComparacao()">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="15" y1="9" x2="9" y2="15"></line>
+                                <line x1="9" y1="9" x2="15" y2="15"></line>
+                            </svg>
+                            <span>Reprovar</span>
+                        </button>
+                        <button type="button" class="rh-btn rh-btn-success" onclick="abrirModalAprovarDaComparacao()">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <span>Aprovar</span>
+                        </button>
+                    </div>
+                    <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-comparar-rh')" aria-label="Fechar comparação lado a lado">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>Fechar</span>
+                    </button>
+                </div>
+            </div>
+            <div class="rh-compare-body" id="compare-rh-grid"></div>
+        </div>
+    </div>
+
     <div id="modal-aprovar-rh" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-aprovar" onclick="fecharModalPorBackdrop(event, 'modal-aprovar-rh')">
         <div class="rh-modal-card">
             <h3 id="titulo-modal-aprovar">Confirmar Aprovação</h3>
@@ -93,8 +132,19 @@
             </div>
 
             <div class="rh-modal-actions">
-                <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-aprovar-rh')">Cancelar</button>
-                <button type="button" id="btn-confirmar-aprovacao" class="rh-btn rh-btn-success" onclick="confirmarAprovacaoRh()">Aprovar Inscrição</button>
+                <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-aprovar-rh')">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                    <span>Cancelar</span>
+                </button>
+                <button type="button" id="btn-confirmar-aprovacao" class="rh-btn rh-btn-success" onclick="confirmarAprovacaoRh()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span>Aprovar Inscrição</span>
+                </button>
             </div>
         </div>
     </div>
@@ -110,8 +160,21 @@
             <textarea id="textarea-motivo-reprovacao" class="rh-modal-textarea" placeholder="Ex.: Comprovante escolar ilegível ou fora do ano letivo de referência."></textarea>
 
             <div class="rh-modal-actions">
-                <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-reprovar-rh')">Cancelar</button>
-                <button type="button" id="btn-confirmar-reprovacao" class="rh-btn rh-btn-danger" onclick="confirmarReprovacaoRh()">Confirmar Reprovação</button>
+                <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-reprovar-rh')">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                    <span>Cancelar</span>
+                </button>
+                <button type="button" id="btn-confirmar-reprovacao" class="rh-btn rh-btn-danger" onclick="confirmarReprovacaoRh()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="15" y1="9" x2="9" y2="15"></line>
+                        <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                    <span>Confirmar Reprovação</span>
+                </button>
             </div>
         </div>
     </div>
@@ -120,7 +183,13 @@
         <div class="rh-lightbox-card">
             <div class="rh-lightbox-head">
                 <h3 id="lightbox-rh-titulo">Documento</h3>
-                <button type="button" class="rh-doc-mini-btn" onclick="fecharModal('modal-lightbox-rh')" aria-label="Fechar visualização">Fechar</button>
+                <button type="button" class="rh-doc-mini-btn" onclick="fecharModal('modal-lightbox-rh')" aria-label="Fechar visualização">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                    <span>Fechar</span>
+                </button>
             </div>
             <div class="rh-lightbox-body">
                 <img id="lightbox-rh-img" src="" alt="Visualização ampliada do documento">
@@ -130,18 +199,26 @@
 
     <script>
         const RH_SVGS = {
-            check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
-            alert: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`,
-            info: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
-            close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
-            docEmpty: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>`,
-            external: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`,
-            zoom: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`,
-            refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`
+            check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+            checkCircle: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`,
+            xCircle: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`,
+            alert: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`,
+            info: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
+            close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
+            docEmpty: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="m9 15 2 2 4-4"></path></svg>`,
+            external: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`,
+            zoom: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`,
+            zoomIn: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`,
+            zoomOut: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`,
+            rotate: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>`,
+            compare: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="2"></rect><rect x="13" y="4" width="8" height="16" rx="2"></rect></svg>`,
+            refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`
         };
 
         const NOMES_TIPO_DOC = {
             identidade: "Identidade / Certidão",
+            identidade_frente: "RG / CIN — Frente",
+            identidade_verso: "RG / CIN — Verso",
             declaracao_escolar: "Comprovante Escolar",
             certidao_averbada: "Certidão Averbada",
             doc_judicial: "Documento Judicial",
@@ -158,7 +235,8 @@
             chaveSelecionada: null,
             controlarEstoque: false,
             campanhaAtual: "",
-            modeloSubstitutoObrigatorio: false
+            modeloSubstitutoObrigatorio: false,
+            compareTransforms: {}
         };
 
         function escaparHtml(valor) {
@@ -177,6 +255,12 @@
         function obterItemSelecionado() {
             if (!rhEstado.chaveSelecionada) return null;
             return rhEstado.itens.find(i => chaveItem(i) === rhEstado.chaveSelecionada) || null;
+        }
+
+        function ehDocumentoPdf(doc) {
+            const url = (doc && doc.url_assinada) || "";
+            const nomeArq = ((doc && doc.nome) || "").toLowerCase();
+            return nomeArq.endsWith(".pdf") || url.split("?")[0].toLowerCase().endsWith(".pdf");
         }
 
         function mostrarToast(msg, tipo = "info", titulo = "") {
@@ -255,12 +339,14 @@
 
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
-            ["modal-lightbox-rh", "modal-reprovar-rh", "modal-aprovar-rh"].forEach(id => {
+            const ordem = ["modal-lightbox-rh", "modal-reprovar-rh", "modal-aprovar-rh", "modal-comparar-rh"];
+            for (const id of ordem) {
                 const el = document.getElementById(id);
                 if (el && !el.classList.contains("hidden")) {
                     fecharModal(id);
+                    break;
                 }
-            });
+            }
         });
 
         function definirBotaoCarregando(btn, carregando, textoCarregando, htmlPadrao) {
@@ -429,6 +515,7 @@
 
             const st = labelStatus(item.status_validacao);
             const tipoTexto = item.tipo === "jovem" ? "Jovem Aprendiz" : "Dependente";
+            const docs = item.documentos || [];
 
             const emailTexto = item.email ? escaparHtml(item.email) : '<span style="color:#b91c1c;">Sem e-mail</span>';
             const telefoneTexto = item.telefone ? escaparHtml(item.telefone) : '<span style="color:#b91c1c;">Sem telefone</span>';
@@ -440,12 +527,11 @@
                    </div>`
                 : "";
 
-            const docsHtml = (item.documentos || []).length > 0
-                ? item.documentos.map(doc => {
+            const docsHtml = docs.length > 0
+                ? docs.map(doc => {
                     const titulo = NOMES_TIPO_DOC[doc.tipo] || doc.tipo || "Documento";
                     const url = doc.url_assinada || "";
-                    const nomeArq = (doc.nome || "").toLowerCase();
-                    const ehPdf = nomeArq.endsWith(".pdf") || url.split("?")[0].toLowerCase().endsWith(".pdf");
+                    const ehPdf = ehDocumentoPdf(doc);
 
                     const acoesHtml = url
                         ? `<div class="rh-doc-actions">
@@ -473,10 +559,17 @@
                 }).join("")
                 : `<div class="rh-doc-missing">Nenhum documento anexado a esta inscrição.</div>`;
 
+            const btnCompararHtml = docs.length > 0
+                ? `<button type="button" class="rh-btn rh-btn-primary rh-btn-compact" onclick="abrirComparacaoLadoALado()">
+                       ${RH_SVGS.compare}
+                       <span>Comparar lado a lado (${docs.length})</span>
+                   </button>`
+                : "";
+
             const acoesRodape = item.status_validacao === "PENDENTE_RH"
                 ? `<div class="rh-action-bar">
-                       <button type="button" class="rh-btn rh-btn-danger" onclick="abrirModalReprovar()">Reprovar Inscrição</button>
-                       <button type="button" class="rh-btn rh-btn-success" onclick="abrirModalAprovar()">Aprovar Inscrição</button>
+                       <button type="button" class="rh-btn rh-btn-danger" onclick="abrirModalReprovar()">${RH_SVGS.xCircle}<span>Reprovar Inscrição</span></button>
+                       <button type="button" class="rh-btn rh-btn-success" onclick="abrirModalAprovar()">${RH_SVGS.checkCircle}<span>Aprovar Inscrição</span></button>
                    </div>`
                 : `<div class="rh-audit-footer">
                        Revisado por <strong>${escaparHtml(item.revisado_por || "RH")}</strong>${item.revisado_em ? ` em ${escaparHtml(item.revisado_em)}` : ""}.
@@ -525,11 +618,128 @@
 
                 ${notaHtml}
 
-                <div class="rh-docs-section-title">Documentos Enviados (Amazon S3)</div>
+                <div class="rh-docs-header-bar">
+                    <div class="rh-docs-section-title">Documentos Enviados (Amazon S3)</div>
+                    ${btnCompararHtml}
+                </div>
                 <div class="rh-docs-grid">${docsHtml}</div>
 
                 ${acoesRodape}
             `;
+        }
+
+        function abrirComparacaoLadoALado() {
+            const item = obterItemSelecionado();
+            if (!item) return;
+
+            const docs = item.documentos || [];
+            if (docs.length === 0) {
+                mostrarToast("Não há documentos anexados para comparar.", "warn");
+                return;
+            }
+
+            rhEstado.compareTransforms = {};
+            const grid = document.getElementById("compare-rh-grid");
+            const fluxoEl = document.getElementById("compare-rh-fluxo");
+            const tituloEl = document.getElementById("compare-rh-titulo");
+            const subEl = document.getElementById("compare-rh-sub");
+            const decisaoEl = document.getElementById("compare-rh-decisao-actions");
+
+            if (fluxoEl) fluxoEl.textContent = item.fluxo_documento || (item.tipo === "jovem" ? "Jovem Aprendiz" : "Dependente");
+            if (tituloEl) tituloEl.textContent = item.nome_beneficiario || "Documentos da Inscrição";
+            if (subEl) {
+                subEl.textContent = `Colaborador: ${item.nome_colaborador} (Crachá ${item.cracha}) • Nasc: ${item.data_nascimento || "—"} • ${item.escolaridade || "—"} (${item.ano_escola || "—"}) • Kit: ${item.modelo_kit_escolhido || "—"}`;
+            }
+            if (decisaoEl) {
+                decisaoEl.classList.toggle("hidden", item.status_validacao !== "PENDENTE_RH");
+            }
+
+            const colsClass = docs.length === 1
+                ? "cols-1"
+                : docs.length === 2
+                    ? "cols-2"
+                    : docs.length === 3
+                        ? "cols-3"
+                        : "cols-4";
+
+            grid.className = `rh-compare-body ${colsClass}`;
+            grid.innerHTML = docs.map((doc, idx) => {
+                rhEstado.compareTransforms[idx] = { zoom: 1, rot: 0 };
+                const titulo = NOMES_TIPO_DOC[doc.tipo] || doc.tipo || `Documento ${idx + 1}`;
+                const url = doc.url_assinada || "";
+                const ehPdf = ehDocumentoPdf(doc);
+
+                const controlesImg = (!ehPdf && url)
+                    ? `<button type="button" class="rh-doc-mini-btn" title="Diminuir zoom" onclick="ajustarZoomComparar(${idx}, -0.25)">${RH_SVGS.zoomOut}</button>
+                       <span class="rh-compare-zoom-lbl" id="cmp-zoom-lbl-${idx}">100%</span>
+                       <button type="button" class="rh-doc-mini-btn" title="Aumentar zoom" onclick="ajustarZoomComparar(${idx}, 0.25)">${RH_SVGS.zoomIn}</button>
+                       <button type="button" class="rh-doc-mini-btn" title="Girar 90°" onclick="girarDocComparar(${idx})">${RH_SVGS.rotate}</button>`
+                    : "";
+
+                const btnAbrir = url
+                    ? `<a class="rh-doc-mini-btn" href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer" title="Abrir em nova aba">${RH_SVGS.external}<span>Abrir</span></a>`
+                    : "";
+
+                let bodyHtml = `<div class="rh-doc-missing">Arquivo indisponível ou sem URL assinada no S3.</div>`;
+                if (url) {
+                    bodyHtml = ehPdf
+                        ? `<iframe src="${escaparHtml(url)}" title="${escaparHtml(titulo)}"></iframe>`
+                        : `<div class="rh-compare-img-stage">
+                               <img id="cmp-img-${idx}" src="${escaparHtml(url)}" alt="${escaparHtml(titulo)}">
+                           </div>`;
+                }
+
+                return `
+                    <section class="rh-compare-pane">
+                        <header class="rh-compare-pane-head">
+                            <span class="rh-compare-pane-title" title="${escaparHtml(doc.nome || titulo)}">${idx + 1}. ${escaparHtml(titulo)}</span>
+                            <div class="rh-compare-pane-tools">
+                                ${controlesImg}
+                                ${btnAbrir}
+                            </div>
+                        </header>
+                        <div class="rh-compare-pane-view">
+                            ${bodyHtml}
+                        </div>
+                    </section>
+                `;
+            }).join("");
+
+            abrirModal("modal-comparar-rh");
+        }
+
+        function aplicarTransformComparar(idx) {
+            const img = document.getElementById(`cmp-img-${idx}`);
+            const lbl = document.getElementById(`cmp-zoom-lbl-${idx}`);
+            const estadoDoc = rhEstado.compareTransforms[idx];
+            if (!img || !estadoDoc) return;
+
+            img.style.transform = `scale(${estadoDoc.zoom}) rotate(${estadoDoc.rot}deg)`;
+            if (lbl) lbl.textContent = `${Math.round(estadoDoc.zoom * 100)}%`;
+        }
+
+        function ajustarZoomComparar(idx, delta) {
+            const estadoDoc = rhEstado.compareTransforms[idx];
+            if (!estadoDoc) return;
+            estadoDoc.zoom = Math.min(3, Math.max(0.5, Number((estadoDoc.zoom + delta).toFixed(2))));
+            aplicarTransformComparar(idx);
+        }
+
+        function girarDocComparar(idx) {
+            const estadoDoc = rhEstado.compareTransforms[idx];
+            if (!estadoDoc) return;
+            estadoDoc.rot = (estadoDoc.rot + 90) % 360;
+            aplicarTransformComparar(idx);
+        }
+
+        function abrirModalAprovarDaComparacao() {
+            fecharModal("modal-comparar-rh");
+            abrirModalAprovar();
+        }
+
+        function abrirModalReprovarDaComparacao() {
+            fecharModal("modal-comparar-rh");
+            abrirModalReprovar();
         }
 
         function abrirLightboxDoc(titulo, url) {
@@ -567,6 +777,7 @@
             if (!item) return;
 
             const btn = document.getElementById("btn-confirmar-aprovacao");
+            const htmlPadrao = `${RH_SVGS.check}<span>Aprovar Inscrição</span>`;
             const blocoSub = document.getElementById("bloco-kit-substituto");
             const selSub = document.getElementById("select-kit-substituto");
 
@@ -583,7 +794,7 @@
                 payload.modelo_kit_substituto = selSub.value;
             }
 
-            definirBotaoCarregando(btn, true, "Aprovando...", "Aprovar Inscrição");
+            definirBotaoCarregando(btn, true, "Aprovando...", htmlPadrao);
 
             try {
                 const res = await fetch("/api/revisao-rh/aprovar", {
@@ -624,7 +835,7 @@
             } catch (err) {
                 mostrarToast(err.message || "Erro de conexão ao aprovar inscrição.", "error");
             } finally {
-                definirBotaoCarregando(btn, false, "", "Aprovar Inscrição");
+                definirBotaoCarregando(btn, false, "", htmlPadrao);
             }
         }
 
@@ -658,7 +869,8 @@
             }
 
             const btn = document.getElementById("btn-confirmar-reprovacao");
-            definirBotaoCarregando(btn, true, "Reprovando...", "Confirmar Reprovação");
+            const htmlPadrao = `${RH_SVGS.xCircle}<span>Confirmar Reprovação</span>`;
+            definirBotaoCarregando(btn, true, "Reprovando...", htmlPadrao);
 
             try {
                 const res = await fetch("/api/revisao-rh/reprovar", {
@@ -683,7 +895,7 @@
             } catch (err) {
                 mostrarToast(err.message || "Erro de conexão ao reprovar inscrição.", "error");
             } finally {
-                definirBotaoCarregando(btn, false, "", "Confirmar Reprovação");
+                definirBotaoCarregando(btn, false, "", htmlPadrao);
             }
         }
 
