@@ -57,6 +57,7 @@ from app.services.ia_documentos_service import (
     analisa_tutela_judicial,
     analisa_uniao_estavel,
     compara_nomes_flexivel,
+    mensagem_doc_invalido,
     mensagem_erro_tecnico_ia,
     padroniza_texto,
     valida_com_doc_complementar,
@@ -65,7 +66,6 @@ from app.services.ia_documentos_service import (
     valida_documento_judicial,
     valida_nome_pais_certidao,
 )
-
 
 
 inscricao_bp = Blueprint('inscricao', __name__)
@@ -588,6 +588,28 @@ def _classificar_codigo_erro_ia(mensagem: str) -> str:
         return 'DOC_INVALIDO'
     return f'OUTRO:{texto[:80]}'
 
+def _mapear_alvo_erro_ia(codigo_erro: str, fluxo: str) -> tuple[int, str]:
+    mapa = {
+        'NOME_DIVERGENTE': (2, 'dep-nome'),
+        'DATA_NASC_DIVERGENTE': (2, 'dep-nascimento'),
+        'SEXO_DIVERGENTE': (2, 'ben-genero'),
+        'RG_SO_FRENTE': (3, 'dropzone-identidade_verso'),
+        'ESCOLAR_ANO_INVALIDO': (3, 'dropzone-declaracao_escolar'),
+        'ESCOLAR_NOME_DIVERGENTE': (3, 'dropzone-declaracao_escolar'),
+        'ESCOLAR_INVALIDO': (3, 'dropzone-declaracao_escolar'),
+        'AVERBACAO_INVALIDA': (3, 'dropzone-certidao_averbada'),
+        'UNIAO_ESTAVEL_INVALIDA': (3, 'dropzone-uniao_estavel'),
+    }
+    if codigo_erro in mapa:
+        return mapa[codigo_erro]
+    if codigo_erro == 'JUDICIAL_INVALIDO':
+        if fluxo == 'A3':
+            return (3, 'dropzone-doc_judicial')
+        if fluxo == 'C1':
+            return (3, 'dropzone-guarda_judicial')
+        if fluxo == 'C2':
+            return (3, 'dropzone-tutela_judicial')
+    return (3, 'dropzone-identidade')
 
 def _registrar_falha_ia(cracha: int, fluxo: str, nome_dependente: str, mensagem: str) -> tuple[int, bool, bool]:
     erro_tecnico = mensagem_erro_tecnico_ia(mensagem)
@@ -726,6 +748,8 @@ def validar_dependente():
                     'liberar_revisao_rh': False,
                 }, 200
 
+            codigo_erro = _classificar_codigo_erro_ia(mensagem)
+            passo_alvo, campo_alvo = _mapear_alvo_erro_ia(codigo_erro, fluxo)
             tentativas, erro_tecnico, liberar_bypass = _registrar_falha_ia(cracha_int, fluxo, nome_dependente, mensagem)
             if solicitar_revisao_rh and liberar_bypass and not erro_tecnico:
                 _limpar_falha_ia(cracha_int, fluxo, nome_dependente)
@@ -743,6 +767,9 @@ def validar_dependente():
                 'sucesso': False,
                 'modo_ia': True,
                 'mensagem': mensagem,
+                'codigo_erro': codigo_erro,
+                'passo_alvo': None if erro_tecnico else passo_alvo,
+                'campo_alvo': None if erro_tecnico else campo_alvo,
                 'erro_tecnico': erro_tecnico,
                 'tentativas': tentativas,
                 'liberar_revisao_rh': liberar_bypass,
@@ -819,8 +846,10 @@ def validar_dependente():
             dados_av, err_av = analisa_certidao_averbacao(arquivos_identidade[0][0], arquivos_identidade[0][1], on_status=emitir)
             if err_av:
                 return responder_falha(err_av)
-            if not dados_av.get('documento_valido') or dados_av.get('legivel') is False:
-                return responder_falha('A Certidão com averbação está inválida ou ilegível.')
+            if not dados_av.get('documento_valido'):
+                return responder_falha(mensagem_doc_invalido(dados_av, 'uma Certidão de Nascimento com averbação de adoção'))
+            if dados_av.get('legivel') is False:
+                return responder_falha('A Certidão com averbação está ilegível. Envie uma foto ou PDF mais nítido.')
             if not dados_av.get('tem_averbacao_adocao'):
                 return responder_falha('Não foi identificada averbação de adoção na certidão enviada.')
             pais_av = dados_av.get('nomes_pais_responsaveis') or []
@@ -868,8 +897,10 @@ def validar_dependente():
             dados_u, err_ia_u = analisa_uniao_estavel(u_bytes, u_mime, on_status=emitir)
             if err_ia_u:
                 return responder_falha(err_ia_u)
-            if not dados_u.get('documento_valido') or not dados_u.get('firma_reconhecida') or not dados_u.get('cartorio_valido'):
-                return responder_falha('A declaração de União Estável precisa estar válida e com firma reconhecida em cartório.')
+            if not dados_u.get('documento_valido'):
+                return responder_falha(mensagem_doc_invalido(dados_u, 'uma declaração de União Estável válida'))
+            if not dados_u.get('firma_reconhecida') or not dados_u.get('cartorio_valido'):
+                return responder_falha('A declaração de União Estável precisa estar com firma reconhecida em cartório.')
             dados_extraidos['uniao_estavel'] = dados_u
 
         elif fluxo == 'B2':

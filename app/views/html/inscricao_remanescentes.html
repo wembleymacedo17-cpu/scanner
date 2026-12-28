@@ -527,30 +527,6 @@
         </div>
     </div>
 
-            <div class="ia-bot-bubble" id="ia-bot-bubble">
-                <p id="ia-bot-fala">Olá! Estou preparando seus documentos para leitura. Por favor, não feche esta janela.</p>
-            </div>
-
-            <div class="ia-bot-progress-track" id="ia-bot-progress-track">
-                <div class="ia-bot-progress-bar is-indeterminate" id="ia-bot-progress-bar"></div>
-            </div>
-
-            <ul class="ia-bot-timeline" id="ia-bot-timeline"></ul>
-
-            <div id="ia-bot-bypass-wrap" class="ia-bot-bypass hidden">
-                <label class="insc-check-row ia-bypass-check">
-                    <input type="checkbox" id="chk-bot-revisao-rh">
-                    <span>Confirmo que revisei os dados e documentos e desejo encaminhar para revisão manual do RH.</span>
-                </label>
-            </div>
-
-            <div class="ia-bot-actions hidden" id="ia-bot-actions">
-                <button type="button" class="btn-insc btn-insc-secondary" id="btn-bot-corrigir" onclick="fecharModalRoboIa()">Entendi, vou revisar</button>
-                <button type="button" class="btn-insc btn-insc-primary hidden" id="btn-bot-enviar-rh" onclick="reenviarParaRevisaoRhPeloRobo()">Encaminhar para Revisão RH</button>
-            </div>
-        </div>
-    </div>
-
     <div id="modal-pos-carrinho" class="insc-choice-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pos-carrinho">
         <div class="insc-choice-card">
             <div class="insc-choice-badge" aria-hidden="true">
@@ -751,6 +727,8 @@
             chavesS3EmValidacao: {},
             liberarRevisaoRh: false,
             ultimoErroIa: "",
+            passoAlvoErro: null,
+            campoAlvoErro: null,
             cooldownTimer: null,
             carrinho: [],
             cacheModelosPorEscolaridade: {},
@@ -854,6 +832,8 @@
             if (!modal) return;
 
             roboEmExecucao = true;
+            estado.passoAlvoErro = null;
+            estado.campoAlvoErro = null;
             if (timeline) timeline.innerHTML = "";
             if (actions) actions.classList.add("hidden");
             if (bypass) bypass.classList.add("hidden");
@@ -900,8 +880,11 @@
             timeline.scrollTop = timeline.scrollHeight;
         }
 
-        function finalizarModalRoboComErro(mensagem, liberarBypass, erroTecnico) {
+        function finalizarModalRoboComErro(mensagem, liberarBypass, erroTecnico, passoAlvo = null, campoAlvo = null) {
             roboEmExecucao = false;
+            estado.passoAlvoErro = erroTecnico ? null : passoAlvo;
+            estado.campoAlvoErro = erroTecnico ? null : campoAlvo;
+
             const actions = document.getElementById("ia-bot-actions");
             const bypass = document.getElementById("ia-bot-bypass-wrap");
             const btnRh = document.getElementById("btn-bot-enviar-rh");
@@ -920,8 +903,42 @@
             const podeEnviarRh = Boolean(liberarBypass && !erroTecnico);
             if (bypass) bypass.classList.toggle("hidden", !podeEnviarRh);
             if (btnRh) btnRh.classList.toggle("hidden", !podeEnviarRh);
-            if (btnCorrigir) btnCorrigir.textContent = podeEnviarRh ? "Vou corrigir o arquivo" : "Entendi, vou revisar";
+            if (btnCorrigir) btnCorrigir.textContent = podeEnviarRh ? "Corrigir dados / arquivo" : "Entendi, vou revisar";
             if (actions) actions.classList.remove("hidden");
+        }
+
+        function focarCampoAlvoErro(passoAlvo, campoAlvo) {
+            if (!passoAlvo || !campoAlvo) return;
+
+            if (estado.passoAtual !== passoAlvo) {
+                irParaPasso(passoAlvo);
+            }
+
+            setTimeout(() => {
+                let alvo = document.getElementById(campoAlvo);
+                if (!alvo && campoAlvo === "dropzone-identidade") {
+                    alvo = document.getElementById("dropzone-identidade_frente") || document.getElementById("dropzone-identidade_verso");
+                }
+                if (!alvo && campoAlvo === "dropzone-identidade_verso") {
+                    alvo = document.getElementById("dropzone-identidade");
+                }
+                if (!alvo) return;
+
+                if (alvo.classList.contains("dropzone-card")) {
+                    alvo.classList.add("dropzone-error", "field-highlight-pulse");
+                } else {
+                    alvo.classList.add("input-error", "field-highlight-pulse");
+                }
+
+                alvo.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (typeof alvo.focus === "function" && !alvo.classList.contains("dropzone-card")) {
+                    setTimeout(() => alvo.focus({ preventScroll: true }), 260);
+                }
+
+                setTimeout(() => {
+                    alvo.classList.remove("field-highlight-pulse");
+                }, 3000);
+            }, 180);
         }
 
         function fecharModalRoboIa(forcar = false) {
@@ -930,6 +947,14 @@
             if (modal) modal.classList.add("hidden");
             roboEmExecucao = false;
             restaurarScrollBody();
+
+            if (!forcar && estado.passoAlvoErro && estado.campoAlvoErro) {
+                const passo = estado.passoAlvoErro;
+                const campo = estado.campoAlvoErro;
+                estado.passoAlvoErro = null;
+                estado.campoAlvoErro = null;
+                focarCampoAlvoErro(passo, campo);
+            }
         }
 
         function reenviarParaRevisaoRhPeloRobo() {
@@ -1033,8 +1058,8 @@
         }
 
         function limparErrosVisuais() {
-            document.querySelectorAll('.input-error, .dropzone-error').forEach(el => {
-                el.classList.remove('input-error', 'dropzone-error');
+            document.querySelectorAll('.input-error, .dropzone-error, .field-highlight-pulse').forEach(el => {
+                el.classList.remove('input-error', 'dropzone-error', 'field-highlight-pulse');
             });
         }
 
@@ -1072,6 +1097,8 @@
         function resetarEstadoValidacaoIa() {
             estado.liberarRevisaoRh = false;
             estado.ultimoErroIa = "";
+            estado.passoAlvoErro = null;
+            estado.campoAlvoErro = null;
             const box = document.getElementById("bloco-validacao-ia-retorno");
             const wrapChk = document.getElementById("wrap-chk-revisao-rh");
             const chk = document.getElementById("chk-solicitar-revisao-rh");
@@ -2005,7 +2032,9 @@
                     finalizarModalRoboComErro(
                         valData.mensagem || "Verifique os documentos enviados.",
                         Boolean(valData.liberar_revisao_rh),
-                        Boolean(valData.erro_tecnico)
+                        Boolean(valData.erro_tecnico),
+                        valData.passo_alvo || null,
+                        valData.campo_alvo || null
                     );
                     return;
                 }

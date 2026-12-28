@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 MODELOS_GEMINI_PADRAO = [
     m.strip()
-    for m in os.getenv('GEMINI_MODELOS', 'gemini-2.5-flash,gemini-2.0-flash').split(',')
+    for m in os.getenv('GEMINI_MODELOS', 'gemini-3.1-flash-lite,gemini-3.6-flash,gemini-3.5-flash-lite').split(',')
     if m.strip()
 ]
 
@@ -47,7 +47,6 @@ def _obter_cliente_gemini() -> genai.Client:
 def _anos_escolares_aceitos(ciclo_ano: int | None = None, ano_escolar_referencia: int | None = None) -> set[int]:
     """
     Calcula dinamicamente os anos letivos aceitos para comprovantes escolares.
-    Em 27/12/2026 (virada 2026 -> 2027), aceita {2026, 2027} e rejeita 2025 para trás.
     """
     hoje = date.today()
     anos = {hoje.year, hoje.year + 1}
@@ -68,30 +67,34 @@ generation_config_certidao = types.GenerateContentConfig(
         'Você é um assistente especializado em extração de dados. Sua tarefa é analisar o(s) documento(s) fornecido(s) '
         '(pode ser 1 imagem/PDF completo ou 2 imagens: frente e verso do RG/CIN).\n'
         "Regra 1: Verifique se o documento é uma Certidão de Nascimento OU um RG / CIN (Carteira de Identidade Nacional) válido. "
-        "Se for, classifique 'documento_valido' como true. Se for qualquer outro tipo de documento (CNH, carteirinha, boleto) "
-        'ou estiver ilegível, classifique como false.\n'
-        "Regra 2: Verifique se o documento está totalmente legível. Se estiver borrado, muito escuro, cortado ou ilegível "
+        "Se for, classifique 'documento_valido' como true. Se for qualquer outro tipo de documento (CNH, carteirinha, boleto, "
+        'foto de pessoa, meme, objeto, paisagem) ou estiver ilegível, classifique como false.\n'
+        "Regra 2: Se 'documento_valido' for false, preencha 'descricao_conteudo_invalido' em português descrevendo de forma curta "
+        "e direta o que aparece na imagem (ex: 'uma foto de pessoa', 'uma CNH', 'um boleto de luz', 'um meme'). "
+        "Se 'documento_valido' for true, retorne null.\n"
+        "Regra 3: Verifique se o documento está totalmente legível. Se estiver borrado, muito escuro, cortado ou ilegível "
         "a ponto de não conseguir ler os dados com segurança, classifique 'legivel' como false. Caso contrário, true.\n"
-        "Regra 3: Classifique 'lado_detectado': 'frente' (apenas foto/número sem filiação), 'verso' (apenas filiação/nascimento sem foto) "
+        "Regra 4: Classifique 'lado_detectado': 'frente' (apenas foto/número sem filiação), 'verso' (apenas filiação/nascimento sem foto) "
         "ou 'completo' (Certidão completa, PDF completo ou frente e verso enviados juntos).\n"
-        "Regra 4: Informe em 'possui_filiacao' (boolean) se há pelo menos um nome de pai ou mãe visível. "
+        "Regra 5: Informe em 'possui_filiacao' (boolean) se há pelo menos um nome de pai ou mãe visível. "
         'Lembre-se: no RG antigo e na nova CIN, a filiação e a data de nascimento ficam no verso.\n'
-        "Regra 5: Extraia o nome completo do pai ('nome_pai') e o nome completo da mãe ('nome_mae'), exatamente como constam no documento "
+        "Regra 6: Extraia o nome completo do pai ('nome_pai') e o nome completo da mãe ('nome_mae'), exatamente como constam no documento "
         '(no RG/CIN, procure por filiação). Se um dos nomes não existir (ex: pai ausente) ou esse lado não estiver visível, retorne null.\n'
-        "Regra 6: Extraia o nome completo da criança/titular registrado no documento ('nome_crianca').\n"
-        "Regra 7: Extraia a data de nascimento da criança/titular no formato DD/MM/AAAA ('data_nascimento_crianca'). "
+        "Regra 7: Extraia o nome completo da criança/titular registrado no documento ('nome_crianca').\n"
+        "Regra 8: Extraia a data de nascimento da criança/titular no formato DD/MM/AAAA ('data_nascimento_crianca'). "
         'ATENÇÃO À LEITURA DE DATAS (OCR): Inspecione minuciosamente a imagem antes de extrair a data. '
         'Cuidado com ranhuras, fundo de segurança do papel ou marcas de carimbo sobre os números que possam fazer '
         "a visão computacional confundir dígitos parecidos (ex: '1' com '7', '3' com '8', '0' com '6', ou '5' com '6').\n"
-        "Regra 8: Identifique o sexo da criança/titular conforme consta no documento ('sexo_crianca'). "
+        "Regra 9: Identifique o sexo da criança/titular conforme consta no documento ('sexo_crianca'). "
         "Retorne EXATAMENTE 'Masculino', 'Feminino' ou 'Nao_Identificado' (use 'Nao_Identificado' apenas se não constar no documento "
         'e não for possível identificar com segurança).\n'
-        'OBS: NÃO DAR RESPOSTA EXPLICATIVA.'
+        'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
     response_schema={
         'type': 'OBJECT',
         'properties': {
             'documento_valido': {'type': 'BOOLEAN'},
+            'descricao_conteudo_invalido': {'type': 'STRING', 'nullable': True},
             'legivel': {'type': 'BOOLEAN'},
             'lado_detectado': {
                 'type': 'STRING',
@@ -132,7 +135,7 @@ generation_config_declaracao_escolar = types.GenerateContentConfig(
         "   - 'Comprovante_RA': Carteirinha de estudante, ficha cadastral de RA (Registro do Aluno) ou print de portal escolar com dados do aluno.\n"
         "   - 'Boleto_Mensalidade': Boleto ou carnê escolar/faculdade. ATENÇÃO: O nome no campo 'Pagador' geralmente é o do responsável. "
         'É OBRIGATÓRIO que o NOME DO ALUNO/DEPENDENTE conste no corpo do documento, demonstrativo ou observações.\n'
-        "   - 'Outro_Invalido': Documento não acadêmico, boleto genérico sem nome do aluno, comprovante de pagamento avulso sem identificação ou documento ilegível.\n\n"
+        "   - 'Outro_Invalido': Documento não acadêmico, boleto genérico sem nome do aluno, comprovante de pagamento avulso sem identificação, foto aleatória ou documento ilegível.\n\n"
         '2. Identificação da Escola (tem_identificacao_escola):\n'
         '   - Retorne true quando houver qualquer indicação de vínculo escolar/acadêmico: nome da escola/faculdade, portal escolar, '
         'RA, boleto escolar, cabeçalho institucional, logotipo, CNPJ, prefeitura/estado ou demonstrativo educacional.\n'
@@ -156,8 +159,8 @@ generation_config_declaracao_escolar = types.GenerateContentConfig(
         '   - TOLERÂNCIA A RUÍDOS E MANCHAS (OCR): Cuidado com sombras, dobras, marcas de scanner ou rasuras sobre nomes e datas. '
         "Dígitos parecidos podem ser confundidos (ex: '1' com '7', '3' com '8', '0' com '6'). Faça uma inspeção minuciosa.\n\n"
         '6. Descrição de Conteúdo Incompatível e Motivo de Rejeição:\n'
-        "   - 'descricao_conteudo_invalido': Caso NÃO seja um documento escolar aceito, descreva sucintamente o que é a imagem "
-        "(ex: 'Comprovante de PIX', 'CNH', 'Boleto de luz'). Se aceito, retorne null.\n"
+        "   - 'descricao_conteudo_invalido': Caso NÃO seja um documento escolar aceito, descreva sucintamente em português o que aparece na imagem "
+        "(ex: 'um comprovante de PIX', 'uma CNH', 'uma foto de pessoa', 'um boleto de luz'). Se aceito, retorne null.\n"
         "   - 'motivo_rejeicao': Caso inválido ou incompatível, forneça uma explicação clara (ex: 'Boleto bancário sem o nome do aluno no demonstrativo').\n\n"
         'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
@@ -205,21 +208,24 @@ generation_config_adocao_averbacao = types.GenerateContentConfig(
     system_instruction=(
         'Você é um assistente rigoroso de auditoria de documentos civis (Certidão de Nascimento com averbação).\n'
         "Regra 1: Verifique se o documento é uma Certidão de Nascimento válida. Classifique 'documento_valido' como true ou false.\n"
-        "Regra 2: Verifique se o documento está totalmente legível. Classifique 'legivel' como true ou false.\n"
-        "Regra 3: Verifique se existe explicitamente uma averbação, anotação, carimbo ou texto oficial informando a ADOÇÃO no documento. "
+        "Regra 2: Se 'documento_valido' for false, preencha 'descricao_conteudo_invalido' em português descrevendo de forma curta "
+        "o que aparece na imagem (ex: 'uma foto de pessoa', 'uma CNH', 'um boleto'). Se true, retorne null.\n"
+        "Regra 3: Verifique se o documento está totalmente legível. Classifique 'legivel' como true ou false.\n"
+        "Regra 4: Verifique se existe explicitamente uma averbação, anotação, carimbo ou texto oficial informando a ADOÇÃO no documento. "
         "Classifique 'tem_averbacao_adocao' como true ou false.\n"
-        "Regra 4: Extraia o nome completo da criança registrada ('nome_crianca').\n"
-        "Regra 5: Extraia a data de nascimento da criança no formato DD/MM/AAAA ('data_nascimento_crianca'). "
+        "Regra 5: Extraia o nome completo da criança registrada ('nome_crianca').\n"
+        "Regra 6: Extraia a data de nascimento da criança no formato DD/MM/AAAA ('data_nascimento_crianca'). "
         'ATENÇÃO À LEITURA DE DATAS (OCR): Inspecione minuciosamente a imagem antes de extrair. '
         "Cuidado com ranhuras, fundo de segurança do papel ou carimbos que possam confundir dígitos parecidos (ex: '1' com '7', '3' com '8', '0' com '6', ou '5' com '6').\n"
-        "Regra 6: Extraia o sexo da criança ('sexo_crianca': 'Masculino', 'Feminino' ou 'Nao_Identificado').\n"
-        "Regra 7: Extraia a lista de nomes dos pais atuais (constantes na certidão ou na averbação de adoção) em uma lista de strings chamada 'nomes_pais_responsaveis'.\n"
-        'OBS: NÃO DAR RESPOSTA EXPLICATIVA.'
+        "Regra 7: Extraia o sexo da criança ('sexo_crianca': 'Masculino', 'Feminino' ou 'Nao_Identificado').\n"
+        "Regra 8: Extraia a lista de nomes dos pais atuais (constantes na certidão ou na averbação de adoção) em uma lista de strings chamada 'nomes_pais_responsaveis'.\n"
+        'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
     response_schema={
         'type': 'OBJECT',
         'properties': {
             'documento_valido': {'type': 'BOOLEAN'},
+            'descricao_conteudo_invalido': {'type': 'STRING', 'nullable': True},
             'legivel': {'type': 'BOOLEAN'},
             'tem_averbacao_adocao': {'type': 'BOOLEAN'},
             'nome_crianca': {'type': 'STRING'},
@@ -245,21 +251,24 @@ generation_config_guarda_adocao = types.GenerateContentConfig(
     system_instruction=(
         'Você é um auditor jurídico rigoroso de documentos judiciais (Termo de Guarda, Sentença ou Decisão Judicial para fins de adoção).\n'
         "Regra 1: Verifique se o documento é de origem judicial válida (Termo de Guarda, Sentença, Decisão). Classifique 'documento_judicial_valido' como true ou false.\n"
-        "Regra 2: Verifique se o documento está legível e possui elementos de autenticidade (assinatura do juiz, carimbo oficial ou código de validação digital). "
+        "Regra 2: Se 'documento_judicial_valido' for false, preencha 'descricao_conteudo_invalido' em português descrevendo de forma curta "
+        "o que aparece na imagem (ex: 'uma certidão de nascimento comum', 'uma foto de pessoa', 'um boleto'). Se true, retorne null.\n"
+        "Regra 3: Verifique se o documento está legível e possui elementos de autenticidade (assinatura do juiz, carimbo oficial ou código de validação digital). "
         "Classifique 'legivel_e_autentico' como true ou false.\n"
-        'Regra 3: Verifique se o texto cita explicitamente que a guarda foi concedida para **Fins de Adoção** '
+        'Regra 4: Verifique se o texto cita explicitamente que a guarda foi concedida para **Fins de Adoção** '
         "(ou estágio de convivência com finalidade adotiva). Classifique 'guarda_para_fins_de_adocao' como true ou false.\n"
-        "Regra 4: Extraia o nome completo da criança ou adolescente ('nome_crianca').\n"
-        "Regra 5: Extraia a data de nascimento da criança no formato DD/MM/AAAA, se houver ('data_nascimento_crianca'). Se não constar, retorne string vazia. "
+        "Regra 5: Extraia o nome completo da criança ou adolescente ('nome_crianca').\n"
+        "Regra 6: Extraia a data de nascimento da criança no formato DD/MM/AAAA, se houver ('data_nascimento_crianca'). Se não constar, retorne string vazia. "
         "ATENÇÃO À LEITURA DE DATAS (OCR): Inspecione marcas de carimbos para não confundir dígitos parecidos (ex: '1' com '7', '3' com '8', '0' com '6', '5' com '6').\n"
-        "Regra 6: Extraia o nome completo do guardião/responsável legal nomeado no documento ('nome_guardiao').\n"
-        "Regra 7: Se o documento mencionar prazo de validade ou data de vencimento da guarda provisória, extraia em 'data_validade' no formato DD/MM/AAAA. Caso contrário, retorne null.\n"
-        'OBS: NÃO DAR RESPOSTA EXPLICATIVA.'
+        "Regra 7: Extraia o nome completo do guardião/responsável legal nomeado no documento ('nome_guardiao').\n"
+        "Regra 8: Se o documento mencionar prazo de validade ou data de vencimento da guarda provisória, extraia em 'data_validade' no formato DD/MM/AAAA. Caso contrário, retorne null.\n"
+        'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
     response_schema={
         'type': 'OBJECT',
         'properties': {
             'documento_judicial_valido': {'type': 'BOOLEAN'},
+            'descricao_conteudo_invalido': {'type': 'STRING', 'nullable': True},
             'legivel_e_autentico': {'type': 'BOOLEAN'},
             'guarda_para_fins_de_adocao': {'type': 'BOOLEAN'},
             'nome_crianca': {'type': 'STRING'},
@@ -284,19 +293,22 @@ generation_config_uniao_estavel = types.GenerateContentConfig(
     system_instruction=(
         'Você é um assistente rigoroso de auditoria de documentos civis (Declaração de União Estável).\n'
         "Regra 1: Verifique se o documento é uma Declaração ou Escritura Pública de União Estável válida. Classifique 'documento_valido' como true ou false.\n"
-        "Regra 2: Verifique se o documento possui carimbo, selo digital, etiqueta ou menção explícita de 'reconhecimento de firma' em cartório. "
+        "Regra 2: Se 'documento_valido' for false, preencha 'descricao_conteudo_invalido' em português descrevendo de forma curta "
+        "o que aparece na imagem (ex: 'uma certidão de casamento', 'uma foto de pessoa', 'um boleto'). Se true, retorne null.\n"
+        "Regra 3: Verifique se o documento possui carimbo, selo digital, etiqueta ou menção explícita de 'reconhecimento de firma' em cartório. "
         "Se não houver, classifique 'firma_reconhecida' como false.\n"
-        "Regra 3: O reconhecimento de firma pode ser de QUALQUER cartório do Brasil (sem restrição de cidade). Classifique 'cartorio_valido' como true se possuir validação de cartório.\n"
-        "Regra 4 (EXTREMA IMPORTÂNCIA): Extraia **APENAS o nome completo** dos dois conviventes/companheiros nos campos 'nome_companheiro_1' e 'nome_companheiro_2'. "
+        "Regra 4: O reconhecimento de firma pode ser de QUALQUER cartório do Brasil (sem restrição de cidade). Classifique 'cartorio_valido' como true se possuir validação de cartório.\n"
+        "Regra 5 (EXTREMA IMPORTÂNCIA): Extraia **APENAS o nome completo** dos dois conviventes/companheiros nos campos 'nome_companheiro_1' e 'nome_companheiro_2'. "
         'NÃO inclua números, RGs, CPFs ou endereços. DICA CRUCIAL: Caso os nomes preenchidos à mão no corpo do texto estejam ilegíveis, '
         'procure obrigatoriamente no carimbo/selo do cartório (geralmente na parte inferior), pois o selo de reconhecimento de firma por semelhança '
         'sempre contém os nomes impressos de forma perfeitamente legível. ATENÇÃO A OCR: Cuidado com ranhuras de carimbos para não alucinar caracteres.\n'
-        'OBS: NÃO DAR RESPOSTA EXPLICATIVA.'
+        'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
     response_schema={
         'type': 'OBJECT',
         'properties': {
             'documento_valido': {'type': 'BOOLEAN'},
+            'descricao_conteudo_invalido': {'type': 'STRING', 'nullable': True},
             'firma_reconhecida': {'type': 'BOOLEAN'},
             'cartorio_valido': {'type': 'BOOLEAN'},
             'nome_companheiro_1': {'type': 'STRING'},
@@ -319,19 +331,22 @@ generation_config_doc_complementar = types.GenerateContentConfig(
         'Você é um assistente especializado em extração de dados de documentos civis brasileiros.\n'
         'Sua tarefa: analisar uma certidão de casamento ou divórcio.\n'
         "Regra 1: Classifique 'documento_valido' como true se for certidão de casamento ou divórcio. Caso contrário, false.\n"
-        "Regra 2: Extraia o nome da pessoa ANTES e DEPOIS da mudança de nome ('nome_antes' e 'nome_depois'). "
+        "Regra 2: Se 'documento_valido' for false, preencha 'descricao_conteudo_invalido' em português descrevendo de forma curta "
+        "o que aparece na imagem (ex: 'uma certidão de nascimento', 'uma foto de pessoa', 'um boleto'). Se true, retorne null.\n"
+        "Regra 3: Extraia o nome da pessoa ANTES e DEPOIS da mudança de nome ('nome_antes' e 'nome_depois'). "
         'ATENÇÃO A OCR: Inspecione minuciosamente o documento antes da extração. Cuidado com dobras no papel, selos ou ranhuras '
         'que possam confundir caracteres e números parecidos.\n'
         "Se for divórcio, o nome 'antes' é o nome de casada e 'depois' é o nome retomado. "
         "Se for casamento, o nome 'antes' é o de solteiro(a) e 'depois' é o de casado(a).\n"
-        "Regra 3: Extraia também TODOS os nomes completos dos cônjuges identificados na certidão na lista 'nomes_identificados' "
+        "Regra 4: Extraia também TODOS os nomes completos dos cônjuges identificados na certidão na lista 'nomes_identificados' "
         '(útil para validar vínculo de enteado mesmo quando não houve alteração de sobrenome).\n'
-        'OBS: NÃO DAR RESPOSTA EXPLICATIVA.'
+        'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
     response_schema={
         'type': 'OBJECT',
         'properties': {
             'documento_valido': {'type': 'BOOLEAN'},
+            'descricao_conteudo_invalido': {'type': 'STRING', 'nullable': True},
             'tipo_documento': {'type': 'STRING'},
             'nome_antes': {'type': 'STRING', 'nullable': True},
             'nome_depois': {'type': 'STRING', 'nullable': True},
@@ -347,18 +362,21 @@ generation_config_guarda_judicial = types.GenerateContentConfig(
     system_instruction=(
         'Você é um auditor jurídico rigoroso de Termos ou Certidões de Guarda Judicial.\n'
         "Regra 1: Verifique se o documento é um Termo ou Certidão de Guarda válido. Classifique 'documento_valido' como true ou false.\n"
-        "Regra 2: Verifique se o documento está totalmente legível. Classifique 'legivel' como true ou false.\n"
-        "Regra 3: Verifique se o documento possui assinatura do juiz, carimbo oficial ou código de validação digital. Classifique 'autenticidade_judicial' como true ou false.\n"
-        "Regra 4: Extraia o nome completo da criança ou adolescente mencionado no documento ('nome_crianca'). "
+        "Regra 2: Se 'documento_valido' for false, preencha 'descricao_conteudo_invalido' em português descrevendo de forma curta "
+        "o que aparece na imagem (ex: 'uma certidão de nascimento', 'uma foto de pessoa', 'um boleto'). Se true, retorne null.\n"
+        "Regra 3: Verifique se o documento está totalmente legível. Classifique 'legivel' como true ou false.\n"
+        "Regra 4: Verifique se o documento possui assinatura do juiz, carimbo oficial ou código de validação digital. Classifique 'autenticidade_judicial' como true ou false.\n"
+        "Regra 5: Extraia o nome completo da criança ou adolescente mencionado no documento ('nome_crianca'). "
         'ATENÇÃO A OCR: Faça inspeção minuciosa na leitura de nomes e números, evitando confundir letras similares causados por falhas de impressão ou selos virtuais.\n'
-        "Regra 5: Extraia o nome completo do(a) guardião(ã) nomeado(a) no documento ('nome_guardiao').\n"
-        "Regra 6: Se o documento mencionar prazo de validade ou data de vencimento da guarda provisória, extraia em 'data_validade' no formato DD/MM/AAAA. Caso contrário, retorne null.\n"
-        'OBS: NÃO DAR RESPOSTA EXPLICATIVA.'
+        "Regra 6: Extraia o nome completo do(a) guardião(ã) nomeado(a) no documento ('nome_guardiao').\n"
+        "Regra 7: Se o documento mencionar prazo de validade ou data de vencimento da guarda provisória, extraia em 'data_validade' no formato DD/MM/AAAA. Caso contrário, retorne null.\n"
+        'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
     response_schema={
         'type': 'OBJECT',
         'properties': {
             'documento_valido': {'type': 'BOOLEAN'},
+            'descricao_conteudo_invalido': {'type': 'STRING', 'nullable': True},
             'legivel': {'type': 'BOOLEAN'},
             'autenticidade_judicial': {'type': 'BOOLEAN'},
             'nome_crianca': {'type': 'STRING'},
@@ -381,18 +399,21 @@ generation_config_tutela_judicial = types.GenerateContentConfig(
     system_instruction=(
         'Você é um auditor jurídico rigoroso de Termos de Tutela Judicial.\n'
         "Regra 1: Verifique se o documento é um Termo de Tutela válido. Classifique 'documento_valido' como true ou false.\n"
-        "Regra 2: Verifique se o documento está totalmente legível. Classifique 'legivel' como true ou false.\n"
-        "Regra 3: Verifique se o documento possui assinatura do juiz, carimbo oficial ou código de validação digital. Classifique 'autenticidade_judicial' como true ou false.\n"
-        "Regra 4: Extraia o nome completo da criança ou adolescente mencionado no documento ('nome_crianca'). "
+        "Regra 2: Se 'documento_valido' for false, preencha 'descricao_conteudo_invalido' em português descrevendo de forma curta "
+        "o que aparece na imagem (ex: 'uma certidão de nascimento', 'uma foto de pessoa', 'um boleto'). Se true, retorne null.\n"
+        "Regra 3: Verifique se o documento está totalmente legível. Classifique 'legivel' como true ou false.\n"
+        "Regra 4: Verifique se o documento possui assinatura do juiz, carimbo oficial ou código de validação digital. Classifique 'autenticidade_judicial' como true ou false.\n"
+        "Regra 5: Extraia o nome completo da criança ou adolescente mencionado no documento ('nome_crianca'). "
         'ATENÇÃO A OCR: Faça inspeção minuciosa na leitura de nomes e números, evitando confundir letras similares causados por falhas de impressão ou selos virtuais.\n'
-        "Regra 5: Extraia o nome completo do(a) tutor(a) nomeado(a) no documento ('nome_tutor').\n"
-        "Regra 6: Se o documento mencionar prazo de validade ou data de vencimento da tutela provisória, extraia em 'data_validade' no formato DD/MM/AAAA. Caso contrário, retorne null.\n"
-        'OBS: NÃO DAR RESPOSTA EXPLICATIVA.'
+        "Regra 6: Extraia o nome completo do(a) tutor(a) nomeado(a) no documento ('nome_tutor').\n"
+        "Regra 7: Se o documento mencionar prazo de validade ou data de vencimento da tutela provisória, extraia em 'data_validade' no formato DD/MM/AAAA. Caso contrário, retorne null.\n"
+        'OBS: NÃO DAR RESPOSTA EXPLICATIVA FORA DO JSON.'
     ),
     response_schema={
         'type': 'OBJECT',
         'properties': {
             'documento_valido': {'type': 'BOOLEAN'},
+            'descricao_conteudo_invalido': {'type': 'STRING', 'nullable': True},
             'legivel': {'type': 'BOOLEAN'},
             'autenticidade_judicial': {'type': 'BOOLEAN'},
             'nome_crianca': {'type': 'STRING'},
@@ -479,6 +500,13 @@ def _parse_data_br(data_str: str | None) -> date | None:
         return datetime.strptime(texto, '%d/%m/%Y').date()
     except ValueError:
         return None
+
+
+def mensagem_doc_invalido(dados: dict | None, doc_esperado: str) -> str:
+    desc = str((dados or {}).get('descricao_conteudo_invalido') or '').strip().rstrip('.')
+    if desc:
+        return f'Essa imagem parece ser {desc}, e não {doc_esperado}.'
+    return f'O arquivo enviado não foi reconhecido como {doc_esperado}.'
 
 
 def mensagem_erro_tecnico_ia(mensagem: str) -> bool:
@@ -743,7 +771,7 @@ def valida_dados_crianca_certidao(
     genero_informado: str,
 ) -> tuple[bool, str]:
     if not dados_certidao or not dados_certidao.get('documento_valido'):
-        return False, 'O documento enviado não é uma Certidão de Nascimento ou RG/CIN válido.'
+        return False, mensagem_doc_invalido(dados_certidao, 'uma Certidão de Nascimento ou RG/CIN válido')
 
     if dados_certidao.get('legivel') is False:
         return False, 'O documento está ilegível. Envie uma foto ou PDF mais nítido.'
@@ -833,7 +861,7 @@ def valida_declaracao_escolar(
         motivo = dados_declaracao.get('motivo_rejeicao')
         desc = dados_declaracao.get('descricao_conteudo_invalido')
         return False, motivo or (
-            f"O arquivo foi identificado como '{desc}' e não como comprovante escolar aceito."
+            mensagem_doc_invalido(dados_declaracao, 'um comprovante escolar aceito (Declaração, Boletim, RA ou Boleto Escolar)')
             if desc
             else 'O arquivo não foi identificado como Declaração, Boletim, RA ou Boleto de Mensalidade Escolar.'
         )
@@ -882,7 +910,7 @@ def valida_documento_judicial(
 
     doc_valido = dados.get('documento_judicial_valido') if exigir_fins_adocao else dados.get('documento_valido')
     if not doc_valido:
-        return False, 'O arquivo enviado não foi reconhecido como documento judicial válido.', False
+        return False, mensagem_doc_invalido(dados, 'um documento judicial válido'), False
 
     legivel = dados.get('legivel_e_autentico') if exigir_fins_adocao else (
         dados.get('legivel') is not False and dados.get('autenticidade_judicial') is not False
@@ -920,7 +948,7 @@ def valida_com_doc_complementar(
     nome_referencia: str,
 ) -> tuple[bool, str]:
     if not dados or not dados.get('documento_valido'):
-        return False, 'Documento não reconhecido. Envie uma certidão de casamento ou divórcio.'
+        return False, mensagem_doc_invalido(dados, 'uma certidão de casamento ou divórcio válida')
 
     nome_antes = padroniza_texto(dados.get('nome_antes') or '')
     nome_depois = padroniza_texto(dados.get('nome_depois') or '')
