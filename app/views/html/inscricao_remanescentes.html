@@ -477,6 +477,52 @@
         <span class="insc-cart-fab-badge" id="cart-fab-badge">0</span>
     </button>
 
+    <div id="modal-robo-ia" class="ia-bot-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ia-bot-titulo">
+        <div class="ia-bot-card" id="ia-bot-card">
+            <div class="ia-bot-top">
+                <div class="ia-bot-avatar is-thinking" id="ia-bot-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 80 80" width="56" height="56" fill="none">
+                        <line x1="40" y1="8" x2="40" y2="18" stroke="currentColor" stroke-width="4" stroke-linecap="round"></line>
+                        <circle class="ia-bot-antenna" cx="40" cy="7" r="5" fill="currentColor"></circle>
+                        <rect x="14" y="18" width="52" height="44" rx="16" fill="#ffffff" stroke="currentColor" stroke-width="4"></rect>
+                        <rect x="22" y="28" width="36" height="22" rx="10" fill="currentColor" opacity="0.14"></rect>
+                        <circle class="ia-bot-eye" cx="31" cy="39" r="4.5" fill="currentColor"></circle>
+                        <circle class="ia-bot-eye" cx="49" cy="39" r="4.5" fill="currentColor"></circle>
+                        <path class="ia-bot-mouth" d="M33 52 Q40 57 47 52" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" fill="none"></path>
+                        <rect x="7" y="34" width="7" height="14" rx="3.5" fill="currentColor"></rect>
+                        <rect x="66" y="34" width="7" height="14" rx="3.5" fill="currentColor"></rect>
+                    </svg>
+                </div>
+                <div class="ia-bot-head-text">
+                    <span class="ia-bot-badge" id="ia-bot-badge">Assistente IA</span>
+                    <h3 id="ia-bot-titulo">Validando seus documentos...</h3>
+                </div>
+            </div>
+
+            <div class="ia-bot-bubble" id="ia-bot-bubble">
+                <p id="ia-bot-fala">Olá! Estou preparando seus documentos para leitura. Por favor, não feche esta janela.</p>
+            </div>
+
+            <div class="ia-bot-progress-track" id="ia-bot-progress-track">
+                <div class="ia-bot-progress-bar is-indeterminate" id="ia-bot-progress-bar"></div>
+            </div>
+
+            <ul class="ia-bot-timeline" id="ia-bot-timeline"></ul>
+
+            <div id="ia-bot-bypass-wrap" class="ia-bot-bypass hidden">
+                <label class="insc-check-row ia-bypass-check">
+                    <input type="checkbox" id="chk-bot-revisao-rh">
+                    <span>Confirmo que revisei os dados e documentos e desejo encaminhar para revisão manual do RH.</span>
+                </label>
+            </div>
+
+            <div class="ia-bot-actions hidden" id="ia-bot-actions">
+                <button type="button" class="btn-insc btn-insc-secondary" id="btn-bot-corrigir" onclick="fecharModalRoboIa()">Entendi, vou revisar</button>
+                <button type="button" class="btn-insc btn-insc-primary hidden" id="btn-bot-enviar-rh" onclick="reenviarParaRevisaoRhPeloRobo()">Encaminhar para Revisão RH</button>
+            </div>
+        </div>
+    </div>
+
     <div id="modal-pos-carrinho" class="insc-choice-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pos-carrinho">
         <div class="insc-choice-card">
             <div class="insc-choice-badge" aria-hidden="true">
@@ -677,6 +723,7 @@
             chavesS3EmValidacao: {},
             liberarRevisaoRh: false,
             ultimoErroIa: "",
+            cooldownTimer: null,
             carrinho: [],
             cacheModelosPorEscolaridade: {},
             passoAtual: 0,
@@ -689,6 +736,7 @@
         };
 
         let carrinhoMobileAberto = false;
+        let roboEmExecucao = false;
 
         function ehViewportMobile() {
             return window.matchMedia('(max-width: 900px)').matches;
@@ -723,16 +771,26 @@
             backdrop.classList.remove("open");
             if (fab) fab.setAttribute("aria-expanded", "false");
 
-            const modalPos = document.getElementById("modal-pos-carrinho");
-            const modalZoom = document.getElementById("modal-zoom-kit");
-            if ((!modalPos || modalPos.classList.contains("hidden")) && (!modalZoom || modalZoom.classList.contains("hidden"))) {
-                document.body.style.overflow = "";
-            }
+            restaurarScrollBody();
 
             if (estavaAberto && !viaPopstate && history.state && history.state.carrinhoAberto) {
                 try {
                     history.back();
                 } catch (_) {}
+            }
+        }
+
+        function restaurarScrollBody() {
+            const modalPos = document.getElementById("modal-pos-carrinho");
+            const modalZoom = document.getElementById("modal-zoom-kit");
+            const modalRobo = document.getElementById("modal-robo-ia");
+            const algumAberto =
+                (modalPos && !modalPos.classList.contains("hidden")) ||
+                (modalZoom && !modalZoom.classList.contains("hidden")) ||
+                (modalRobo && !modalRobo.classList.contains("hidden")) ||
+                carrinhoMobileAberto;
+            if (!algumAberto) {
+                document.body.style.overflow = "";
             }
         }
 
@@ -756,6 +814,132 @@
             fab.classList.add("pulse");
         }
 
+        function abrirModalRoboIa(titulo, fala) {
+            const modal = document.getElementById("modal-robo-ia");
+            const timeline = document.getElementById("ia-bot-timeline");
+            const actions = document.getElementById("ia-bot-actions");
+            const bypass = document.getElementById("ia-bot-bypass-wrap");
+            const chkBot = document.getElementById("chk-bot-revisao-rh");
+            const btnRh = document.getElementById("btn-bot-enviar-rh");
+            const track = document.getElementById("ia-bot-progress-track");
+            const bar = document.getElementById("ia-bot-progress-bar");
+            if (!modal) return;
+
+            roboEmExecucao = true;
+            if (timeline) timeline.innerHTML = "";
+            if (actions) actions.classList.add("hidden");
+            if (bypass) bypass.classList.add("hidden");
+            if (chkBot) chkBot.checked = false;
+            if (btnRh) btnRh.classList.add("hidden");
+            if (track) track.classList.remove("hidden");
+            if (bar) {
+                bar.className = "ia-bot-progress-bar is-indeterminate";
+                bar.style.width = "";
+            }
+
+            atualizarEstadoRoboIa("thinking", "Assistente IA", titulo || "Validando seus documentos...", fala || "Estou preparando tudo. Por favor, aguarde...");
+            modal.classList.remove("hidden");
+            document.body.style.overflow = "hidden";
+        }
+
+        function atualizarEstadoRoboIa(modo, badgeTexto, titulo, fala) {
+            const avatar = document.getElementById("ia-bot-avatar");
+            const badge = document.getElementById("ia-bot-badge");
+            const tituloEl = document.getElementById("ia-bot-titulo");
+            const falaEl = document.getElementById("ia-bot-fala");
+            const card = document.getElementById("ia-bot-card");
+
+            if (avatar) {
+                avatar.className = `ia-bot-avatar is-${modo}`;
+            }
+            if (card) {
+                card.className = `ia-bot-card is-${modo}`;
+            }
+            if (badge && badgeTexto) badge.textContent = badgeTexto;
+            if (tituloEl && titulo) tituloEl.textContent = titulo;
+            if (falaEl && fala) falaEl.textContent = fala;
+        }
+
+        function adicionarPassoTimelineRobo(mensagem, tipo = "info") {
+            const timeline = document.getElementById("ia-bot-timeline");
+            if (!timeline || !mensagem) return;
+
+            const icone = tipo === "ok" ? "✓" : tipo === "warn" ? "!" : tipo === "error" ? "×" : "•";
+            const item = document.createElement("li");
+            item.className = `ia-bot-step is-${tipo}`;
+            item.innerHTML = `<span class="ia-bot-step-dot" aria-hidden="true">${icone}</span><span class="ia-bot-step-text">${escaparHtml(mensagem)}</span>`;
+            timeline.appendChild(item);
+            timeline.scrollTop = timeline.scrollHeight;
+        }
+
+        function finalizarModalRoboComErro(mensagem, liberarBypass, erroTecnico) {
+            roboEmExecucao = false;
+            const actions = document.getElementById("ia-bot-actions");
+            const bypass = document.getElementById("ia-bot-bypass-wrap");
+            const btnRh = document.getElementById("btn-bot-enviar-rh");
+            const track = document.getElementById("ia-bot-progress-track");
+            const btnCorrigir = document.getElementById("btn-bot-corrigir");
+
+            if (track) track.classList.add("hidden");
+            atualizarEstadoRoboIa(
+                erroTecnico ? "retry" : "error",
+                erroTecnico ? "Atenção" : "Divergência encontrada",
+                erroTecnico ? "Instabilidade temporária" : "Ops, encontrei uma divergência",
+                mensagem || "Não foi possível validar os documentos enviados."
+            );
+            adicionarPassoTimelineRobo(mensagem || "Falha na validação.", erroTecnico ? "warn" : "error");
+
+            const podeEnviarRh = Boolean(liberarBypass && !erroTecnico);
+            if (bypass) bypass.classList.toggle("hidden", !podeEnviarRh);
+            if (btnRh) btnRh.classList.toggle("hidden", !podeEnviarRh);
+            if (btnCorrigir) btnCorrigir.textContent = podeEnviarRh ? "Vou corrigir o arquivo" : "Entendi, vou revisar";
+            if (actions) actions.classList.remove("hidden");
+        }
+
+        function fecharModalRoboIa(forcar = false) {
+            if (roboEmExecucao && !forcar) return;
+            const modal = document.getElementById("modal-robo-ia");
+            if (modal) modal.classList.add("hidden");
+            roboEmExecucao = false;
+            restaurarScrollBody();
+        }
+
+        function reenviarParaRevisaoRhPeloRobo() {
+            const chkBot = document.getElementById("chk-bot-revisao-rh");
+            const chkForm = document.getElementById("chk-solicitar-revisao-rh");
+            if (!chkBot || !chkBot.checked) {
+                mostrarToast("Marque a confirmação acima para encaminhar ao RH.", "warn", "Confirmação necessária");
+                return;
+            }
+            if (chkForm) chkForm.checked = true;
+            fecharModalRoboIa(true);
+            adicionarAoCarrinhoOuAvancar(null, true);
+        }
+
+        function iniciarCooldownBotao(segundos) {
+            const btn = document.getElementById("btn-validar-beneficiario");
+            if (!btn) return;
+            if (estado.cooldownTimer) {
+                clearInterval(estado.cooldownTimer);
+                estado.cooldownTimer = null;
+            }
+            let restante = Math.max(1, parseInt(segundos, 10) || 5);
+            const textoOriginal = estado.isJovem ? "Continuar para Kit" : "Adicionar ao Carrinho";
+            btn.disabled = true;
+            btn.textContent = `Aguarde ${restante}s...`;
+            estado.cooldownTimer = setInterval(() => {
+                restante -= 1;
+                if (restante <= 0) {
+                    clearInterval(estado.cooldownTimer);
+                    estado.cooldownTimer = null;
+                    btn.disabled = false;
+                    btn.textContent = textoOriginal;
+                } else {
+                    btn.textContent = `Aguarde ${restante}s...`;
+                }
+            }, 1000);
+        }
+
         function abrirModalPosCarrinho(nomeDependente) {
             const modal = document.getElementById("modal-pos-carrinho");
             const texto = document.getElementById("texto-modal-pos-carrinho");
@@ -772,10 +956,7 @@
             const modal = document.getElementById("modal-pos-carrinho");
             if (!modal) return;
             modal.classList.add("hidden");
-            const zoomAberto = document.getElementById("modal-zoom-kit");
-            if (!zoomAberto || zoomAberto.classList.contains("hidden")) {
-                document.body.style.overflow = "";
-            }
+            restaurarScrollBody();
         }
 
         async function escolherKitPeloModal() {
@@ -905,7 +1086,6 @@
             }
 
             box.classList.remove("hidden");
-            box.scrollIntoView({ behavior: "smooth", block: "center" });
         }
 
         function obterDocsDoFluxo(chaveFluxo) {
@@ -1617,8 +1797,82 @@
             }
         }
 
-        async function adicionarAoCarrinhoOuAvancar(e) {
-            e.preventDefault();
+        async function lerStreamValidacaoIa(response) {
+            const contentType = response.headers.get("content-type") || "";
+            if (!contentType.includes("text/event-stream") || !response.body) {
+                const json = await parseJsonSeguro(response);
+                return { httpStatus: response.status, payload: json };
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            let buffer = "";
+            let resultadoFinal = null;
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+
+                const blocos = buffer.split("\n\n");
+                buffer = blocos.pop() || "";
+
+                for (const bloco of blocos) {
+                    const linhas = bloco.split("\n");
+                    let evento = "message";
+                    let dadosRaw = "";
+                    for (const linha of linhas) {
+                        if (linha.startsWith("event:")) evento = linha.slice(6).trim();
+                        else if (linha.startsWith("data:")) dadosRaw += linha.slice(5).trim();
+                    }
+                    if (!dadosRaw) continue;
+                    let obj = null;
+                    try {
+                        obj = JSON.parse(dadosRaw);
+                    } catch (_) {
+                        continue;
+                    }
+
+                    if (evento === "status") {
+                        const etapa = obj.etapa || "analisando";
+                        if (etapa === "retry") {
+                            atualizarEstadoRoboIa("retry", "Nova tentativa", "Aguardando para tentar novamente...", obj.mensagem);
+                            adicionarPassoTimelineRobo(obj.mensagem, "warn");
+                        } else if (etapa === "fallback") {
+                            atualizarEstadoRoboIa("fallback", "Fallback ativo", "Alternando motor de IA...", obj.mensagem);
+                            adicionarPassoTimelineRobo(obj.mensagem, "warn");
+                        } else if (etapa === "doc_ok") {
+                            atualizarEstadoRoboIa("thinking", "Assistente IA", "Documento verificado!", obj.mensagem);
+                            adicionarPassoTimelineRobo(obj.mensagem, "ok");
+                        } else if (etapa === "erro") {
+                            adicionarPassoTimelineRobo(obj.mensagem, "error");
+                        } else {
+                            atualizarEstadoRoboIa("thinking", "Assistente IA", "Validando seus documentos...", obj.mensagem);
+                            adicionarPassoTimelineRobo(obj.mensagem, "info");
+                        }
+                    } else if (evento === "resultado") {
+                        resultadoFinal = { httpStatus: obj.http_status || 200, payload: obj.payload || {} };
+                    }
+                }
+            }
+
+            if (!resultadoFinal) {
+                return {
+                    httpStatus: 500,
+                    payload: {
+                        sucesso: false,
+                        erro_tecnico: true,
+                        mensagem: "A conexão foi interrompida durante a análise. Tente novamente em instantes."
+                    }
+                };
+            }
+            return resultadoFinal;
+        }
+
+        async function adicionarAoCarrinhoOuAvancar(e, forcarViaModalRobo = false) {
+            if (e) e.preventDefault();
+            if (roboEmExecucao) return;
+
             limparAlerta();
             limparErrosVisuais();
 
@@ -1642,7 +1896,14 @@
 
             const btn = document.getElementById("btn-validar-beneficiario");
             const textoOriginal = estado.isJovem ? "Continuar para Kit" : "Adicionar ao Carrinho";
-            definirEstadoBotao(btn, true, "Enviando e validando...", textoOriginal);
+            definirEstadoBotao(btn, true, "Analisando...", textoOriginal);
+
+            abrirModalRoboIa(
+                "Recebendo seus documentos...",
+                "Olá! Estou enviando e verificando cada arquivo com cuidado. Não feche esta janela."
+            );
+
+            let ativouCooldown = false;
 
             try {
                 const urlsDocumentosS3 = [];
@@ -1650,6 +1911,9 @@
 
                 for (const d of docs) {
                     if (!estado.chavesS3EmValidacao[d.id]) {
+                        atualizarEstadoRoboIa("thinking", "Envio seguro", "Enviando arquivo...", `Subindo: ${d.label}`);
+                        adicionarPassoTimelineRobo(`Enviando ${d.label}...`, "info");
+
                         const formData = new FormData();
                         formData.append("arquivo", estado.arquivosSelecionados[d.id]);
                         formData.append("tipo_doc", d.id);
@@ -1660,6 +1924,7 @@
                         });
                         const upData = await parseJsonSeguro(upRes);
                         if (!upData.sucesso) {
+                            finalizarModalRoboComErro(upData.mensagem || "Erro ao enviar documento.", false, true);
                             mostrarAlerta(upData.mensagem || "Erro ao enviar documento.", "error");
                             return;
                         }
@@ -1668,6 +1933,7 @@
                             chave_s3: upData.chave_s3,
                             nome: upData.nome_arquivo
                         };
+                        adicionarPassoTimelineRobo(`${d.label} enviado com sucesso.`, "ok");
                     }
 
                     const docSalvo = estado.chavesS3EmValidacao[d.id];
@@ -1675,14 +1941,17 @@
                     chavesS3Map[d.id] = docSalvo.chave_s3;
                 }
 
-                definirEstadoBotao(btn, true, "Validando documentos...", textoOriginal);
-
                 const chkRevisaoRh = document.getElementById("chk-solicitar-revisao-rh");
-                const solicitarRevisaoRh = Boolean(estado.liberarRevisaoRh && chkRevisaoRh && chkRevisaoRh.checked);
+                const solicitarRevisaoRh = Boolean(forcarViaModalRobo || (estado.liberarRevisaoRh && chkRevisaoRh && chkRevisaoRh.checked));
+
+                atualizarEstadoRoboIa("thinking", "Assistente IA", "Iniciando leitura inteligente...", "Agora vou conferir os dados dos documentos enviados.");
 
                 const valRes = await fetch('/api/inscricao/validar-dependente', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'text/event-stream, application/json'
+                    },
                     body: JSON.stringify({
                         fluxo: estado.beneficiarioEmEdicao.fluxo_codigo,
                         nome_dependente: estado.beneficiarioEmEdicao.nome_filho,
@@ -1692,24 +1961,48 @@
                         solicitar_revisao_rh: solicitarRevisaoRh
                     })
                 });
-                const valData = await parseJsonSeguro(valRes);
+
+                const { httpStatus, payload: valData } = await lerStreamValidacaoIa(valRes);
 
                 if (!valData.sucesso) {
+                    if (httpStatus === 429 || valData.rate_limited) {
+                        ativouCooldown = true;
+                        iniciarCooldownBotao(valData.retry_after || 5);
+                    }
                     exibirRetornoValidacaoIa(
                         valData.mensagem || "Divergência na validação dos documentos.",
                         Boolean(valData.liberar_revisao_rh),
                         Boolean(valData.erro_tecnico)
                     );
-                    mostrarToast(
+                    finalizarModalRoboComErro(
                         valData.mensagem || "Verifique os documentos enviados.",
-                        valData.erro_tecnico ? "warn" : "error",
-                        valData.erro_tecnico ? "Instabilidade temporária" : "Atenção na validação"
+                        Boolean(valData.liberar_revisao_rh),
+                        Boolean(valData.erro_tecnico)
                     );
                     return;
                 }
 
                 const statusValidacao = valData.status_validacao || "PENDENTE_RH";
                 const motivoReprovaIa = valData.motivo_reprova_ia || (valData.requer_revisao_rh ? valData.mensagem : "");
+
+                atualizarEstadoRoboIa(
+                    statusValidacao === "APROVADO_IA" ? "success" : "retry",
+                    statusValidacao === "APROVADO_IA" ? "Validado!" : "Encaminhado ao RH",
+                    statusValidacao === "APROVADO_IA" ? "Tudo certo por aqui!" : "Enviado para conferência do RH",
+                    valData.mensagem || "Validação concluída."
+                );
+                adicionarPassoTimelineRobo(
+                    statusValidacao === "APROVADO_IA" ? "Validação automática concluída." : "Encaminhado para revisão manual do RH.",
+                    statusValidacao === "APROVADO_IA" ? "ok" : "warn"
+                );
+                const bar = document.getElementById("ia-bot-progress-bar");
+                if (bar) {
+                    bar.className = "ia-bot-progress-bar";
+                    bar.style.width = "100%";
+                }
+
+                await new Promise(resolve => setTimeout(resolve, 900));
+                fecharModalRoboIa(true);
 
                 if (valData.requer_revisao_rh) {
                     mostrarToast(valData.mensagem || "Documento encaminhado para revisão do RH.", "warn", "Revisão do RH necessária");
@@ -1749,9 +2042,12 @@
                     abrirModalPosCarrinho(novoItem.nome_filho);
                 }
             } catch (err) {
+                finalizarModalRoboComErro(err.message || "Erro de conexão ao enviar documentos.", false, true);
                 mostrarAlerta(err.message || "Erro de conexão ao enviar documentos.", "error");
             } finally {
-                definirEstadoBotao(btn, false, "", textoOriginal);
+                if (!ativouCooldown) {
+                    definirEstadoBotao(btn, false, "", textoOriginal);
+                }
             }
         }
 
@@ -1851,10 +2147,7 @@
         function fecharZoomKit() {
             document.getElementById("modal-zoom-kit").classList.add("hidden");
             document.getElementById("zoom-kit-img").src = "";
-            const modalPos = document.getElementById("modal-pos-carrinho");
-            if ((!modalPos || modalPos.classList.contains("hidden")) && !carrinhoMobileAberto) {
-                document.body.style.overflow = "";
-            }
+            restaurarScrollBody();
         }
 
         function fecharZoomPorBackdrop(event) {
@@ -1873,6 +2166,11 @@
 
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
+                const modalRobo = document.getElementById("modal-robo-ia");
+                if (modalRobo && !modalRobo.classList.contains("hidden")) {
+                    if (!roboEmExecucao) fecharModalRoboIa();
+                    return;
+                }
                 if (carrinhoMobileAberto) {
                     fecharCarrinhoMobile();
                     return;

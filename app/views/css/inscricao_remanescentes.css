@@ -645,6 +645,261 @@ body:has(.insc-shell.is-login-view) {
     margin-bottom: 0;
 }
 
+/* ===== MODAL ROBOZINHO ASSISTENTE IA ===== */
+.ia-bot-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 14000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.ia-bot-card {
+    width: 100%;
+    max-width: 490px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 28px 56px rgba(15, 23, 42, 0.28);
+    animation: iaBotIn 0.22s ease-out;
+}
+
+@keyframes iaBotIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.ia-bot-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.ia-bot-avatar {
+    width: 68px;
+    height: 68px;
+    border-radius: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--brand-soft);
+    color: var(--brand);
+    transition: background 0.25s ease, color 0.25s ease;
+}
+
+.ia-bot-avatar.is-thinking {
+    background: var(--brand-soft);
+    color: var(--brand);
+    animation: iaBotFloat 2.1s ease-in-out infinite;
+}
+
+.ia-bot-avatar.is-retry,
+.ia-bot-avatar.is-fallback {
+    background: var(--warn-soft);
+    color: var(--warn);
+    animation: iaBotFloat 1.6s ease-in-out infinite;
+}
+
+.ia-bot-avatar.is-success {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.ia-bot-avatar.is-error {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+@keyframes iaBotFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+.ia-bot-avatar.is-thinking .ia-bot-antenna,
+.ia-bot-avatar.is-retry .ia-bot-antenna,
+.ia-bot-avatar.is-fallback .ia-bot-antenna {
+    animation: iaBotPulse 1s ease-in-out infinite;
+}
+
+@keyframes iaBotPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+.ia-bot-head-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.ia-bot-badge {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-hover);
+    margin-bottom: 4px;
+}
+
+.ia-bot-card.is-retry .ia-bot-badge,
+.ia-bot-card.is-fallback .ia-bot-badge {
+    background: var(--warn-soft);
+    color: #92400e;
+}
+
+.ia-bot-card.is-success .ia-bot-badge {
+    background: var(--success-soft);
+    color: #166534;
+}
+
+.ia-bot-card.is-error .ia-bot-badge {
+    background: var(--danger-soft);
+    color: #991b1b;
+}
+
+.ia-bot-head-text h3 {
+    font-size: 1.06rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.ia-bot-bubble {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px 15px;
+    margin-bottom: 14px;
+    color: var(--text-primary);
+    font-size: 0.88rem;
+    line-height: 1.48;
+    font-weight: 600;
+}
+
+.ia-bot-card.is-error .ia-bot-bubble {
+    background: var(--danger-bg);
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.ia-bot-card.is-retry .ia-bot-bubble,
+.ia-bot-card.is-fallback .ia-bot-bubble {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.ia-bot-card.is-success .ia-bot-bubble {
+    background: var(--success-bg);
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+.ia-bot-progress-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    margin-bottom: 14px;
+}
+
+.ia-bot-progress-bar {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--funfarme-blue-mid), var(--funfarme-accent));
+    transition: width 0.3s ease;
+}
+
+.ia-bot-progress-bar.is-indeterminate {
+    width: 45%;
+    animation: iaBotSlide 1.35s ease-in-out infinite;
+}
+
+@keyframes iaBotSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(240%); }
+}
+
+.ia-bot-timeline {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 185px;
+    overflow-y: auto;
+    padding: 4px 2px;
+    margin-bottom: 8px;
+}
+
+.ia-bot-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 0.79rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+}
+
+.ia-bot-step-dot {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.ia-bot-step.is-ok .ia-bot-step-dot {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.ia-bot-step.is-warn .ia-bot-step-dot {
+    background: var(--warn-soft);
+    color: var(--warn);
+}
+
+.ia-bot-step.is-error .ia-bot-step-dot {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.ia-bot-bypass {
+    margin-top: 8px;
+}
+
+.ia-bot-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 16px;
+    flex-wrap: wrap;
+}
+
 .insc-alert {
     display: flex;
     align-items: flex-start;
@@ -690,7 +945,7 @@ body:has(.insc-shell.is-login-view) {
     position: fixed;
     top: 16px;
     right: 16px;
-    z-index: 12500;
+    z-index: 14500;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1744,7 +1999,8 @@ body:has(.insc-shell.is-login-view) {
         margin-left: 62px;
     }
 
-    .insc-actions .btn-insc {
+    .insc-actions .btn-insc,
+    .ia-bot-actions .btn-insc {
         width: 100%;
     }
 }
