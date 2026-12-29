@@ -130,36 +130,40 @@ def ativar_edital(id_edital: int, usuario_nome: str = 'admin') -> ConfiguracaoCa
 
 
 def atualizar_configuracao_campanha(dados: dict, usuario_nome: str = 'admin') -> ConfiguracaoCampanha:
+    from app.models import LogAuditoriaInscricao
+
     config = obter_configuracao_campanha()
-    modo_anterior = config.controlar_estoque_inscricao
 
-    try:
-        if 'inscricoes_abertas' in dados:
-            config.inscricoes_abertas = bool(dados['inscricoes_abertas'])
-        if 'controlar_estoque_inscricao' in dados:
-            config.controlar_estoque_inscricao = bool(dados['controlar_estoque_inscricao'])
-        if 'usar_ia_automatica' in dados:
-            config.usar_ia_automatica = bool(dados['usar_ia_automatica'])
-        if 'mensagem_fechamento' in dados:
-            config.mensagem_fechamento = (dados['mensagem_fechamento'] or '').strip() or None
-        if 'ano_escolar_referencia' in dados and str(dados['ano_escolar_referencia']).strip():
-            config.ano_escolar_referencia = str(dados['ano_escolar_referencia']).strip()
+    if 'inscricoes_abertas' in dados:
+        config.inscricoes_abertas = bool(dados['inscricoes_abertas'])
+    if 'controlar_estoque_inscricao' in dados:
+        config.controlar_estoque_inscricao = bool(dados['controlar_estoque_inscricao'])
+    if 'usar_ia_automatica' in dados:
+        config.usar_ia_automatica = bool(dados['usar_ia_automatica'])
+    if 'permitir_inscricao_medicos' in dados:
+        config.permitir_inscricao_medicos = bool(dados['permitir_inscricao_medicos'])
+    if 'mensagem_fechamento' in dados:
+        config.mensagem_fechamento = (dados['mensagem_fechamento'] or '').strip() or None
+    if 'ano_escolar_referencia' in dados and dados['ano_escolar_referencia']:
+        config.ano_escolar_referencia = str(dados['ano_escolar_referencia']).strip()
 
-        config.atualizado_por = usuario_nome
+    config.atualizado_por = usuario_nome
+    config.atualizado_em = datetime.now(timezone.utc)
 
-        if modo_anterior != config.controlar_estoque_inscricao:
-            novo_modo = 'ESTOQUE_REAL' if config.controlar_estoque_inscricao else 'LIVRE_PRE_COMPRA'
-            db.session.add(LogAuditoriaInscricao(
-                id_edital=config.id_edital_ativo,
-                acao='TOGGLE_MODO_ESTOQUE',
-                detalhes=f'Modo alterado para {novo_modo} por {usuario_nome}.',
-            ))
-
-        db.session.commit()
-        return config
-    except Exception:
-        db.session.rollback()
-        raise
+    db.session.add(LogAuditoriaInscricao(
+        id_edital=config.id_edital_ativo,
+        cracha=None,
+        ip_origem=None,
+        acao='TOGGLE_CAMPANHA',
+        detalhes=(
+            f"inscricoes_abertas={config.inscricoes_abertas}, "
+            f"controlar_estoque={config.controlar_estoque_inscricao}, "
+            f"usar_ia={config.usar_ia_automatica}, "
+            f"permitir_medicos={config.permitir_inscricao_medicos}"
+        ),
+    ))
+    db.session.commit()
+    return config
 
 
 def obter_resumo_pre_virada() -> dict:

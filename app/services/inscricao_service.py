@@ -19,6 +19,28 @@ SITUACOES_INVALIDAS = {'DESLIGADO', 'APOSENTADORIA P/INVALIDEZ'}
 CARGOS_REJEITADOS = {'0', '00'}
 CARGOS_JOVEM_APRENDIZ = {600, 601, 602, 5001}
 
+CARGOS_REJEITADO_LEGADO = {
+    '1013', '11', '1159', '1161', '12', '125', '135', '137', '156', '157',
+    '158', '161', '162', '171', '172', '173', '174', '175', '176', '177',
+    '178', '179', '180', '181', '182', '184', '194', '244', '245', '246',
+    '247', '248', '249', '251', '257', '258', '259', '260', '261', '262',
+    '263', '264', '265', '267', '269', '270', '271', '273', '274', '279',
+    '280', '282', '283', '286', '287', '288', '291', '294', '295', '297',
+    '298', '300', '301', '307', '308', '309', '310', '311', '312', '313',
+    '314', '316', '317', '319', '322', '323', '326', '348', '349', '359',
+    '453', '48', '49', '497', '499', '50', '51', '518', '519', '52',
+    '520', '53', '530', '54', '55', '56', '57', '66', '666', '789',
+    '799', '8020', '8026', '807', '808', '809', '823', '837', '840', '857',
+    '858', '875', '9000', '9042', '910', '921', '933', '935', '936', '940',
+    '943', '944', '945', '948', '953', '954', '955', '956', '957', '958',
+    '959', '960', '961', '962', '963', '964', '965', '968', '975', '976',
+    '977', '978', '979', '980', '981', '982', '983', '984', '985', '987',
+    '988', '989', '993', '994', '995', '996', '997', '998',
+}
+
+
+
+
 LIMITE_FALHAS_AUTH = 5
 JANELA_BLOQUEIO_MINUTOS = 5
 
@@ -137,8 +159,25 @@ def autenticar_colaborador_triplo(cracha_raw, cpf_raw, data_nasc_raw, ip_origem:
     if situacao in SITUACOES_INVALIDAS:
         return False, f'Colaborador não elegível ({colaborador.descricao_situacao}).', None
 
-    if str(colaborador.id_cargo or '') in CARGOS_REJEITADOS:
+    cargo_str = str(colaborador.id_cargo or '').strip()
+    if cargo_str in CARGOS_REJEITADOS:
         return False, 'Seu cargo não está elegível para este benefício.', None
+
+    if not bool(config.permitir_inscricao_medicos) and cargo_str in CARGOS_REJEITADO_LEGADO:
+        registrar_log_inscricao(
+            'BLOQUEIO_MEDICO',
+            f'Cargo {cargo_str} bloqueado por regra da campanha.',
+            cracha=cracha,
+            ip_origem=ip_origem,
+            id_edital=config.id_edital_ativo,
+        )
+        db.session.commit()
+        return (
+            False,
+            'No momento, o portal de inscrição não está disponível para o corpo clínico médico neste edital. '
+            'Em caso de dúvidas, procure o RH.',
+            None,
+        )
 
     is_jovem = int(colaborador.id_cargo or -1) in CARGOS_JOVEM_APRENDIZ
     if is_jovem and verificar_duplicidade_jovem_aprendiz(cracha, config.ciclo_ano):

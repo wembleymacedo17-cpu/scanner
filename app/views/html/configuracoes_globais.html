@@ -146,6 +146,17 @@
                         <span class="campanha-toggle-status" id="status-usar-ia">ATIVA</span>
                     </div>
                 </div>
+
+                <div class="campanha-toggle-item">
+                    <label class="switch-campanha">
+                        <input type="checkbox" id="toggle-permitir-medicos" onchange="alterarToggle('permitir_inscricao_medicos', this)">
+                        <span class="slider-campanha"></span>
+                    </label>
+                    <div class="campanha-toggle-text">
+                        <span class="campanha-toggle-title">Médicos</span>
+                        <span class="campanha-toggle-status" id="status-permitir-medicos">PERMITIDOS</span>
+                    </div>
+                </div>
             </div>
         </section>
         {% endif %}
@@ -541,6 +552,15 @@
             chkIa.checked = Boolean(config.usar_ia_automatica);
             lblIa.textContent = config.usar_ia_automatica ? "ATIVA" : "FILA MANUAL RH";
             lblIa.className = `campanha-toggle-status ${config.usar_ia_automatica ? "status-on" : ""}`;
+
+            const chkMed = document.getElementById("toggle-permitir-medicos");
+            const lblMed = document.getElementById("status-permitir-medicos");
+            if (chkMed && lblMed) {
+                const permitidos = config.permitir_inscricao_medicos !== false;
+                chkMed.checked = permitidos;
+                lblMed.textContent = permitidos ? "PERMITIDOS" : "BLOQUEADOS";
+                lblMed.className = `campanha-toggle-status ${permitidos ? "status-on" : ""}`;
+            }
 
             document.getElementById("btn-exportar-precompra").href =
                 `/api/campanha/exportar-precompra?id_edital=${config.id_edital_ativo}`;
