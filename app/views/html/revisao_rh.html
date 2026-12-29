@@ -161,13 +161,22 @@
             <div id="sanit-panel-historico" class="rh-sanit-body hidden">
                 <div class="rh-sanit-controls">
                     <span class="rh-sanit-hint">Registros aplicados recentemente com snapshot salvo para reversão rápida.</span>
-                    <button type="button" id="btn-sanit-hist-refresh" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="carregarHistoricoSanitizador()">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="23 4 23 10 17 10"></polyline>
-                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                        </svg>
-                        <span>Atualizar Histórico</span>
-                    </button>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" id="btn-sanit-reverter-todos" class="rh-btn rh-btn-danger rh-btn-compact hidden" onclick="abrirModalReverterTodasSanitizacoes()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="9 14 4 9 9 4"></polyline>
+                                <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+                            </svg>
+                            <span>Desfazer Todos</span>
+                        </button>
+                        <button type="button" id="btn-sanit-hist-refresh" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="carregarHistoricoSanitizador()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                            </svg>
+                            <span>Atualizar Histórico</span>
+                        </button>
+                    </div>
                 </div>
                 <div id="sanit-historico-container" class="rh-sanit-list">
                     <div class="rh-empty-state" style="padding: 36px 16px;">
@@ -181,10 +190,10 @@
     <div id="modal-reverter-sanitizacao" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-rev-sanit" onclick="fecharModalPorBackdrop(event, 'modal-reverter-sanitizacao')">
         <div class="rh-modal-card">
             <h3 id="titulo-modal-rev-sanit">Desfazer Sanitização</h3>
-            <p>O cartão voltará exatamente ao snapshot anterior (resumo_kits, qtd_kits e status) e o estoque será recalibrado.</p>
+            <p id="sub-modal-rev-sanit">O cartão voltará exatamente ao snapshot anterior (resumo_kits, qtd_kits e status) e o estoque será recalibrado.</p>
             <div class="rh-modal-highlight" id="resumo-modal-rev-sanit"></div>
             <label for="textarea-motivo-rev-sanit" class="rh-modal-label">Motivo da reversão (mínimo de 5 caracteres)</label>
-            <textarea id="textarea-motivo-rev-sanit" class="rh-modal-textarea" placeholder="Ex.: Irmãos com nomes semelhantes identificados manualmente."></textarea>
+            <textarea id="textarea-motivo-rev-sanit" class="rh-modal-textarea" placeholder="Ex.: Clique acidental durante teste."></textarea>
             <div class="rh-modal-actions">
                 <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-reverter-sanitizacao')">Cancelar</button>
                 <button type="button" id="btn-confirmar-rev-sanit" class="rh-btn rh-btn-danger" onclick="confirmarReversaoSanitizador()">Confirmar Reversão</button>
@@ -417,7 +426,8 @@
             sanitAchados: [],
             sanitSelecionados: new Set(),
             sanitHistorico: [],
-            sanitAuditoriaReverter: null
+            sanitAuditoriaReverter: null,
+            sanitReverterTodos: false
         };
 
         function escaparHtml(valor) {
@@ -812,6 +822,7 @@
 
         async function carregarHistoricoSanitizador() {
             const btn = document.getElementById("btn-sanit-hist-refresh");
+            const btnTodos = document.getElementById("btn-sanit-reverter-todos");
             const container = document.getElementById("sanit-historico-container");
             const htmlPadrao = `${RH_SVGS.refresh}<span>Atualizar Histórico</span>`;
             definirBotaoCarregando(btn, true, "Carregando...", htmlPadrao);
@@ -826,6 +837,10 @@
                 }
 
                 rhEstado.sanitHistorico = data.historico || [];
+                const pendentesReversao = rhEstado.sanitHistorico.filter(h => !h.revertido).length;
+                if (btnTodos) {
+                    btnTodos.classList.toggle("hidden", pendentesReversao === 0);
+                }
                 if (!container) return;
 
                 if (rhEstado.sanitHistorico.length === 0) {
@@ -887,7 +902,11 @@
             const item = rhEstado.sanitHistorico.find(h => Number(h.id_auditoria) === Number(idAuditoria));
             if (!item) return;
 
+            rhEstado.sanitReverterTodos = false;
             rhEstado.sanitAuditoriaReverter = Number(idAuditoria);
+            document.getElementById("titulo-modal-rev-sanit").textContent = "Desfazer Sanitização";
+            document.getElementById("sub-modal-rev-sanit").textContent =
+                "O cartão voltará exatamente ao snapshot anterior (resumo_kits, qtd_kits e status) e o estoque será recalibrado.";
             document.getElementById("resumo-modal-rev-sanit").innerHTML = `
                 <strong>Auditoria #${escaparHtml(item.id_auditoria)} — Crachá ${escaparHtml(item.cracha)}</strong><br>
                 ${escaparHtml(item.tipo_publico)} #${escaparHtml(item.id_retirada)} • ${escaparHtml(item.tipo_inconsistencia)}
@@ -898,9 +917,26 @@
             setTimeout(() => textarea.focus(), 80);
         }
 
+        function abrirModalReverterTodasSanitizacoes() {
+            rhEstado.sanitReverterTodos = true;
+            rhEstado.sanitAuditoriaReverter = null;
+            document.getElementById("titulo-modal-rev-sanit").textContent = "Desfazer Todas as Sanitizações";
+            document.getElementById("sub-modal-rev-sanit").textContent =
+                "Todos os registros ainda com status APLICADO voltarão ao snapshot anterior e o estoque será recalibrado.";
+            document.getElementById("resumo-modal-rev-sanit").innerHTML = `
+                <strong>Reversão em lote (DTL + Savepoint)</strong><br>
+                Cada item é restaurado individualmente dentro da transação com registro de auditoria.
+            `;
+            const textarea = document.getElementById("textarea-motivo-rev-sanit");
+            textarea.value = "";
+            abrirModal("modal-reverter-sanitizacao");
+            setTimeout(() => textarea.focus(), 80);
+        }
+
         async function confirmarReversaoSanitizador() {
+            const emLote = Boolean(rhEstado.sanitReverterTodos);
             const idAud = rhEstado.sanitAuditoriaReverter;
-            if (!idAud) return;
+            if (!emLote && !idAud) return;
 
             const textarea = document.getElementById("textarea-motivo-rev-sanit");
             const motivo = (textarea.value || "").trim();
@@ -912,10 +948,11 @@
 
             const btn = document.getElementById("btn-confirmar-rev-sanit");
             const htmlPadrao = "Confirmar Reversão";
-            definirBotaoCarregando(btn, true, "Revertendo...", htmlPadrao);
+            definirBotaoCarregando(btn, true, emLote ? "Revertendo todos..." : "Revertendo...", htmlPadrao);
 
             try {
-                const res = await fetch(`/api/sanitizacao/${idAud}/reverter`, {
+                const url = emLote ? "/api/sanitizacao/reverter-todos" : `/api/sanitizacao/${idAud}/reverter`;
+                const res = await fetch(url, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ motivo })
@@ -928,6 +965,7 @@
                 }
 
                 fecharModal("modal-reverter-sanitizacao");
+                rhEstado.sanitReverterTodos = false;
                 mostrarToast(data.mensagem || "Sanitização revertida.", "success", "Reversão concluída");
                 await carregarHistoricoSanitizador();
             } catch (err) {

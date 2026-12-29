@@ -459,3 +459,64 @@ def listar_historico_sanitizacao(limite: int = 30) -> list[dict]:
         .all()
     )
     return [i.to_dict() for i in itens]
+
+def reverter_todas_sanitizacoes(
+    revertido_por: str,
+    motivo_reversao: str,
+) -> tuple[bool, dict, int]:
+    if not motivo_reversao or len(motivo_reversao.strip()) < 5:
+        return False, {'sucesso': False, 'mensagem': 'Informe o motivo da reversão (mínimo 5 caracteres).'}, 400
+
+    revertidos = 0
+    falhas = []
+    motivo_limpo = motivo_reversao.strip()
+
+    with transacao_dtl('reverter_todas_sanitizacoes') as sessao:
+        itens = (
+            sessao.query(AuditoriaSanitizacao)
+            .filter_by(revertido=False)
+            .order_by(AuditoriaSanitizacao.id_auditoria.desc())
+            .all()
+        )
+        if not itens:
+            return False, {'sucesso': False, 'mensagem': 'Não há registros pendentes de reversão.'}, 409
+
+        for aud in itens:
+            try:
+                with ponto_salvamento(f'undo_sanit_{aud.id_auditoria}'):
+                    ret_cls = RetiradaJovemAprendiz if aud.tipo_publico == 'Jovem Aprendiz' else RetiradaDependente
+                    reg = sessao.query(ret_cls).filter_by(id_retirada=aud.id_retirada).with_for_update().first()
+                    if not reg:
+                        raise ValueError('Registro de retirada não encontrado.')
+
+                    snap = dict(aud.snapshot_anterior_json or {})
+                    reg.resumo_kits = snap.get('resumo_kits', reg.resumo_kits)
+                    reg.qtd_kits = int(snap.get('qtd_kits', reg.qtd_kits))
+                    reg.status = snap.get('status', reg.status)
+
+                    aud.revertido = True
+                    aud.revertido_por = revertido_por
+                    aud.revertido_em = _agora_utc()
+                    aud.motivo_reversao = motivo_limpo
+
+                    sessao.add(LogAuditoriaInscricao(
+                        cracha=aud.cracha,
+                        acao='SANITIZACAO_REVERTIDA',
+                        detalhes=f'Auditoria #{aud.id_auditoria} revertida em lote por {revertido_por}. Motivo: {motivo_limpo}.',
+                    ))
+                    revertidos += 1
+            except Exception as exc:
+                falhas.append({
+                    'id_auditoria': aud.id_auditoria,
+                    'cracha': aud.cracha,
+                    'motivo': str(exc),
+                })
+
+    calibragem = recalibrar_estoque()
+    return True, {
+        'sucesso': True,
+        'mensagem': f'{revertidos} sanitização(ões) revertida(s) e estoque recalibrado.' + (f' ({len(falhas)} falha(s)).' if falhas else ''),
+        'revertidos': revertidos,
+        'falhas': falhas,
+        'calibragem': calibragem,
+    }, 200

@@ -6,7 +6,9 @@ from app.services.sanitizacao_service import (
     auditar_sanitizacao_retiradas,
     listar_historico_sanitizacao,
     reverter_sanitizacao,
+    reverter_todas_sanitizacoes,
 )
+
 
 sanitizacao_bp = Blueprint('sanitizacao', __name__)
 
@@ -62,3 +64,18 @@ def post_reverter_sanitizacao(id_auditoria):
         return jsonify(payload), status_http
     except Exception as exc:
         return jsonify({'sucesso': False, 'mensagem': f'Erro ao reverter sanitização: {exc}'}), 500
+
+
+@sanitizacao_bp.route('/api/sanitizacao/reverter-todos', methods=['POST'])
+@requer_permissao('config.editais', api=True)
+def post_reverter_todas_sanitizacoes():
+    dados = request.get_json(silent=True) or {}
+    motivo = (dados.get('motivo') or '').strip()
+    try:
+        _, payload, status_http = reverter_todas_sanitizacoes(
+            revertido_por=_usuario_atual(),
+            motivo_reversao=motivo,
+        )
+        return jsonify(payload), status_http
+    except Exception as exc:
+        return jsonify({'sucesso': False, 'mensagem': f'Erro ao reverter sanitizações em lote: {exc}'}), 500    
