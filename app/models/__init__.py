@@ -18,6 +18,8 @@ from app.models.inscricao_models import (
     ValidacaoOtpInscricao,
     ChaveIdempotencia,
     LogSyncColaborador,
+    LoteReciclagem,
+    ItemReciclagemAuditoria,
 )
 
 
@@ -47,5 +49,7 @@ __all__ = [
     'ConviteAcesso',
     'LogSyncColaborador',
     'ValidacaoOtpInscricao',
-    'ChaveIdempotencia'
+    'ChaveIdempotencia',
+    'LoteReciclagem',
+    'ItemReciclagemAuditoria'
 ]

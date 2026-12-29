@@ -157,4 +157,7 @@ def create_app():
     from app.controllers.revisao_rh_controller import revisao_rh_bp
     app.register_blueprint(revisao_rh_bp)
 
+
+    from app.controllers.reciclagem_controller import reciclagem_bp
+    app.register_blueprint(reciclagem_bp)
     return app

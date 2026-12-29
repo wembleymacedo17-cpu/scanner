@@ -433,5 +433,76 @@ class LogSyncColaborador(db.Model):
             'erro_detalhe': self.erro_detalhe,
             'criado_em': self.criado_em.isoformat() if self.criado_em else None,
         }
+
+class LoteReciclagem(db.Model):
+    __tablename__ = 'lotes_reciclagem'
+
+    id_lote = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_edital = db.Column(db.Integer, db.ForeignKey('editais.id_edital'), nullable=False, index=True)
+    executado_por = db.Column(db.String(255), nullable=False)
+    executado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        index=True,
+    )
+    total_registros = db.Column(db.Integer, nullable=False, default=0)
+    total_kits_liberados = db.Column(db.Integer, nullable=False, default=0)
+    status = db.Column(db.String(30), nullable=False, default='ATIVO', index=True)
+    observacao = db.Column(db.Text, nullable=True)
+
+    itens = db.relationship('ItemReciclagemAuditoria', backref='lote', lazy=True)
+
+    def to_dict(self):
+        return {
+            'id_lote': self.id_lote,
+            'id_edital': self.id_edital,
+            'executado_por': self.executado_por,
+            'executado_em': self.executado_em.isoformat() if self.executado_em else None,
+            'total_registros': self.total_registros,
+            'total_kits_liberados': self.total_kits_liberados,
+            'status': self.status,
+            'observacao': self.observacao or '',
+        }
+
+
+class ItemReciclagemAuditoria(db.Model):
+    __tablename__ = 'itens_reciclagem_auditoria'
+
+    id_item = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_lote = db.Column(db.Integer, db.ForeignKey('lotes_reciclagem.id_lote'), nullable=False, index=True)
+    tipo_publico = db.Column(db.String(30), nullable=False)
+    id_inscricao = db.Column(db.Integer, nullable=True, index=True)
+    id_retirada = db.Column(db.Integer, nullable=True, index=True)
+    codigo_retirada = db.Column(db.String(36), nullable=True, index=True)
+    cracha = db.Column(db.Integer, nullable=False, index=True)
+    nome_colaborador = db.Column(db.String(255), nullable=False)
+    motivo_desligamento = db.Column(db.String(100), nullable=True)
+    data_demissao = db.Column(db.Date, nullable=True)
+    snapshot_anterior_json = db.Column(db.JSON, nullable=False)
+    revertido = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    revertido_por = db.Column(db.String(255), nullable=True)
+    revertido_em = db.Column(db.DateTime, nullable=True)
+    motivo_reversao = db.Column(db.Text, nullable=True)
+
+    def to_dict(self):
+        return {
+            'id_item': self.id_item,
+            'id_lote': self.id_lote,
+            'tipo_publico': self.tipo_publico,
+            'id_inscricao': self.id_inscricao,
+            'id_retirada': self.id_retirada,
+            'codigo_retirada': self.codigo_retirada,
+            'cracha': self.cracha,
+            'nome_colaborador': self.nome_colaborador,
+            'motivo_desligamento': self.motivo_desligamento or '',
+            'data_demissao': self.data_demissao.isoformat() if self.data_demissao else None,
+            'snapshot_anterior_json': self.snapshot_anterior_json or {},
+            'revertido': bool(self.revertido),
+            'revertido_por': self.revertido_por or '',
+            'revertido_em': self.revertido_em.isoformat() if self.revertido_em else None,
+            'motivo_reversao': self.motivo_reversao or '',
+        }
+    
     
     
