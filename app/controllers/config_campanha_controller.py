@@ -48,6 +48,14 @@ CATALOGO_PADRAO_KITS = {
 }
 
 
+MODELOS_GEMINI_DISPONIVEIS = [
+    'gemini-3.1-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+]
+
 def _usuario_eh_admin() -> bool:
     return session.get('usuario_perfil') == 'ADMIN'
 
@@ -152,6 +160,7 @@ def get_ia_modelos_config():
         'sucesso': True,
         'modelos_ordem': modelos_ativos,
         'modelos_padrao': list(MODELOS_GEMINI_FALLBACK_FIXOS),
+        'modelos_disponiveis': list(MODELOS_GEMINI_DISPONIVEIS),
         'atualizado_por': cfg.atualizado_por if cfg else 'padrão (.env)',
         'atualizado_em': _formatar_dt_brasilia_cfg(cfg.atualizado_em) if cfg else '—',
         'desempenho': desempenho,

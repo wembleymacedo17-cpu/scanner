@@ -187,7 +187,10 @@
             </div>
 
             <div class="cfg-ia-add-row">
-                <input type="text" id="input-novo-modelo-ia" class="cfg-modal-input cfg-ia-input" placeholder="Adicionar modelo Gemini (ex: gemini-2.5-flash)">
+                <select id="select-modelo-disponivel-ia" class="cfg-modal-input cfg-ia-input" onchange="preencherModeloDisponivelIa(this)">
+                    <option value="">Modelos disponíveis...</option>
+                </select>
+                <input type="text" id="input-novo-modelo-ia" class="cfg-modal-input cfg-ia-input" placeholder="Ou digite o ID do modelo Gemini (ex: gemini-2.5-flash)">
                 <button type="button" class="cfg-btn-add-kit" onclick="adicionarModeloIa()">+ Adicionar</button>
             </div>
 
@@ -334,6 +337,13 @@
         let bolsaParaRemover = "";
         let modelosIaOrdem = [];
         let modelosIaPadrao = ['gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+        let modelosIaDisponiveis = [
+            'gemini-3.1-flash-lite',
+            'gemini-3.6-flash',
+            'gemini-3.5-flash-lite',
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite'
+        ];
 
         function abrirSecaoConfig(secao) {
             if (secao === "editais" && !PERMS.editais) return;
@@ -885,6 +895,23 @@
             }
         }
 
+        function renderizarSelectModelosDisponiveisIa() {
+            const sel = document.getElementById("select-modelo-disponivel-ia");
+            if (!sel) return;
+            const opcoes = Array.from(new Set([...modelosIaDisponiveis, ...modelosIaPadrao, ...modelosIaOrdem]));
+            sel.innerHTML = `<option value="">Modelos disponíveis...</option>` + opcoes.map(m => {
+                const jaNaLista = modelosIaOrdem.includes(m);
+                return `<option value="${escaparHtml(m)}">${escaparHtml(m)}${jaNaLista ? ' (na lista)' : ''}</option>`;
+            }).join("");
+        }
+
+        function preencherModeloDisponivelIa(sel) {
+            const valor = (sel.value || "").trim();
+            if (!valor) return;
+            const input = document.getElementById("input-novo-modelo-ia");
+            if (input) input.value = valor;
+        }
+
         async function carregarModelosIa() {
             try {
                 const res = await fetch('/api/campanha/ia-modelos', { cache: 'no-store' });
@@ -895,9 +922,13 @@
                 }
                 modelosIaOrdem = [...(data.modelos_ordem || [])];
                 modelosIaPadrao = [...(data.modelos_padrao || modelosIaPadrao)];
+                if (Array.isArray(data.modelos_disponiveis) && data.modelos_disponiveis.length > 0) {
+                    modelosIaDisponiveis = [...data.modelos_disponiveis];
+                }
                 document.getElementById("ia-cfg-meta").textContent =
                     `${data.atualizado_por || 'sistema'} (${data.atualizado_em || '—'})`;
 
+                renderizarSelectModelosDisponiveisIa();
                 renderizarListaModelosIa();
                 renderizarTelemetriaIa(data.desempenho || []);
             } catch (err) {
@@ -943,19 +974,23 @@
             const [item] = modelosIaOrdem.splice(idx, 1);
             modelosIaOrdem.splice(novoIdx, 0, item);
             renderizarListaModelosIa();
+            renderizarSelectModelosDisponiveisIa();
         }
 
         function adicionarModeloIa() {
             const input = document.getElementById("input-novo-modelo-ia");
-            const nome = (input.value || "").trim();
+            const sel = document.getElementById("select-modelo-disponivel-ia");
+            const nome = ((input && input.value) || (sel && sel.value) || "").trim();
             if (!nome) return;
             if (modelosIaOrdem.includes(nome)) {
                 mostrarToast("Este modelo já está na lista.", "warn");
                 return;
             }
             modelosIaOrdem.push(nome);
-            input.value = "";
+            if (input) input.value = "";
+            if (sel) sel.value = "";
             renderizarListaModelosIa();
+            renderizarSelectModelosDisponiveisIa();
         }
 
         function removerModeloIa(idx) {
@@ -965,11 +1000,13 @@
             }
             modelosIaOrdem.splice(idx, 1);
             renderizarListaModelosIa();
+            renderizarSelectModelosDisponiveisIa();
         }
 
         function restaurarPadraoModelosIa() {
             modelosIaOrdem = [...modelosIaPadrao];
             renderizarListaModelosIa();
+            renderizarSelectModelosDisponiveisIa();
             mostrarToast("Ordem padrão restaurada. Clique em 'Salvar Ordem' para confirmar.", "info");
         }
 
