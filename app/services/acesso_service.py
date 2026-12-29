@@ -159,6 +159,18 @@ def derivar_perfil_legado(perfil_acesso: PerfilAcesso | None) -> str:
     return 'OPERADOR'
 
 
+PERMISSOES_CONFIG_GLOBAL = {
+    'config.editais',
+    'config.bolsas',
+    'config.ia_modelos',
+    'config.global',
+}
+
+
+def tem_alguma_permissao(*codigos: str) -> bool:
+    return any(tem_permissao(cod) for cod in codigos)
+
+
 def carregar_dados_sessao_perfil(user: Usuario) -> dict:
     pa = user.perfil_acesso
     if not pa and user.perfil_id:
@@ -166,7 +178,10 @@ def carregar_dados_sessao_perfil(user: Usuario) -> dict:
 
     if pa:
         is_super = bool(pa.is_superadmin or (user.email or '').strip().lower() == EMAIL_MASTER)
-        permissoes = sorted(CODIGOS_PERMISSOES_VALIDOS) if is_super else list(pa.permissoes or [])
+        brutas = sorted(CODIGOS_PERMISSOES_VALIDOS) if is_super else list(pa.permissoes or [])
+        if 'config.global' in brutas:
+            brutas.extend(['config.editais', 'config.bolsas', 'config.ia_modelos'])
+        permissoes = sorted({p for p in brutas if p in CODIGOS_PERMISSOES_VALIDOS})
         return {
             'usuario_perfil_id': pa.id,
             'usuario_perfil_nome': pa.nome,
@@ -189,7 +204,6 @@ def carregar_dados_sessao_perfil(user: Usuario) -> dict:
         'usuario_is_superadmin': is_super,
         'usuario_perfil': 'ADMIN' if (is_super or perfil_legado == 'ADMIN') else 'OPERADOR',
     }
-
 
 def tem_permissao(codigo_perm: str) -> bool:
     user_id = session.get('usuario_id')

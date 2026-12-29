@@ -1255,10 +1255,6 @@ def validar_senha_admin():
 
 @api_bp.route('/verificar-sessao', methods=['GET'])
 def verificar_sessao_ativa():
-    """
-    Heartbeat em tempo real: força leitura atualizada do banco (expire_all)
-    para verificar se outro dispositivo assumiu a conta.
-    """
     user_id = session.get('usuario_id')
     token_local = session.get('session_token')
 
@@ -1269,10 +1265,9 @@ def verificar_sessao_ativa():
             'mensagem': 'Sessão não identificada.'
         }), 401
 
-    # Garante que o worker do Gunicorn consulte o valor real no PostgreSQL sem usar cache em memória
     db.session.expire_all()
     user = Usuario.query.get(user_id)
-    
+
     if not user or not user.ativo:
         session.clear()
         return jsonify({
@@ -1289,7 +1284,19 @@ def verificar_sessao_ativa():
             'mensagem': 'Sua sessão foi encerrada pois um novo login foi realizado em outro dispositivo.'
         }), 401
 
-    return jsonify({'sucesso': True, 'ativa': True}), 200
+    dados_perfil = carregar_dados_sessao_perfil(user)
+    session['usuario_perfil'] = dados_perfil['usuario_perfil']
+    session['usuario_perfil_id'] = dados_perfil['usuario_perfil_id']
+    session['usuario_perfil_nome'] = dados_perfil['usuario_perfil_nome']
+    session['usuario_permissoes'] = dados_perfil['usuario_permissoes']
+    session['usuario_is_superadmin'] = dados_perfil['usuario_is_superadmin']
+
+    return jsonify({
+        'sucesso': True,
+        'ativa': True,
+        'permissoes': dados_perfil['usuario_permissoes'],
+        'perfil_nome': dados_perfil['usuario_perfil_nome'],
+    }), 200
 
 
 @api_bp.route('/dashboard/versao', methods=['GET'])

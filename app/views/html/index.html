@@ -438,7 +438,7 @@
             </a>
             {% endif %}
 
-            {% if eh_super or 'config.global' in perms or legado_admin %}
+            {% if eh_super or 'config.editais' in perms or 'config.bolsas' in perms or 'config.ia_modelos' in perms or 'config.global' in perms or legado_admin %}
             <a href="javascript:void(0)" class="menu-link" data-url="/configuracoes" onclick="carregarTela('/configuracoes', this)">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="3"></circle>
