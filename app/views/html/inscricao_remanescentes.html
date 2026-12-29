@@ -382,6 +382,10 @@
                                 </label>
                             </div>
 
+                            <label class="insc-check-row hidden" id="wrap-chk-termo-creche">
+                                <input type="checkbox" id="chk-aceite-termo-creche">
+                                <span>Declaro que a criança está em transição da Creche para a Educação Infantil e estou ciente de que será <strong>obrigatório apresentar o Comprovante de Matrícula</strong> em /meu-qrcode ou no dia da entrega do kit.</span>
+                            </label>
                             <label class="insc-check-row" id="wrap-chk-ia">
                                 <input type="checkbox" id="chk-aceite-ia" required>
                                 <span>Estou ciente de que os documentos enviados serão processados e analisados para fins de validação cadastral (automática ou pela equipe de RH).</span>
@@ -596,6 +600,7 @@
             filho: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>`,
             enteado: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`,
             guarda: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"></path><path d="m3 7 9-4 9 4"></path><path d="m3 7 3 8a4 4 0 0 0 6 0"></path><path d="m15 15 3-8 3 8a4 4 0 0 1-6 0Z"></path></svg>`,
+            creche: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h.01"></path><path d="M15 12h.01"></path><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"></path><path d="M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"></path></svg>`,
             estagiario: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>`,
             check: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
             checkLg: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
@@ -645,6 +650,14 @@
                 ]
             },
             {
+                id: "CRECHE",
+                titulo: "Transição Creche → Infantil",
+                icone: SVGS.creche,
+                opcoes: [
+                    { codigo: "D1", titulo: "Creche → Educação Infantil", desc: "Certidão/RG agora • Matrícula na entrega" }
+                ]
+            },
+            {
                 id: "ESTAGIARIO",
                 titulo: "Jovens / Estagiários / Menores Aprendizes",
                 icone: SVGS.estagiario,
@@ -662,11 +675,12 @@
             "B2": "B2 - Identidade + Certidão de Casamento",
             "C1": "C1 - Identidade + Guarda Judicial",
             "C2": "C2 - Identidade + Tutela Judicial",
+            "D1": "D1 - Transição Creche → Educação Infantil (Apresentar Matrícula na Entrega)",
             "ESTAGIARIO": "Jovens / Estagiários / Menores Aprendizes - RG/Certidão + Comprovante / Boletim Escolar",
             "JOVEM_APRENDIZ": "Jovens / Estagiários / Menores Aprendizes - RG/Certidão + Comprovante / Boletim Escolar"
         };
 
-        const FLUXOS_COM_IDENTIDADE = new Set(["A1", "B1", "B2", "C1", "C2", "ESTAGIARIO", "JOVEM_APRENDIZ"]);
+        const FLUXOS_COM_IDENTIDADE = new Set(["A1", "B1", "B2", "C1", "C2", "D1", "ESTAGIARIO", "JOVEM_APRENDIZ"]);
 
         const OPCOES_TIPO_IDENTIDADE = [
             { id: "certidao", titulo: "Certidão de Nascimento", sub: "1 arquivo (frente única)" },
@@ -706,6 +720,9 @@
                 { id: "identidade", label: "Certidão de Nascimento ou RG da Criança" },
                 { id: "tutela_judicial", label: "Termo de Tutela Judicial" },
                 { id: "declaracao_escolar", label: "Comprovante Escolar (Declaração, Boletim, RA ou Boleto)" }
+            ],
+            "D1": [
+                { id: "identidade", label: "Certidão de Nascimento ou RG da Criança (sem matrícula agora)" }
             ],
             "ESTAGIARIO": [
                 { id: "identidade", label: "Seu RG (frente e verso) ou Certidão de Nascimento" },
@@ -755,9 +772,14 @@
             const selEsc = document.getElementById("ben-escolaridade");
             if (!selEsc) return;
 
+            const fluxoAtual = document.getElementById("dep-fluxo") ? document.getElementById("dep-fluxo").value : "";
+
             if (estado.isJovem) {
                 selEsc.innerHTML = `<option value="Ensino Médio" selected>Ensino Médio</option>`;
                 selEsc.value = "Ensino Médio";
+            } else if (fluxoAtual === "D1") {
+                selEsc.innerHTML = `<option value="Educação Infantil" selected>Educação Infantil</option>`;
+                selEsc.value = "Educação Infantil";
             } else {
                 const atual = selEsc.value;
                 selEsc.innerHTML = `
@@ -1329,6 +1351,7 @@
                     resetarEstadoValidacaoIa();
                 }
             }
+            configurarEscolaridadePorPerfil();
             renderizarSeletorFluxo();
         }
 
@@ -1341,6 +1364,7 @@
                 resetarEstadoValidacaoIa();
             }
             inputHidden.value = codigoFluxo;
+            configurarEscolaridadePorPerfil();
             renderizarSeletorFluxo();
         }
 
@@ -1609,6 +1633,12 @@
                 ? estado.beneficiarioEmEdicao.fluxo_codigo
                 : (estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value);
 
+            const wrapTermoCreche = document.getElementById("wrap-chk-termo-creche");
+            const chkTermoCreche = document.getElementById("chk-aceite-termo-creche");
+            const ehCreche = chaveFluxo === "D1";
+            if (wrapTermoCreche) wrapTermoCreche.classList.toggle("hidden", !ehCreche);
+            if (!ehCreche && chkTermoCreche) chkTermoCreche.checked = false;
+
             renderizarSeletorTipoIdentidade(chaveFluxo);
             const docs = obterDocsDoFluxo(chaveFluxo);
 
@@ -1842,15 +1872,19 @@
             if (estado.isJovem && escEl.value !== "Ensino Médio") {
                 return focarComErro(escEl, "Para Jovens / Estagiários / Menores Aprendizes, a escolaridade deve ser Ensino Médio.");
             }
+            const fluxoCodigoCheck = estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value;
+            if (!estado.isJovem && fluxoCodigoCheck === "D1" && escEl.value !== "Educação Infantil") {
+                return focarComErro(escEl, "Para Transição Creche → Infantil, a escolaridade deve ser Educação Infantil.");
+            }
             if (!anoEl.value) return focarComErro(anoEl, "Selecione o ano escolar.");
 
             const btn = document.getElementById("btn-avancar-documentos");
             definirEstadoBotao(btn, true, "Verificando...", "Continuar para Documentos");
 
-            const fluxoCodigo = estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value;
+            const fluxoCodigo = fluxoCodigoCheck;
             const nomeFilho = estado.isJovem ? estado.colaborador.nome : nomeEl.value.trim();
             const dataNasc = estado.isJovem ? estado.colaborador.data_nascimento : nascEl.value;
-            const escolaridade = estado.isJovem ? "Ensino Médio" : escEl.value;
+            const escolaridade = estado.isJovem ? "Ensino Médio" : (fluxoCodigo === "D1" ? "Educação Infantil" : escEl.value);
 
             try {
                 if (!estado.isJovem) {
@@ -2009,6 +2043,14 @@
                 }
             }
 
+            const ehCreche = estado.beneficiarioEmEdicao.fluxo_codigo === "D1";
+            if (ehCreche) {
+                const chkTermoCreche = document.getElementById("chk-aceite-termo-creche");
+                if (!chkTermoCreche || !chkTermoCreche.checked) {
+                    return focarComErro(document.getElementById("wrap-chk-termo-creche"), "Confirme o termo de compromisso de apresentação do comprovante de matrícula.");
+                }
+            }
+
             const chkIa = document.getElementById("chk-aceite-ia");
             const chkLgpd = document.getElementById("chk-aceite-lgpd");
             if (!chkIa.checked) return focarComErro(document.getElementById("wrap-chk-ia"), "Confirme o aceite de análise dos documentos.");
@@ -2140,6 +2182,8 @@
                     ...estado.beneficiarioEmEdicao,
                     aceite_ia: true,
                     aceite_lgpd: true,
+                    aceite_termo_creche: ehCreche,
+                    condicao_especial: ehCreche ? "CRECHE_SEM_MATRICULA" : null,
                     status_validacao: statusValidacao,
                     motivo_reprova_ia: motivoReprovaIa,
                     urls_documentos_s3: urlsDocumentosS3,
@@ -2372,6 +2416,14 @@
                 } else {
                     titulo.textContent = "Inscrição aprovada!";
                     texto.textContent = "Seu QR Code de retirada já está disponível para consulta e apresentação no balcão.";
+                }
+
+                if (Array.isArray(info.alertas_idade) && info.alertas_idade.length > 0) {
+                    info.alertas_idade.forEach(a => {
+                        if (a && a.alerta) {
+                            mostrarToast(a.alerta, "warn", `Alerta de idade (${a.nome_filho || ''})`);
+                        }
+                    });
                 }
 
                 irParaPasso(5);
