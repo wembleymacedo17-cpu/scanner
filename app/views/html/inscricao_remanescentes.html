@@ -277,8 +277,8 @@
             <div class="insc-layout-wrapper">
                 <div class="insc-main-col">
                     <section id="step-1" class="insc-card">
-                        <h2 class="insc-card-title">Vínculo com o Dependente</h2>
-                        <p class="insc-card-sub">Selecione a categoria e o tipo de vínculo para definirmos exatamente os documentos necessários.</p>
+                        <h2 class="insc-card-title" id="step-1-titulo">Vínculo com o Dependente</h2>
+                        <p class="insc-card-sub" id="step-1-subtitulo">Selecione a categoria e o tipo de vínculo para definirmos exatamente os documentos necessários.</p>
 
                         <div class="insc-colab-box" id="resumo-colab-box"></div>
 
@@ -287,7 +287,7 @@
 
                             <div class="fluxo-selector-box">
                                 <div class="fluxo-selector-label">
-                                    <span>Qual é o vínculo com a criança / dependente?</span>
+                                    <span id="fluxo-selector-pergunta">Qual é o vínculo com a criança / dependente?</span>
                                     <span class="fluxo-ativo-pill" id="fluxo-ativo-badge">A1 selecionado</span>
                                 </div>
                                 <div class="fluxo-cat-grid" id="fluxo-cat-grid"></div>
@@ -646,10 +646,10 @@
             },
             {
                 id: "ESTAGIARIO",
-                titulo: "Estagiário",
+                titulo: "Jovens / Estagiários / Menores Aprendizes",
                 icone: SVGS.estagiario,
                 opcoes: [
-                    { codigo: "ESTAGIARIO", titulo: "Estagiário", desc: "Seu RG + Declaração Escolar" }
+                    { codigo: "JOVEM_APRENDIZ", titulo: "Jovens / Estagiários / Menores Aprendizes", desc: "Declaração de Matrícula Escolar (obrigatória)" }
                 ]
             }
         ];
@@ -662,11 +662,11 @@
             "B2": "B2 - Identidade + Certidão de Casamento",
             "C1": "C1 - Identidade + Guarda Judicial",
             "C2": "C2 - Identidade + Tutela Judicial",
-            "ESTAGIARIO": "Estagiário - RG + Declaração Escolar",
-            "JOVEM_APRENDIZ": "Jovem Aprendiz - Declaração Escolar"
+            "ESTAGIARIO": "Jovens / Estagiários / Menores Aprendizes - Declaração Escolar",
+            "JOVEM_APRENDIZ": "Jovens / Estagiários / Menores Aprendizes - Declaração Escolar"
         };
 
-        const FLUXOS_COM_IDENTIDADE = new Set(["A1", "B1", "B2", "C1", "C2", "ESTAGIARIO"]);
+        const FLUXOS_COM_IDENTIDADE = new Set(["A1", "B1", "B2", "C1", "C2"]);
 
         const OPCOES_TIPO_IDENTIDADE = [
             { id: "certidao", titulo: "Certidão de Nascimento", sub: "1 arquivo (frente única)" },
@@ -708,8 +708,7 @@
                 { id: "declaracao_escolar", label: "Comprovante Escolar (Declaração, Boletim, RA ou Boleto)" }
             ],
             "ESTAGIARIO": [
-                { id: "identidade", label: "Sua Certidão de Nascimento ou RG" },
-                { id: "declaracao_escolar", label: "Sua Declaração Escolar / Comprovante de Matrícula" }
+                { id: "declaracao_escolar", label: "Declaração de Matrícula Escolar (obrigatória)" }
             ],
             "JOVEM_APRENDIZ": [
                 { id: "declaracao_escolar", label: "Declaração de Matrícula Escolar (obrigatória)" }
@@ -743,6 +742,36 @@
 
         let carrinhoMobileAberto = false;
         let roboEmExecucao = false;
+
+        function obterCategoriasPermitidas() {
+            return estado.isJovem
+                ? CATEGORIAS_FLUXO.filter(c => c.id === "ESTAGIARIO")
+                : CATEGORIAS_FLUXO.filter(c => c.id !== "ESTAGIARIO");
+        }
+
+        function configurarModoPerfilStep1() {
+            const tituloEl = document.getElementById("step-1-titulo");
+            const subEl = document.getElementById("step-1-subtitulo");
+            const pergEl = document.getElementById("fluxo-selector-pergunta");
+            const inputHidden = document.getElementById("dep-fluxo");
+
+            if (estado.isJovem) {
+                estado.categoriaFluxoAtiva = "ESTAGIARIO";
+                if (inputHidden) inputHidden.value = "JOVEM_APRENDIZ";
+                if (tituloEl) tituloEl.textContent = "Perfil Identificado";
+                if (subEl) subEl.textContent = "Seu cargo foi identificado automaticamente. Clique em continuar para preencher seus dados escolares.";
+                if (pergEl) pergEl.textContent = "Fluxo disponível para o seu perfil:";
+            } else {
+                const permitidas = obterCategoriasPermitidas();
+                if (!permitidas.some(c => c.id === estado.categoriaFluxoAtiva)) {
+                    estado.categoriaFluxoAtiva = "FILHO";
+                    if (inputHidden) inputHidden.value = "A1";
+                }
+                if (tituloEl) tituloEl.textContent = "Vínculo com o Dependente";
+                if (subEl) subEl.textContent = "Selecione a categoria e o tipo de vínculo para definirmos exatamente os documentos necessários.";
+                if (pergEl) pergEl.textContent = "Qual é o vínculo com a criança / dependente?";
+            }
+        }
 
         function ehViewportMobile() {
             return window.matchMedia('(max-width: 900px)').matches;
@@ -1222,23 +1251,34 @@
             const badge = document.getElementById("fluxo-ativo-badge");
             if (!catGrid || !subList || !inputHidden) return;
 
-            const fluxoAtual = inputHidden.value || "A1";
-            if (badge) {
-                badge.textContent = fluxoAtual === "ESTAGIARIO" ? "Estagiário selecionado" : `${fluxoAtual} selecionado`;
+            const categoriasPermitidas = obterCategoriasPermitidas();
+            if (!categoriasPermitidas.some(c => c.id === estado.categoriaFluxoAtiva)) {
+                estado.categoriaFluxoAtiva = categoriasPermitidas[0].id;
             }
 
-            catGrid.innerHTML = CATEGORIAS_FLUXO.map(cat => `
+            const categoriaObj = categoriasPermitidas.find(c => c.id === estado.categoriaFluxoAtiva) || categoriasPermitidas[0];
+            if (!categoriaObj.opcoes.some(op => op.codigo === inputHidden.value)) {
+                inputHidden.value = categoriaObj.opcoes[0].codigo;
+            }
+
+            const fluxoAtual = inputHidden.value;
+            if (badge) {
+                badge.textContent = (fluxoAtual === "ESTAGIARIO" || fluxoAtual === "JOVEM_APRENDIZ")
+                    ? "Jovens / Estagiários / Menores Aprendizes"
+                    : `${fluxoAtual} selecionado`;
+            }
+
+            catGrid.innerHTML = categoriasPermitidas.map(cat => `
                 <button type="button" class="fluxo-cat-card ${cat.id === estado.categoriaFluxoAtiva ? 'active' : ''}" onclick="selecionarCategoriaFluxo('${cat.id}')">
                     <span class="fluxo-cat-icon" aria-hidden="true">${cat.icone}</span>
                     <span class="fluxo-cat-title">${escaparHtml(cat.titulo)}</span>
                 </button>
             `).join("");
 
-            const categoriaObj = CATEGORIAS_FLUXO.find(c => c.id === estado.categoriaFluxoAtiva) || CATEGORIAS_FLUXO[0];
             subList.innerHTML = categoriaObj.opcoes.map(op => `
                 <button type="button" class="fluxo-sub-card ${op.codigo === fluxoAtual ? 'active' : ''}" onclick="selecionarSubFluxo('${op.codigo}')">
                     <div class="fluxo-sub-top">
-                        <span class="fluxo-sub-code">${op.codigo === 'ESTAGIARIO' ? 'EST' : op.codigo}</span>
+                        <span class="fluxo-sub-code">${(op.codigo === 'ESTAGIARIO' || op.codigo === 'JOVEM_APRENDIZ') ? 'J/E/A' : op.codigo}</span>
                         <span class="fluxo-sub-check" aria-hidden="true">${SVGS.check}</span>
                     </div>
                     <span class="fluxo-sub-title">${escaparHtml(op.titulo)}</span>
@@ -1248,9 +1288,12 @@
         }
 
         function selecionarCategoriaFluxo(catId) {
+            const categoriasPermitidas = obterCategoriasPermitidas();
+            const categoriaObj = categoriasPermitidas.find(c => c.id === catId);
+            if (!categoriaObj) return;
+
             estado.categoriaFluxoAtiva = catId;
-            const categoriaObj = CATEGORIAS_FLUXO.find(c => c.id === catId);
-            if (categoriaObj && categoriaObj.opcoes.length > 0) {
+            if (categoriaObj.opcoes.length > 0) {
                 const inputHidden = document.getElementById("dep-fluxo");
                 const jaPertence = categoriaObj.opcoes.some(op => op.codigo === inputHidden.value);
                 if (!jaPertence) {
@@ -1283,7 +1326,7 @@
                 resumoFluxo.innerHTML = `
                     <div>
                         <strong>${escaparHtml(estado.colaborador ? estado.colaborador.nome : '')}</strong>
-                        <span>Perfil: Jovem Aprendiz • Declaração Escolar obrigatória</span>
+                        <span>Perfil: Jovens / Estagiários / Menores Aprendizes • Declaração Escolar obrigatória</span>
                     </div>
                 `;
                 return;
@@ -1292,7 +1335,7 @@
             const fluxoCodigo = document.getElementById("dep-fluxo").value || "A1";
             resumoFluxo.innerHTML = `
                 <div>
-                    <strong>Vínculo selecionado: ${escaparHtml(fluxoCodigo === 'ESTAGIARIO' ? 'Estagiário' : fluxoCodigo)}</strong>
+                    <strong>Vínculo selecionado: ${escaparHtml(fluxoCodigo)}</strong>
                     <span>${escaparHtml(NOMES_FLUXO_LEGADO[fluxoCodigo] || fluxoCodigo)}</span>
                 </div>
                 <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(1)">Alterar vínculo</button>
@@ -1305,10 +1348,6 @@
         }
 
         function voltarDeDados() {
-            if (estado.isJovem) {
-                sairSessaoInscricao();
-                return;
-            }
             irParaPasso(1);
         }
 
@@ -1530,12 +1569,10 @@
             estado.arquivosSelecionados = {};
             estado.chavesS3EmValidacao = {};
             resetarEstadoValidacaoIa();
-            estado.categoriaFluxoAtiva = "FILHO";
-            const hiddenFluxo = document.getElementById("dep-fluxo");
-            if (hiddenFluxo) hiddenFluxo.value = "A1";
+            configurarModoPerfilStep1();
             renderizarSeletorFluxo();
             atualizarAnosEscolares();
-            irParaPasso(estado.isJovem ? 2 : 1);
+            irParaPasso(1);
         }
 
         function renderizarDropzones() {
@@ -1710,15 +1747,14 @@
                 estado.arquivosSelecionados = {};
                 estado.chavesS3EmValidacao = {};
                 resetarEstadoValidacaoIa();
-                estado.categoriaFluxoAtiva = "FILHO";
-                const hiddenFluxo = document.getElementById("dep-fluxo");
-                if (hiddenFluxo) hiddenFluxo.value = "A1";
+                configurarModoPerfilStep1();
 
                 const box = document.getElementById("resumo-colab-box");
+                const labelPerfil = estado.isJovem ? "Jovens / Estagiários / Menores Aprendizes" : (data.colaborador.tipo_publico || "Dependente");
                 box.innerHTML = `
                     <strong>${escaparHtml(data.colaborador.nome)}</strong>
                     <div class="insc-colab-meta">
-                        Crachá: ${escaparHtml(data.colaborador.cracha)} • Perfil: ${escaparHtml(data.colaborador.tipo_publico)} • ${escaparHtml(data.colaborador.titulo_reduzido_cargo || 'Sem cargo')}
+                        Crachá: ${escaparHtml(data.colaborador.cracha)} • Perfil: ${escaparHtml(labelPerfil)} • ${escaparHtml(data.colaborador.titulo_reduzido_cargo || 'Sem cargo')}
                     </div>
                 `;
 
@@ -1728,19 +1764,17 @@
                 if (estado.isJovem) {
                     blocoDep.classList.add("hidden");
                     btnBenef.textContent = "Continuar para Kit";
-                    document.getElementById("step-2-titulo").textContent = "Dados do Jovem Aprendiz";
+                    document.getElementById("step-2-titulo").textContent = "Dados do Estagiário / Aprendiz";
                     document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
-                    atualizarResumoFluxoNoStepDados();
-                    irParaPasso(2);
                 } else {
                     blocoDep.classList.remove("hidden");
                     btnBenef.textContent = "Adicionar ao Carrinho";
                     document.getElementById("step-2-titulo").textContent = "Dados do Dependente";
                     document.getElementById("step-2-subtitulo").textContent = "Preencha os dados pessoais e escolares antes de anexar os documentos.";
-                    renderizarSeletorFluxo();
-                    irParaPasso(1);
                 }
 
+                renderizarSeletorFluxo();
+                irParaPasso(1);
                 mostrarToast(`Bem-vindo(a), ${data.colaborador.nome}!`, "success", "Identificação confirmada");
             } catch (err) {
                 mostrarAlerta(err.message || "Erro de conexão ao validar seus dados.", "error");
@@ -1835,10 +1869,11 @@
                 resetarEstadoValidacaoIa();
 
                 const resumoDocs = document.getElementById("resumo-beneficiario-docs");
+                const labelFluxoResumo = estado.isJovem ? "Jovens / Estagiários / Menores Aprendizes" : `Fluxo ${fluxoCodigo}`;
                 resumoDocs.innerHTML = `
                     <div>
                         <strong>${escaparHtml(nomeFilho)}</strong>
-                        <span>${escaparHtml(escolaridade)} • ${escaparHtml(anoEl.value)} • Fluxo ${escaparHtml(fluxoCodigo)}</span>
+                        <span>${escaparHtml(escolaridade)} • ${escaparHtml(anoEl.value)} • ${escaparHtml(labelFluxoResumo)}</span>
                     </div>
                     <button type="button" class="btn-insc btn-insc-secondary" style="min-height:36px; padding:6px 12px; font-size:0.78rem;" onclick="irParaPasso(2)">Editar dados</button>
                 `;
@@ -2095,8 +2130,7 @@
                 } else {
                     estado.carrinho.push(novoItem);
                     document.getElementById("form-dados-beneficiario").reset();
-                    estado.categoriaFluxoAtiva = "FILHO";
-                    document.getElementById("dep-fluxo").value = "A1";
+                    configurarModoPerfilStep1();
                     renderizarSeletorFluxo();
                     atualizarAnosEscolares();
                     atualizarSidebar();
@@ -2179,7 +2213,7 @@
                 bloco.innerHTML = `
                     <div class="dep-escolha-header">
                         <h3>${depIdx + 1}. ${escaparHtml(item.nome_filho)}</h3>
-                        <span>${escaparHtml(item.escolaridade)} • ${escaparHtml(item.ano_escola)} • ${escaparHtml(item.fluxo_codigo)}</span>
+                        <span>${escaparHtml(item.escolaridade)} • ${escaparHtml(item.ano_escola)} • ${escaparHtml(estado.isJovem ? 'Jovens / Estagiários / Menores Aprendizes' : item.fluxo_codigo)}</span>
                     </div>
                     <div class="insc-modelos-grid">${cardsHtml}</div>
                 `;
@@ -2331,7 +2365,7 @@
             estado.colaborador = {
                 cracha,
                 nome,
-                tipo_publico: isJovem ? "Jovem Aprendiz" : "Dependente",
+                tipo_publico: isJovem ? "Jovens / Estagiários / Menores Aprendizes" : "Dependente",
                 titulo_reduzido_cargo: ""
             };
             estado.isJovem = isJovem;
@@ -2349,12 +2383,13 @@
             if (estado.isJovem) {
                 document.getElementById("bloco-dependente-campos").classList.add("hidden");
                 document.getElementById("btn-validar-beneficiario").textContent = "Continuar para Kit";
-                atualizarResumoFluxoNoStepDados();
-                irParaPasso(2);
-            } else {
-                renderizarSeletorFluxo();
-                irParaPasso(1);
+                document.getElementById("step-2-titulo").textContent = "Dados do Estagiário / Aprendiz";
+                document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
             }
+
+            configurarModoPerfilStep1();
+            renderizarSeletorFluxo();
+            irParaPasso(1);
         });
     </script>
 </body>

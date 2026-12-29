@@ -478,7 +478,7 @@ def upload_documento():
     if not chave_s3:
         return jsonify({
             'sucesso': False,
-            'mensagem': 'Não foi possível enviar o documento ao armazenamento. Verifique as variáveis S3 ou tente novamente.',
+            'mensagem': 'Não foi possível enviar o documento ao armazenamento. Tente novamente em instantes.',
         }), 500
 
     return jsonify({
@@ -697,6 +697,7 @@ def validar_dependente():
         }), 403
 
     cracha_int = int(cracha)
+    is_jovem_sessao = bool(session.get('inscricao_is_jovem', False))
     permitido, espera_rl, msg_rl = verificar_rate_limit(
         chave=f'validar_dep:{cracha_int}',
         cooldown_segundos=5.0,
@@ -726,6 +727,21 @@ def validar_dependente():
     nome_colaborador = session.get('inscricao_nome') or ''
     usar_stream = 'text/event-stream' in (request.headers.get('Accept') or '')
 
+    if not fluxo:
+        return jsonify({'sucesso': False, 'mensagem': 'Fluxo de inscrição não informado.'}), 400
+
+    fluxos_jovem = {'ESTAGIARIO', 'JOVEM_APRENDIZ'}
+    if is_jovem_sessao and fluxo not in fluxos_jovem:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Seu perfil permite apenas o fluxo Jovens / Estagiários / Menores Aprendizes.',
+        }), 403
+    if not is_jovem_sessao and fluxo in fluxos_jovem:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Este fluxo é exclusivo para Jovens / Estagiários / Menores Aprendizes.',
+        }), 403
+
     if not config.usar_ia_automatica:
         return jsonify({
             'sucesso': True,
@@ -735,11 +751,8 @@ def validar_dependente():
             'liberar_revisao_rh': False,
         }), 200
 
-    if not fluxo:
-        return jsonify({'sucesso': False, 'mensagem': 'Fluxo de inscrição não informado.'}), 400
-
     data_nasc = parse_data_nascimento(data_nasc_raw) if data_nasc_raw else None
-    if fluxo not in {'ESTAGIARIO', 'JOVEM_APRENDIZ'} and (not nome_dependente or data_nasc is None):
+    if fluxo not in fluxos_jovem and (not nome_dependente or data_nasc is None):
         return jsonify({
             'sucesso': False,
             'mensagem': 'Informe o nome completo e a data de nascimento válida antes de validar os documentos.',
@@ -787,8 +800,8 @@ def validar_dependente():
                 'liberar_revisao_rh': liberar_bypass,
             }, status_http
 
-        if fluxo in {'ESTAGIARIO', 'JOVEM_APRENDIZ'}:
-            emitir({'etapa': 'preparando', 'mensagem': 'Baixando comprovante escolar para análise...'})
+        if fluxo in fluxos_jovem:
+            emitir({'etapa': 'preparando', 'mensagem': 'Carregando comprovante escolar para análise...'})
             decl_bytes, decl_mime, erro_decl = _carregar_doc_s3_do_colaborador(chaves_s3, 'declaracao_escolar', cracha_int)
             if erro_decl:
                 return {'sucesso': False, 'mensagem': erro_decl}, 400
