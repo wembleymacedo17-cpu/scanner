@@ -15,8 +15,12 @@ from app.models.inscricao_models import (
     InscricaoDependente,
     InscricaoJovemAprendiz,
     LogAuditoriaInscricao,
-    ValidacaoOtpInscricao,ChaveIdempotencia
+    ValidacaoOtpInscricao,
+    ChaveIdempotencia,
+    LogSyncColaborador,
 )
+
+
 from app.models.acesso_models import (
     PerfilAcesso,
     ConviteAcesso,
@@ -41,4 +45,7 @@ __all__ = [
     'LogAuditoriaInscricao',
     'PerfilAcesso',
     'ConviteAcesso',
+    'LogSyncColaborador',
+    'ValidacaoOtpInscricao',
+    'ChaveIdempotencia'
 ]

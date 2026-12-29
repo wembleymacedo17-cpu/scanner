@@ -38,6 +38,16 @@ from app.services.s3_docs_service import (
     upload_imagem_kit,
 )
 
+
+import gzip
+import json
+from app.models.inscricao_models import LogSyncColaborador
+from app.services.sync_colaboradores_service import (
+    executar_sync_colaboradores,
+    validar_token_sync,
+)
+
+
 config_campanha_bp = Blueprint('config_campanha', __name__)
 
 CATALOGO_PADRAO_KITS = {
@@ -521,3 +531,60 @@ def delete_remover_kit_catalogo():
 
     excluir_imagem_kit(codigo_edital, nome_kit)
     return jsonify({'sucesso': True, 'mensagem': f'Bolsa "{nome_kit}" removida.'}), 200
+
+
+MAX_SYNC_PAYLOAD_BYTES = 50 * 1024 * 1024
+
+
+@config_campanha_bp.route('/api/campanha/colaboradores/sync-senior', methods=['POST'])
+def post_sync_colaboradores_senior():
+    ok_token, status_token, msg_token = validar_token_sync(request.headers.get('X-Sync-Token'))
+    if not ok_token:
+        return jsonify({'sucesso': False, 'mensagem': msg_token}), status_token
+
+    try:
+        raw_body = request.get_data(cache=False) or b''
+        encoding = (request.headers.get('Content-Encoding') or '').lower()
+        if 'gzip' in encoding:
+            raw_body = gzip.decompress(raw_body)
+        if len(raw_body) > MAX_SYNC_PAYLOAD_BYTES:
+            return jsonify({'sucesso': False, 'mensagem': 'Payload excede o limite permitido.'}), 413
+        dados = json.loads(raw_body.decode('utf-8')) if raw_body else {}
+    except Exception as exc:
+        return jsonify({'sucesso': False, 'mensagem': f'JSON/gzip inválido: {exc}'}), 400
+
+    registros = dados.get('colaboradores')
+    if not isinstance(registros, list):
+        return jsonify({'sucesso': False, 'mensagem': 'Campo "colaboradores" deve ser uma lista.'}), 400
+
+    origem = str(dados.get('origem') or 'AGENTE_SENIOR').strip()
+    executado_por = str(dados.get('executado_por') or '').strip() or None
+    metadados = dados.get('metadados') if isinstance(dados.get('metadados'), dict) else {}
+
+    ok, msg, resumo, status_http = executar_sync_colaboradores(
+        registros_brutos=registros,
+        origem=origem,
+        executado_por=executado_por,
+        metadados=metadados,
+    )
+    return jsonify({'sucesso': ok, 'mensagem': msg, 'resumo': resumo}), status_http
+
+
+@config_campanha_bp.route('/api/campanha/colaboradores/sync-logs', methods=['GET'])
+@requer_permissao('config.editais', api=True)
+def get_sync_colaboradores_logs():
+    logs = (
+        LogSyncColaborador.query
+        .order_by(LogSyncColaborador.id.desc())
+        .limit(20)
+        .all()
+    )
+    lista = []
+    for item in logs:
+        d = item.to_dict()
+        if item.criado_em:
+            d['criado_em_br'] = (item.criado_em - timedelta(hours=3)).strftime('%d/%m/%Y %H:%M:%S')
+        else:
+            d['criado_em_br'] = '---'
+        lista.append(d)
+    return jsonify({'sucesso': True, 'logs': lista}), 200

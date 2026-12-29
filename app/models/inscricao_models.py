@@ -389,5 +389,49 @@ class ChaveIdempotencia(db.Model):
     )
     expira_em = db.Column(db.DateTime, nullable=False, index=True)    
 
+
+
+class LogSyncColaborador(db.Model):
+    __tablename__ = 'logs_sync_colaboradores'
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    origem = db.Column(db.String(40), nullable=False, default='AGENTE_SENIOR')
+    executado_por = db.Column(db.String(120), nullable=True)
+    status = db.Column(db.String(20), nullable=False, index=True)
+    total_recebido = db.Column(db.Integer, nullable=False, default=0)
+    total_unicos = db.Column(db.Integer, nullable=False, default=0)
+    inseridos = db.Column(db.Integer, nullable=False, default=0)
+    atualizados = db.Column(db.Integer, nullable=False, default=0)
+    sem_alteracao = db.Column(db.Integer, nullable=False, default=0)
+    novos_desligados = db.Column(db.Integer, nullable=False, default=0)
+    desligados_com_pendencia = db.Column(db.Integer, nullable=False, default=0)
+    duracao_ms = db.Column(db.Integer, nullable=False, default=0)
+    metadados_json = db.Column(db.JSON, nullable=True)
+    erro_detalhe = db.Column(db.Text, nullable=True)
+    criado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        index=True,
+    )
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'origem': self.origem,
+            'executado_por': self.executado_por or '',
+            'status': self.status,
+            'total_recebido': self.total_recebido,
+            'total_unicos': self.total_unicos,
+            'inseridos': self.inseridos,
+            'atualizados': self.atualizados,
+            'sem_alteracao': self.sem_alteracao,
+            'novos_desligados': self.novos_desligados,
+            'desligados_com_pendencia': self.desligados_com_pendencia,
+            'duracao_ms': self.duracao_ms,
+            'metadados_json': self.metadados_json or {},
+            'erro_detalhe': self.erro_detalhe,
+            'criado_em': self.criado_em.isoformat() if self.criado_em else None,
+        }
     
     
