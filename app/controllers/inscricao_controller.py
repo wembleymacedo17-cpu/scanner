@@ -801,10 +801,43 @@ def validar_dependente():
             }, status_http
 
         if fluxo in fluxos_jovem:
-            emitir({'etapa': 'preparando', 'mensagem': 'Carregando comprovante escolar para análise...'})
+            emitir({'etapa': 'preparando', 'mensagem': 'Carregando documentos enviados...'})
+            if chaves_s3.get('identidade_frente') or chaves_s3.get('identidade_verso'):
+                if not chaves_s3.get('identidade_frente') or not chaves_s3.get('identidade_verso'):
+                    return responder_falha('Para RG/CIN, envie tanto a foto da frente quanto a foto do verso.')
+                f_bytes, f_mime, err_f = _carregar_doc_s3_do_colaborador(chaves_s3, 'identidade_frente', cracha_int)
+                v_bytes, v_mime, err_v = _carregar_doc_s3_do_colaborador(chaves_s3, 'identidade_verso', cracha_int)
+                if err_f or err_v:
+                    return {'sucesso': False, 'mensagem': err_f or err_v}, 400
+                arquivos_identidade = [(f_bytes, f_mime), (v_bytes, v_mime)]
+            else:
+                i_bytes, i_mime, err_i = _carregar_doc_s3_do_colaborador(chaves_s3, 'identidade', cracha_int)
+                if err_i:
+                    return {'sucesso': False, 'mensagem': err_i}, 400
+                arquivos_identidade = [(i_bytes, i_mime)]
+
             decl_bytes, decl_mime, erro_decl = _carregar_doc_s3_do_colaborador(chaves_s3, 'declaracao_escolar', cracha_int)
             if erro_decl:
                 return {'sucesso': False, 'mensagem': erro_decl}, 400
+
+            dados_id, err_id = analisa_identidade(arquivos_identidade, on_status=emitir)
+            if err_id:
+                return responder_falha(err_id)
+            if not dados_id or not dados_id.get('documento_valido'):
+                return responder_falha(mensagem_doc_invalido(dados_id, 'um RG/CIN ou Certidão de Nascimento válido'))
+            if dados_id.get('legivel') is False:
+                return responder_falha('O documento de identidade está ilegível. Envie uma foto ou PDF mais nítido.')
+            if dados_id.get('lado_detectado') == 'frente' and not dados_id.get('possui_filiacao'):
+                return responder_falha(
+                    'Recebemos apenas a frente do RG/CIN. Envie também a foto do verso (onde constam o nome dos pais e a data de nascimento).'
+                )
+
+            nome_titular_doc = (dados_id.get('nome_crianca') or '').strip()
+            nome_ref_jovem = nome_colaborador or nome_dependente
+            if nome_ref_jovem and nome_titular_doc and not compara_nomes_flexivel(nome_ref_jovem, nome_titular_doc):
+                return responder_falha(
+                    f'O nome no documento ({nome_titular_doc}) não confere com o titular ({nome_ref_jovem}).'
+                )
 
             dados_decl, err_ia = analisa_declaracao_escolar(
                 decl_bytes,
@@ -816,10 +849,10 @@ def validar_dependente():
             if err_ia:
                 return responder_falha(err_ia)
 
-            emitir({'etapa': 'conferindo', 'mensagem': 'Conferindo nome do aluno e ano letivo...'})
+            emitir({'etapa': 'conferindo', 'mensagem': 'Conferindo comprovante de matrícula / boletim e ano letivo...'})
             ok_decl, msg_decl = valida_declaracao_escolar(
                 dados_decl,
-                nome_referencia=nome_colaborador or nome_dependente,
+                nome_referencia=nome_titular_doc or nome_ref_jovem,
                 ciclo_ano=ciclo_ano,
                 ano_escolar_referencia=ano_escolar_ref,
             )
@@ -831,8 +864,8 @@ def validar_dependente():
                 'sucesso': True,
                 'modo_ia': True,
                 'status_validacao': 'APROVADO_IA',
-                'mensagem': msg_decl,
-                'dados_extraidos': {'declaracao': dados_decl},
+                'mensagem': 'Documentos validados automaticamente com sucesso!',
+                'dados_extraidos': {'identidade': dados_id, 'declaracao': dados_decl},
             }, 200
 
         emitir({'etapa': 'preparando', 'mensagem': 'Carregando documentos enviados...'})

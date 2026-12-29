@@ -649,7 +649,7 @@
                 titulo: "Jovens / Estagiários / Menores Aprendizes",
                 icone: SVGS.estagiario,
                 opcoes: [
-                    { codigo: "JOVEM_APRENDIZ", titulo: "Jovens / Estagiários / Menores Aprendizes", desc: "Declaração de Matrícula Escolar (obrigatória)" }
+                    { codigo: "JOVEM_APRENDIZ", titulo: "Jovens / Estagiários / Menores Aprendizes", desc: "RG (frente e verso) ou Certidão + Comprovante / Boletim Escolar" }
                 ]
             }
         ];
@@ -662,11 +662,11 @@
             "B2": "B2 - Identidade + Certidão de Casamento",
             "C1": "C1 - Identidade + Guarda Judicial",
             "C2": "C2 - Identidade + Tutela Judicial",
-            "ESTAGIARIO": "Jovens / Estagiários / Menores Aprendizes - Declaração Escolar",
-            "JOVEM_APRENDIZ": "Jovens / Estagiários / Menores Aprendizes - Declaração Escolar"
+            "ESTAGIARIO": "Jovens / Estagiários / Menores Aprendizes - RG/Certidão + Comprovante / Boletim Escolar",
+            "JOVEM_APRENDIZ": "Jovens / Estagiários / Menores Aprendizes - RG/Certidão + Comprovante / Boletim Escolar"
         };
 
-        const FLUXOS_COM_IDENTIDADE = new Set(["A1", "B1", "B2", "C1", "C2"]);
+        const FLUXOS_COM_IDENTIDADE = new Set(["A1", "B1", "B2", "C1", "C2", "ESTAGIARIO", "JOVEM_APRENDIZ"]);
 
         const OPCOES_TIPO_IDENTIDADE = [
             { id: "certidao", titulo: "Certidão de Nascimento", sub: "1 arquivo (frente única)" },
@@ -708,10 +708,12 @@
                 { id: "declaracao_escolar", label: "Comprovante Escolar (Declaração, Boletim, RA ou Boleto)" }
             ],
             "ESTAGIARIO": [
-                { id: "declaracao_escolar", label: "Declaração de Matrícula Escolar (obrigatória)" }
+                { id: "identidade", label: "Seu RG (frente e verso) ou Certidão de Nascimento" },
+                { id: "declaracao_escolar", label: "Comprovante de Matrícula / Boletim Escolar" }
             ],
             "JOVEM_APRENDIZ": [
-                { id: "declaracao_escolar", label: "Declaração de Matrícula Escolar (obrigatória)" }
+                { id: "identidade", label: "Seu RG (frente e verso) ou Certidão de Nascimento" },
+                { id: "declaracao_escolar", label: "Comprovante de Matrícula / Boletim Escolar" }
             ]
         };
 
@@ -749,6 +751,29 @@
                 : CATEGORIAS_FLUXO.filter(c => c.id !== "ESTAGIARIO");
         }
 
+        function configurarEscolaridadePorPerfil() {
+            const selEsc = document.getElementById("ben-escolaridade");
+            if (!selEsc) return;
+
+            if (estado.isJovem) {
+                selEsc.innerHTML = `<option value="Ensino Médio" selected>Ensino Médio</option>`;
+                selEsc.value = "Ensino Médio";
+            } else {
+                const atual = selEsc.value;
+                selEsc.innerHTML = `
+                    <option value="">Selecione...</option>
+                    <option value="Educação Infantil">Educação Infantil</option>
+                    <option value="Ensino Fundamental I">Ensino Fundamental I</option>
+                    <option value="Ensino Fundamental II">Ensino Fundamental II</option>
+                    <option value="Ensino Médio">Ensino Médio</option>
+                `;
+                if (ANOS_POR_ESCOLARIDADE[atual]) {
+                    selEsc.value = atual;
+                }
+            }
+            atualizarAnosEscolares();
+        }
+
         function configurarModoPerfilStep1() {
             const tituloEl = document.getElementById("step-1-titulo");
             const subEl = document.getElementById("step-1-subtitulo");
@@ -771,6 +796,7 @@
                 if (subEl) subEl.textContent = "Selecione a categoria e o tipo de vínculo para definirmos exatamente os documentos necessários.";
                 if (pergEl) pergEl.textContent = "Qual é o vínculo com a criança / dependente?";
             }
+            configurarEscolaridadePorPerfil();
         }
 
         function ehViewportMobile() {
@@ -1326,7 +1352,7 @@
                 resumoFluxo.innerHTML = `
                     <div>
                         <strong>${escaparHtml(estado.colaborador ? estado.colaborador.nome : '')}</strong>
-                        <span>Perfil: Jovens / Estagiários / Menores Aprendizes • Declaração Escolar obrigatória</span>
+                        <span>Perfil: Jovens / Estagiários / Menores Aprendizes • RG (frente e verso) ou Certidão + Comprovante / Boletim Escolar</span>
                     </div>
                 `;
                 return;
@@ -1343,6 +1369,7 @@
         }
 
         function avancarParaDados() {
+            configurarEscolaridadePorPerfil();
             atualizarResumoFluxoNoStepDados();
             irParaPasso(2);
         }
@@ -1571,7 +1598,6 @@
             resetarEstadoValidacaoIa();
             configurarModoPerfilStep1();
             renderizarSeletorFluxo();
-            atualizarAnosEscolares();
             irParaPasso(1);
         }
 
@@ -1765,7 +1791,7 @@
                     blocoDep.classList.add("hidden");
                     btnBenef.textContent = "Continuar para Kit";
                     document.getElementById("step-2-titulo").textContent = "Dados do Estagiário / Aprendiz";
-                    document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
+                    document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e ano do Ensino Médio antes de anexar os documentos.";
                 } else {
                     blocoDep.classList.remove("hidden");
                     btnBenef.textContent = "Adicionar ao Carrinho";
@@ -1813,6 +1839,9 @@
             }
             if (!generoEl.value) return focarComErro(generoEl, "Selecione o gênero.");
             if (!escEl.value) return focarComErro(escEl, "Selecione a escolaridade.");
+            if (estado.isJovem && escEl.value !== "Ensino Médio") {
+                return focarComErro(escEl, "Para Jovens / Estagiários / Menores Aprendizes, a escolaridade deve ser Ensino Médio.");
+            }
             if (!anoEl.value) return focarComErro(anoEl, "Selecione o ano escolar.");
 
             const btn = document.getElementById("btn-avancar-documentos");
@@ -1821,7 +1850,7 @@
             const fluxoCodigo = estado.isJovem ? "JOVEM_APRENDIZ" : document.getElementById("dep-fluxo").value;
             const nomeFilho = estado.isJovem ? estado.colaborador.nome : nomeEl.value.trim();
             const dataNasc = estado.isJovem ? estado.colaborador.data_nascimento : nascEl.value;
-            const escolaridade = escEl.value;
+            const escolaridade = estado.isJovem ? "Ensino Médio" : escEl.value;
 
             try {
                 if (!estado.isJovem) {
@@ -2384,7 +2413,7 @@
                 document.getElementById("bloco-dependente-campos").classList.add("hidden");
                 document.getElementById("btn-validar-beneficiario").textContent = "Continuar para Kit";
                 document.getElementById("step-2-titulo").textContent = "Dados do Estagiário / Aprendiz";
-                document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e escolaridade antes de anexar sua declaração.";
+                document.getElementById("step-2-subtitulo").textContent = "Confirme seu gênero e ano do Ensino Médio antes de anexar os documentos.";
             }
 
             configurarModoPerfilStep1();
