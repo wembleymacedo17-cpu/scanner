@@ -15,12 +15,14 @@ from app.models.inscricao_models import (
     InscricaoDependente,
     InscricaoJovemAprendiz,
     LogAuditoriaInscricao,
-    ValidacaoOtpInscricao,
+    ValidacaoOtpInscricao,ChaveIdempotencia
 )
 from app.models.acesso_models import (
     PerfilAcesso,
     ConviteAcesso,
 )
+
+
 
 __all__ = [
     'db',

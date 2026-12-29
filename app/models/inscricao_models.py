@@ -369,4 +369,25 @@ class ConfiguracaoCampanha(db.Model):
             'atualizado_por': self.atualizado_por,
             'atualizado_em': self.atualizado_em.isoformat() if self.atualizado_em else None,
         }
+
+class ChaveIdempotencia(db.Model):
+    __tablename__ = 'chaves_idempotencia'
+
+    chave = db.Column(db.String(64), primary_key=True)
+    endpoint = db.Column(db.String(120), nullable=False, index=True)
+    cracha = db.Column(db.Integer, nullable=True, index=True)
+    hash_payload = db.Column(db.String(64), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='PROCESSANDO', index=True)
+    http_status = db.Column(db.Integer, nullable=True)
+    resposta_json = db.Column(db.JSON, nullable=True)
+    criado_em = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    atualizado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+    expira_em = db.Column(db.DateTime, nullable=False, index=True)    
+
+    
     
