@@ -37,43 +37,7 @@ class Edital(db.Model):
         }
 
 
-class ConfiguracaoCampanha(db.Model):
-    __tablename__ = 'configuracoes_campanha'
 
-    id = db.Column(db.Integer, primary_key=True, default=1)
-    id_edital_ativo = db.Column(db.Integer, db.ForeignKey('editais.id_edital'), nullable=True)
-    ciclo_ano = db.Column(db.Integer, nullable=False, default=2026)
-    campanha_atual = db.Column(db.String(40), nullable=False, default='2026_ETAPA_3')
-    ano_escolar_referencia = db.Column(db.String(10), nullable=False, default='2027')
-    inscricoes_abertas = db.Column(db.Boolean, nullable=False, default=False)
-    controlar_estoque_inscricao = db.Column(db.Boolean, nullable=False, default=True)
-    usar_ia_automatica = db.Column(db.Boolean, nullable=False, default=True)
-    mensagem_fechamento = db.Column(db.Text, nullable=True)
-    atualizado_por = db.Column(db.String(255), nullable=True)
-    atualizado_em = db.Column(
-        db.DateTime,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
-        nullable=False,
-    )
-
-    edital_ativo = db.relationship('Edital', foreign_keys=[id_edital_ativo])
-
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'id_edital_ativo': self.id_edital_ativo,
-            'edital_ativo': self.edital_ativo.to_dict() if self.edital_ativo else None,
-            'ciclo_ano': self.ciclo_ano,
-            'campanha_atual': self.campanha_atual,
-            'ano_escolar_referencia': self.ano_escolar_referencia,
-            'inscricoes_abertas': self.inscricoes_abertas,
-            'controlar_estoque_inscricao': self.controlar_estoque_inscricao,
-            'usar_ia_automatica': self.usar_ia_automatica,
-            'mensagem_fechamento': self.mensagem_fechamento,
-            'atualizado_por': self.atualizado_por,
-            'atualizado_em': self.atualizado_em.isoformat() if self.atualizado_em else None,
-        }
 
 
 class Colaborador(db.Model):
