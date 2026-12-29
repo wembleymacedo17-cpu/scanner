@@ -315,6 +315,22 @@ def _criar_retirada_jovem(colaborador: Colaborador, inscricao: InscricaoJovemApr
     return nova_retirada
 
 
+def verificar_alerta_idade_infantil(data_nasc, ano_referencia: int | str | None = None) -> tuple[bool, str]:
+    if data_nasc is None:
+        return False, ''
+    try:
+        ano_ref = int(ano_referencia) if ano_referencia else date.today().year + 1
+    except (TypeError, ValueError):
+        ano_ref = date.today().year + 1
+
+    idade_ref = ano_ref - data_nasc.year
+    if idade_ref >= 7:
+        return (
+            True,
+            f'Atenção: pela data de nascimento informada, a criança terá cerca de {idade_ref} anos em {ano_ref}, acima da faixa habitual da Educação Infantil. Confira a matrícula com cuidado na entrega.',
+        )
+    return False, ''
+
 def registrar_inscricao_dependentes(
     cracha: int,
     email: str,
@@ -336,16 +352,49 @@ def registrar_inscricao_dependentes(
     try:
         aprovadas = []
         pendentes_rh = []
+        alertas_idade = []
 
         for item in itens:
             nome_filho = padronizar_texto(item.get('nome_filho', ''))
             data_nasc = parse_data_nascimento(item.get('data_nascimento'))
             modelo_kit = str(item.get('modelo_kit_escolhido', '')).strip()
             status_validacao = str(item.get('status_validacao', 'PENDENTE_RH')).upper()
+            fluxo_doc = str(item.get('fluxo_documento', 'A1')).strip()
+            escolaridade = str(item.get('escolaridade', '')).strip()
+
+            eh_transicao_creche = (
+                fluxo_doc.upper().startswith('D1')
+                or str(item.get('condicao_especial') or '').upper() == 'CRECHE_SEM_MATRICULA'
+            )
 
             if not nome_filho or data_nasc is None or not modelo_kit:
                 db.session.rollback()
                 return False, 'Dados obrigatórios do dependente ausentes.', {}
+
+            aceite_termo_creche = bool(item.get('aceite_termo_creche', False))
+            condicao_especial = None
+            exige_comprovante_balcao = False
+            motivo_ia = item.get('motivo_ia')
+
+            if eh_transicao_creche:
+                if not aceite_termo_creche:
+                    db.session.rollback()
+                    return (
+                        False,
+                        f'Confirme o termo de compromisso para apresentar a matrícula de {nome_filho} no dia da entrega.',
+                        {},
+                    )
+                escolaridade = 'Educação Infantil'
+                condicao_especial = 'CRECHE_SEM_MATRICULA'
+                exige_comprovante_balcao = True
+
+                tem_alerta_idade, msg_alerta = verificar_alerta_idade_infantil(
+                    data_nasc,
+                    config.ano_escolar_referencia,
+                )
+                if tem_alerta_idade:
+                    alertas_idade.append({'nome_filho': nome_filho, 'alerta': msg_alerta})
+                    motivo_ia = f'{motivo_ia} | {msg_alerta}'.strip(' |') if motivo_ia else msg_alerta
 
             if verificar_duplicidade_dependente(nome_filho, data_nasc, config.ciclo_ano):
                 db.session.rollback()
@@ -371,20 +420,23 @@ def registrar_inscricao_dependentes(
                 nome_filho=nome_filho,
                 data_nascimento=data_nasc,
                 genero=str(item.get('genero', '')).strip(),
-                escolaridade=str(item.get('escolaridade', '')).strip(),
+                escolaridade=escolaridade,
                 ano_escola=str(item.get('ano_escola', '')).strip(),
                 email=email,
                 telefone=telefone,
-                fluxo_documento=str(item.get('fluxo_documento', 'A1')).strip(),
+                fluxo_documento=fluxo_doc,
                 modelo_kit_escolhido=modelo_kit,
                 reservou_estoque=reservou,
                 status_validacao=status_validacao,
-                motivo_ia=item.get('motivo_ia'),
+                motivo_ia=motivo_ia,
                 urls_documentos_s3=item.get('urls_documentos_s3') or [],
                 tentativas_validacao=int(item.get('tentativas_validacao') or 1),
                 aceite_ia=bool(item.get('aceite_ia', False)),
                 aceite_lgpd=bool(item.get('aceite_lgpd', False)),
                 aceite_variacao_kit=bool(item.get('aceite_variacao_kit', False)),
+                condicao_especial=condicao_especial,
+                exige_comprovante_balcao=exige_comprovante_balcao,
+                aceite_termo_creche=aceite_termo_creche,
             )
             db.session.add(registro)
             db.session.flush()
@@ -392,10 +444,31 @@ def registrar_inscricao_dependentes(
             if status_validacao == 'APROVADO_IA':
                 aprovadas.append(registro)
                 if reservou:
-                    registrar_log_inscricao('RESERVA_SOBRA', f'Dependente {nome_filho} reservou {modelo_kit}.', cracha=colaborador.cracha, ip_origem=ip_origem, id_edital=config.id_edital_ativo)
+                    registrar_log_inscricao(
+                        'RESERVA_SOBRA',
+                        f'Dependente {nome_filho} reservou {modelo_kit}.',
+                        cracha=colaborador.cracha,
+                        ip_origem=ip_origem,
+                        id_edital=config.id_edital_ativo,
+                    )
             else:
                 pendentes_rh.append(registro)
-                registrar_log_inscricao('BYPASS_RH', f'Dependente {nome_filho} enviado para fila RH (sem reserva prévia).', cracha=colaborador.cracha, ip_origem=ip_origem, id_edital=config.id_edital_ativo)
+                registrar_log_inscricao(
+                    'BYPASS_RH',
+                    f'Dependente {nome_filho} enviado para fila RH (sem reserva prévia).',
+                    cracha=colaborador.cracha,
+                    ip_origem=ip_origem,
+                    id_edital=config.id_edital_ativo,
+                )
+
+            if eh_transicao_creche:
+                registrar_log_inscricao(
+                    'CRECHE_SEM_MATRICULA',
+                    f'Dependente {nome_filho} inscrito via fluxo D1 (exige comprovante de matrícula no balcão).',
+                    cracha=colaborador.cracha,
+                    ip_origem=ip_origem,
+                    id_edital=config.id_edital_ativo,
+                )
 
         codigo_retirada = None
         if aprovadas:
@@ -415,6 +488,7 @@ def registrar_inscricao_dependentes(
             'qtd_aprovadas': len(aprovadas),
             'qtd_pendentes_rh': len(pendentes_rh),
             'possui_pendencia_rh': len(pendentes_rh) > 0,
+            'alertas_idade': alertas_idade,
         }
     except Exception:
         db.session.rollback()
