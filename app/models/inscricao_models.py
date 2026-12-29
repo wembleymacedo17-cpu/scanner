@@ -503,6 +503,57 @@ class ItemReciclagemAuditoria(db.Model):
             'revertido_em': self.revertido_em.isoformat() if self.revertido_em else None,
             'motivo_reversao': self.motivo_reversao or '',
         }
+
+class AuditoriaSanitizacao(db.Model):
+    __tablename__ = 'auditoria_sanitizacao'
+
+    id_auditoria = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    tipo_publico = db.Column(db.String(30), nullable=False)
+    id_retirada = db.Column(db.Integer, nullable=False, index=True)
+    codigo_retirada = db.Column(db.String(36), nullable=True, index=True)
+    cracha = db.Column(db.Integer, nullable=False, index=True)
+    tipo_inconsistencia = db.Column(db.String(40), nullable=False, index=True)
+    origem_deteccao = db.Column(db.String(20), nullable=False, default='REGEX')
+    confianca = db.Column(db.Float, nullable=True)
+    justificativa = db.Column(db.Text, nullable=True)
+    snapshot_anterior_json = db.Column(db.JSON, nullable=False)
+    snapshot_novo_json = db.Column(db.JSON, nullable=False)
+    aplicado_por = db.Column(db.String(255), nullable=False)
+    aplicado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        index=True,
+    )
+    revertido = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    revertido_por = db.Column(db.String(255), nullable=True)
+    revertido_em = db.Column(db.DateTime, nullable=True)
+    motivo_reversao = db.Column(db.Text, nullable=True)
+
+    def to_dict(self):
+        return {
+            'id_auditoria': self.id_auditoria,
+            'tipo_publico': self.tipo_publico,
+            'id_retirada': self.id_retirada,
+            'codigo_retirada': self.codigo_retirada,
+            'cracha': self.cracha,
+            'tipo_inconsistencia': self.tipo_inconsistencia,
+            'origem_deteccao': self.origem_deteccao,
+            'confianca': self.confianca,
+            'justificativa': self.justificativa or '',
+            'snapshot_anterior_json': self.snapshot_anterior_json or {},
+            'snapshot_novo_json': self.snapshot_novo_json or {},
+            'aplicado_por': self.aplicado_por,
+            'aplicado_em': self.aplicado_em.isoformat() if self.aplicado_em else None,
+            'revertido': bool(self.revertido),
+            'revertido_por': self.revertido_por or '',
+            'revertido_em': self.revertido_em.isoformat() if self.revertido_em else None,
+            'motivo_reversao': self.motivo_reversao or '',
+        }
+
+
+    
+    
     
     
     

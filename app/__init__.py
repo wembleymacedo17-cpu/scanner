@@ -160,4 +160,8 @@ def create_app():
 
     from app.controllers.reciclagem_controller import reciclagem_bp
     app.register_blueprint(reciclagem_bp)
+
+    from app.controllers.sanitizacao_controller import sanitizacao_bp
+    app.register_blueprint(sanitizacao_bp)
+
     return app
