@@ -14,6 +14,15 @@ from flask import (
     url_for,
 )
 
+
+from app.services.dtl_service import (
+    concluir_chave_idempotencia,
+    executar_com_retry_lock,
+    falhar_chave_idempotencia,
+    iniciar_chave_idempotencia,
+)
+
+
 from datetime import datetime, timezone
 from app.models.models import db
 from app.models.inscricao_models import TentativaValidacaoIA
@@ -507,33 +516,56 @@ def finalizar_inscricao():
     if not email or not telefone:
         return jsonify({'sucesso': False, 'mensagem': 'Informe e-mail pessoal e WhatsApp para contato.'}), 400
 
+    chave_idempotencia = request.headers.get('X-Idempotency-Key')
+    acao_idemp, resp_idemp, status_idemp = iniciar_chave_idempotencia(
+        chave=chave_idempotencia,
+        endpoint='/api/inscricao/finalizar',
+        payload={'cracha': int(cracha), 'is_jovem': is_jovem, 'dados': dados},
+        cracha=int(cracha),
+    )
+
+    if acao_idemp == 'REPLAY':
+        return jsonify(resp_idemp), status_idemp or 200
+    if acao_idemp in ('EM_ANDAMENTO', 'CONFLITO_PAYLOAD'):
+        return jsonify(resp_idemp), status_idemp or 409
+
     ip_origem = _obter_ip_cliente()
 
-    try:
+    def _executar_registro():
         if is_jovem:
             item_jovem = dados.get('jovem') or {}
             item_jovem.setdefault('status_validacao', 'PENDENTE_RH')
-            sucesso, mensagem, resultado = registrar_inscricao_jovem_aprendiz(
+            return registrar_inscricao_jovem_aprendiz(
                 cracha=int(cracha),
                 email=email,
                 telefone=telefone,
                 dados=item_jovem,
                 ip_origem=ip_origem,
             )
-        else:
-            itens = dados.get('dependentes') or []
-            for item in itens:
-                item.setdefault('status_validacao', 'PENDENTE_RH')
-            sucesso, mensagem, resultado = registrar_inscricao_dependentes(
-                cracha=int(cracha),
-                email=email,
-                telefone=telefone,
-                itens=itens,
-                ip_origem=ip_origem,
-            )
+        itens = dados.get('dependentes') or []
+        for item in itens:
+            item.setdefault('status_validacao', 'PENDENTE_RH')
+        return registrar_inscricao_dependentes(
+            cracha=int(cracha),
+            email=email,
+            telefone=telefone,
+            itens=itens,
+            ip_origem=ip_origem,
+        )
+
+    try:
+        sucesso, mensagem, resultado = executar_com_retry_lock(_executar_registro)
 
         if not sucesso:
+            falhar_chave_idempotencia(chave_idempotencia, 400, mensagem)
             return jsonify({'sucesso': False, 'mensagem': mensagem}), 400
+
+        resposta = {
+            'sucesso': True,
+            'mensagem': mensagem,
+            'resultado': resultado,
+        }
+        concluir_chave_idempotencia(chave_idempotencia, 200, resposta)
 
         session.pop('inscricao_cracha', None)
         session.pop('inscricao_is_jovem', None)
@@ -543,14 +575,11 @@ def finalizar_inscricao():
         session.pop('inscricao_otp_verificado', None)
         session.pop('inscricao_otp_cracha', None)
 
-        return jsonify({
-            'sucesso': True,
-            'mensagem': mensagem,
-            'resultado': resultado,
-        }), 200
+        return jsonify(resposta), 200
     except Exception as e:
-        return jsonify({'sucesso': False, 'mensagem': f'Erro ao finalizar inscrição: {e}'}), 500
-
+        mensagem_erro = f'Erro ao finalizar inscrição: {e}'
+        falhar_chave_idempotencia(chave_idempotencia, 500, mensagem_erro)
+        return jsonify({'sucesso': False, 'mensagem': mensagem_erro}), 500
 
 def _normalizar_chave_tentativa(fluxo: str, nome_dependente: str) -> tuple[str, str]:
     fluxo_limpo = (fluxo or '').strip().upper()[:40]
