@@ -116,6 +116,13 @@ class InscricaoDependente(db.Model):
     criado_em = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     revisado_por = db.Column(db.String(255), nullable=True)
     revisado_em = db.Column(db.DateTime, nullable=True)
+    condicao_especial = db.Column(db.String(40), nullable=True, index=True)
+    exige_comprovante_balcao = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    aceite_termo_creche = db.Column(db.Boolean, nullable=False, default=False)
+    url_comprovante_balcao_s3 = db.Column(db.Text, nullable=True)
+    comprovante_conferido_por = db.Column(db.String(255), nullable=True)
+    comprovante_conferido_em = db.Column(db.DateTime, nullable=True)
+
 
     def to_dict(self):
         return {
@@ -144,6 +151,12 @@ class InscricaoDependente(db.Model):
             'criado_em': self.criado_em.isoformat() if self.criado_em else None,
             'revisado_por': self.revisado_por,
             'revisado_em': self.revisado_em.isoformat() if self.revisado_em else None,
+            'condicao_especial': self.condicao_especial,
+            'exige_comprovante_balcao': bool(self.exige_comprovante_balcao),
+            'aceite_termo_creche': bool(self.aceite_termo_creche),
+            'url_comprovante_balcao_s3': self.url_comprovante_balcao_s3,
+            'comprovante_conferido_por': self.comprovante_conferido_por,
+            'comprovante_conferido_em': self.comprovante_conferido_em.isoformat() if self.comprovante_conferido_em else None,
         }
 
 
@@ -550,6 +563,40 @@ class AuditoriaSanitizacao(db.Model):
             'revertido_em': self.revertido_em.isoformat() if self.revertido_em else None,
             'motivo_reversao': self.motivo_reversao or '',
         }
+
+class ConviteExcecaoMatricula(db.Model):
+    __tablename__ = 'convites_excecao_matricula'
+
+    id_convite = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id_edital = db.Column(db.Integer, db.ForeignKey('editais.id_edital'), nullable=False, index=True)
+    cracha = db.Column(db.Integer, nullable=False, index=True)
+    nome_dependente_previsto = db.Column(db.String(255), nullable=True)
+    motivo = db.Column(db.String(255), nullable=True)
+    codigo_convite = db.Column(db.String(32), unique=True, nullable=False, index=True)
+    usado = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    usado_em = db.Column(db.DateTime, nullable=True)
+    criado_por = db.Column(db.String(255), nullable=False)
+    criado_em = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    expira_em = db.Column(db.DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            'id_convite': self.id_convite,
+            'id_edital': self.id_edital,
+            'cracha': self.cracha,
+            'nome_dependente_previsto': self.nome_dependente_previsto or '',
+            'motivo': self.motivo or '',
+            'codigo_convite': self.codigo_convite,
+            'usado': bool(self.usado),
+            'usado_em': self.usado_em.isoformat() if self.usado_em else None,
+            'criado_por': self.criado_por,
+            'criado_em': self.criado_em.isoformat() if self.criado_em else None,
+            'expira_em': self.expira_em.isoformat() if self.expira_em else None,
+        }    
 
 
     

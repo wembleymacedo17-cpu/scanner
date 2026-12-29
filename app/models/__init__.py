@@ -21,6 +21,7 @@ from app.models.inscricao_models import (
     LoteReciclagem,
     ItemReciclagemAuditoria,
     AuditoriaSanitizacao,
+    ConviteExcecaoMatricula,
 )
 
 
@@ -53,5 +54,6 @@ __all__ = [
     'ChaveIdempotencia',
     'LoteReciclagem',
     'ItemReciclagemAuditoria',
-    'AuditoriaSanitizacao'
+    'AuditoriaSanitizacao',
+    'ConviteExcecaoMatricula'
 ]
