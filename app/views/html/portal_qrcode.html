@@ -82,6 +82,16 @@
                 </div>
             </div>
 
+            <div id="box-pendencia-creche" class="creche-alert-box hidden">
+                <div class="creche-alert-title">
+                    Comprovante de Matrícula Pendente (Transição Creche → Infantil)
+                </div>
+                <p class="creche-alert-text">
+                    Você pode enviar o comprovante de matrícula agora para agilizar sua retirada. Se preferir, leve o comprovante em mãos no dia da entrega.
+                </p>
+                <div id="lista-pendencia-creche" class="creche-list"></div>
+            </div>
+
             <div class="qrcode-box">
                 <img id="img-qrcode" src="" alt="QR Code para retirada do Kit Escolar">
                 <span class="qrcode-code-label">Código de retirada</span>
@@ -125,6 +135,11 @@
             const resListaItens = document.getElementById("res-lista-itens");
             const btnBaixar = document.getElementById("btn-baixar");
 
+            const boxPendenciaCreche = document.getElementById("box-pendencia-creche");
+            const listaPendenciaCreche = document.getElementById("lista-pendencia-creche");
+
+            let consultaAtiva = { cracha: "", cpf: "" };
+
             function aplicarMascaraCpf(valor) {
                 const digitos = valor.replace(/\D/g, "").slice(0, 11);
                 return digitos
@@ -142,6 +157,109 @@
             function esconderAlerta() {
                 alertBox.classList.add("hidden");
                 alertBox.textContent = "";
+            }
+
+            function renderizarPendenciasCreche(pendencias) {
+                listaPendenciaCreche.innerHTML = "";
+                const lista = Array.isArray(pendencias) ? pendencias : [];
+                if (lista.length === 0) {
+                    boxPendenciaCreche.classList.add("hidden");
+                    return;
+                }
+
+                lista.forEach((p) => {
+                    const card = document.createElement("div");
+                    card.className = "creche-item-card";
+                    card.id = `creche-card-${p.id_inscricao}`;
+
+                    const info = document.createElement("div");
+                    info.className = "creche-item-info";
+                    const nomeEl = document.createElement("strong");
+                    nomeEl.textContent = p.nome_filho || "Dependente";
+                    const metaEl = document.createElement("span");
+                    metaEl.textContent = `${p.escolaridade || "Educação Infantil"} • ${p.ano_escola || ""} • Kit: ${p.modelo_kit_escolhido || ""}`;
+                    info.appendChild(nomeEl);
+                    info.appendChild(metaEl);
+
+                    const inputFile = document.createElement("input");
+                    inputFile.type = "file";
+                    inputFile.accept = ".pdf,.png,.jpg,.jpeg";
+                    inputFile.className = "creche-file-input";
+                    inputFile.id = `creche-file-${p.id_inscricao}`;
+
+                    const feedback = document.createElement("div");
+                    feedback.className = "creche-feedback hidden";
+
+                    const btnEnviar = document.createElement("button");
+                    btnEnviar.type = "button";
+                    btnEnviar.className = "btn btn-warning creche-btn-enviar";
+                    btnEnviar.textContent = "Enviar Comprovante de Matrícula";
+
+                    btnEnviar.addEventListener("click", async () => {
+                        feedback.classList.add("hidden");
+                        feedback.textContent = "";
+
+                        if (!inputFile.files || inputFile.files.length === 0) {
+                            feedback.textContent = "Selecione um arquivo PDF, JPG ou PNG antes de enviar.";
+                            feedback.className = "creche-feedback is-error";
+                            return;
+                        }
+
+                        const arquivo = inputFile.files[0];
+                        if (arquivo.size > 10 * 1024 * 1024) {
+                            feedback.textContent = "O arquivo excede o limite de 10 MB.";
+                            feedback.className = "creche-feedback is-error";
+                            return;
+                        }
+
+                        btnEnviar.disabled = true;
+                        btnEnviar.textContent = "Validando documento...";
+
+                        try {
+                            const formData = new FormData();
+                            formData.append("cracha", consultaAtiva.cracha);
+                            formData.append("cpf", consultaAtiva.cpf);
+                            formData.append("id_inscricao", String(p.id_inscricao));
+                            formData.append("arquivo", arquivo);
+
+                            const resp = await fetch("/api/publico/creche/enviar-matricula", {
+                                method: "POST",
+                                body: formData
+                            });
+
+                            const contentType = resp.headers.get("content-type") || "";
+                            const payload = contentType.includes("application/json")
+                                ? await resp.json()
+                                : null;
+
+                            if (resp.ok && payload && payload.sucesso) {
+                                mostrarAlerta(payload.mensagem || "Comprovante de matrícula validado com sucesso!", "success");
+                                card.remove();
+                                if (listaPendenciaCreche.children.length === 0) {
+                                    boxPendenciaCreche.classList.add("hidden");
+                                }
+                                return;
+                            }
+
+                            feedback.textContent = (payload && payload.mensagem) || "Não foi possível validar o comprovante. Tente novamente.";
+                            feedback.className = "creche-feedback is-error";
+                        } catch (err) {
+                            feedback.textContent = "Erro de conexão ao enviar o arquivo. Tente novamente.";
+                            feedback.className = "creche-feedback is-error";
+                        } finally {
+                            btnEnviar.disabled = false;
+                            btnEnviar.textContent = "Enviar Comprovante de Matrícula";
+                        }
+                    });
+
+                    card.appendChild(info);
+                    card.appendChild(inputFile);
+                    card.appendChild(feedback);
+                    card.appendChild(btnEnviar);
+                    listaPendenciaCreche.appendChild(card);
+                });
+
+                boxPendenciaCreche.classList.remove("hidden");
             }
 
             function renderizarResultado(dados) {
@@ -171,6 +289,8 @@
                     li.textContent = item;
                     resListaItens.appendChild(li);
                 });
+
+                renderizarPendenciasCreche(dados.pendencias_matricula_creche || []);
 
                 secaoBusca.classList.add("hidden");
                 secaoResultado.classList.remove("hidden");
@@ -219,6 +339,7 @@
                         : null;
 
                     if (response.ok && payload && payload.sucesso) {
+                        consultaAtiva = { cracha, cpf: cpfDigitos };
                         renderizarResultado(payload.dados);
                         return;
                     }
@@ -238,7 +359,10 @@
             btnNovaConsulta.addEventListener("click", () => {
                 esconderAlerta();
                 formConsulta.reset();
+                consultaAtiva = { cracha: "", cpf: "" };
                 imgQrcode.src = "";
+                listaPendenciaCreche.innerHTML = "";
+                boxPendenciaCreche.classList.add("hidden");
                 secaoResultado.classList.add("hidden");
                 secaoBusca.classList.remove("hidden");
                 inputCracha.focus();

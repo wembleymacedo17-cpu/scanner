@@ -6,6 +6,18 @@ from app.services.qrcode_service import (
     gerar_qrcode_bytes,
 )
 
+from datetime import datetime, timezone
+from app.models import InscricaoDependente, LogAuditoriaInscricao, db
+from app.services.dtl_service import transacao_dtl
+from app.services.ia_documentos_service import (
+    analisa_declaracao_escolar,
+    valida_declaracao_escolar,
+)
+from app.services.s3_docs_service import (
+    upload_documento_privado,
+    validar_arquivo_upload,
+)
+
 portal_qrcode_bp = Blueprint('portal_qrcode', __name__)
 
 
@@ -34,12 +46,37 @@ def consultar_qrcode_publico():
             'mensagem': 'Informe um CPF válido com 11 dígitos.'
         }), 400
 
-    dados = consultar_retirada_por_cracha_e_cpf(int(cracha_raw), cpf_digitos)
+    cracha_int = int(cracha_raw)
+    dados = consultar_retirada_por_cracha_e_cpf(cracha_int, cpf_digitos)
     if not dados:
         return jsonify({
             'sucesso': False,
             'mensagem': 'Nenhum kit encontrado para o crachá e CPF informados.'
         }), 404
+
+    pendencias_creche = (
+        InscricaoDependente.query
+        .filter(
+            InscricaoDependente.id_colaborador == cracha_int,
+            InscricaoDependente.condicao_especial == 'CRECHE_SEM_MATRICULA',
+            InscricaoDependente.exige_comprovante_balcao.is_(True),
+            InscricaoDependente.status_validacao.notin_(['REPROVADO_RH', 'RECICLADO_DESLIGADO']),
+        )
+        .order_by(InscricaoDependente.id_inscricao.asc())
+        .all()
+    )
+
+    dados['pendencias_matricula_creche'] = [
+        {
+            'id_inscricao': p.id_inscricao,
+            'nome_filho': p.nome_filho,
+            'escolaridade': p.escolaridade,
+            'ano_escola': p.ano_escola,
+            'modelo_kit_escolhido': p.modelo_kit_escolhido,
+            'status_validacao': p.status_validacao,
+        }
+        for p in pendencias_creche
+    ]
 
     return jsonify({'sucesso': True, 'dados': dados}), 200
 
@@ -60,3 +97,132 @@ def imagem_qrcode_publico(codigo_retirada):
         as_attachment=download,
         download_name=f'qrcode_kit_{codigo_retirada[:8]}.png'
     )
+
+@portal_qrcode_bp.route('/api/publico/creche/enviar-matricula', methods=['POST'])
+def enviar_matricula_creche_publico():
+    cracha_raw = str(request.form.get('cracha', '')).strip()
+    cpf_digitos = re.sub(r'\D', '', str(request.form.get('cpf', '')))
+    id_inscricao_raw = str(request.form.get('id_inscricao', '')).strip()
+
+    if not cracha_raw.isdigit() or len(cpf_digitos) != 11 or not id_inscricao_raw.isdigit():
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Dados inválidos para envio do comprovante.'
+        }), 400
+
+    cracha_int = int(cracha_raw)
+    id_inscricao = int(id_inscricao_raw)
+
+    if not consultar_retirada_por_cracha_e_cpf(cracha_int, cpf_digitos):
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Crachá e CPF não conferem.'
+        }), 403
+
+    if 'arquivo' not in request.files:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Selecione o arquivo do comprovante de matrícula.'
+        }), 400
+
+    arquivo = request.files['arquivo']
+    ok_arq, erro_arq = validar_arquivo_upload(arquivo)
+    if not ok_arq:
+        return jsonify({'sucesso': False, 'mensagem': erro_arq}), 400
+
+    insc = (
+        InscricaoDependente.query
+        .filter_by(
+            id_inscricao=id_inscricao,
+            id_colaborador=cracha_int,
+            condicao_especial='CRECHE_SEM_MATRICULA',
+        )
+        .first()
+    )
+    if not insc:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Inscrição condicional não encontrada.'
+        }), 404
+
+    if not insc.exige_comprovante_balcao:
+        return jsonify({
+            'sucesso': True,
+            'mensagem': 'Comprovante de matrícula já validado anteriormente.',
+        }), 200
+
+    file_bytes = arquivo.read()
+    nome_original = arquivo.filename or 'matricula.pdf'
+    mime_type = arquivo.mimetype or 'application/octet-stream'
+
+    chave_s3 = upload_documento_privado(
+        file_bytes=file_bytes,
+        nome_original=nome_original,
+        mime_type=mime_type,
+        codigo_edital=insc.campanha,
+        cracha=cracha_int,
+        tipo_doc='matricula_creche',
+    )
+    if not chave_s3:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': 'Não foi possível salvar o arquivo no servidor. Tente novamente.'
+        }), 500
+
+    try:
+        resultado_ia = analisa_declaracao_escolar(file_bytes, nome_original, mime_type)
+        valido, msg_validacao = valida_declaracao_escolar(resultado_ia, insc.nome_filho)
+    except Exception:
+        return jsonify({
+            'sucesso': False,
+            'erro_tecnico': True,
+            'mensagem': 'Instabilidade temporária ao validar o documento. Tente novamente em instantes ou apresente na entrega.'
+        }), 503
+
+    if not valido:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': msg_validacao or 'O documento enviado não pôde ser validado como comprovante de matrícula válido.'
+        }), 422
+
+    try:
+        with transacao_dtl('creche_enviar_matricula_meu_qrcode') as sessao:
+            insc_lock = (
+                sessao.query(InscricaoDependente)
+                .filter_by(id_inscricao=id_inscricao)
+                .with_for_update()
+                .first()
+            )
+            if not insc_lock:
+                return jsonify({'sucesso': False, 'mensagem': 'Inscrição não encontrada.'}), 404
+
+            insc_lock.exige_comprovante_balcao = False
+            insc_lock.url_comprovante_balcao_s3 = chave_s3
+            insc_lock.comprovante_conferido_por = 'IA_MEU_QRCODE'
+            insc_lock.comprovante_conferido_em = datetime.now(timezone.utc)
+
+            docs_atuais = list(insc_lock.urls_documentos_s3 or [])
+            docs_atuais.append({
+                'tipo': 'declaracao_escolar',
+                'chave_s3': chave_s3,
+                'nome': nome_original,
+            })
+            insc_lock.urls_documentos_s3 = docs_atuais
+
+            sessao.add(LogAuditoriaInscricao(
+                id_edital=insc_lock.id_edital,
+                cracha=cracha_int,
+                acao='CRECHE_MATRICULA_ENVIADA_IA',
+                detalhes=f'Dependente {insc_lock.nome_filho} regularizou matrícula antecipadamente via /meu-qrcode.',
+            ))
+    except Exception as exc:
+        return jsonify({
+            'sucesso': False,
+            'mensagem': f'Erro ao registrar comprovação: {exc}'
+        }), 500
+
+    return jsonify({
+        'sucesso': True,
+        'id_inscricao': id_inscricao,
+        'mensagem': f'Comprovante de matrícula de {insc.nome_filho} validado! Não será necessário apresentar no balcão.',
+    }), 200
