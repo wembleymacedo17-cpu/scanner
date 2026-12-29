@@ -47,6 +47,12 @@
 
             <div class="rh-toolbar-right">
                 <span class="rh-counter-pill" id="rh-counter-pendentes">0 pendentes</span>
+                <button type="button" id="btn-rh-sanitizador" class="rh-btn rh-btn-secondary" onclick="abrirModalSanitizador()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3l1.9 5.8h6.1l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8-4.9-3.6h6.1z"></path>
+                    </svg>
+                    <span>Sanitizador</span>
+                </button>
                 <button type="button" id="btn-rh-metricas-edital" class="rh-btn rh-btn-primary" onclick="abrirModalMetricasEdital()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
@@ -86,6 +92,105 @@
             </article>
         </section>
     </main>
+
+    <div id="modal-sanitizador-rh" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sanitizador-titulo" onclick="fecharModalPorBackdrop(event, 'modal-sanitizador-rh')">
+        <div class="rh-sanit-card">
+            <div class="rh-metrics-head">
+                <div>
+                    <span class="rh-compare-badge">Motor Regex + Agente IA Gemini • Snapshot Reversível</span>
+                    <h3 id="sanitizador-titulo">Sanitizador de Órfãos & Duplicados</h3>
+                    <p>Inspecione registros duplicados, órfãos em conflito e divergências de quantidade antes de aplicar qualquer correção.</p>
+                </div>
+                <div class="rh-metrics-head-actions">
+                    <button type="button" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="fecharModal('modal-sanitizador-rh')" aria-label="Fechar sanitizador">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>Fechar</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="rh-sanit-tabs" role="tablist" aria-label="Abas do sanitizador">
+                <button type="button" id="tab-sanit-auditoria" class="rh-tab-btn active" role="tab" aria-selected="true" onclick="trocarAbaSanitizador('auditoria')">Auditoria (Antes × Depois)</button>
+                <button type="button" id="tab-sanit-historico" class="rh-tab-btn" role="tab" aria-selected="false" onclick="trocarAbaSanitizador('historico')">Histórico & Reversão</button>
+            </div>
+
+            <div id="sanit-panel-auditoria" class="rh-sanit-body">
+                <div class="rh-sanit-controls">
+                    <label class="rh-sanit-check-label">
+                        <input type="checkbox" id="sanit-check-usar-ia">
+                        <span>Analisar nomes parecidos com IA (Gemini)</span>
+                    </label>
+                    <button type="button" id="btn-sanit-auditar" class="rh-btn rh-btn-primary rh-btn-compact" onclick="executarAuditoriaSanitizador()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <span>Auditar Agora</span>
+                    </button>
+                </div>
+
+                <div class="rh-sanit-summary">
+                    <span class="rh-sanit-pill" id="sanit-stat-achados">0 achados</span>
+                    <span class="rh-sanit-pill is-blue" id="sanit-stat-selecionados">0 selecionados</span>
+                    <span class="rh-sanit-pill is-purple" id="sanit-stat-ia">0 análises IA</span>
+                </div>
+
+                <div id="sanit-achados-container" class="rh-sanit-list">
+                    <div class="rh-empty-state" style="padding: 36px 16px;">
+                        <p>Clique em <strong>Auditar Agora</strong> para listar os registros duplicados ou inconsistentes antes de alterar o banco.</p>
+                    </div>
+                </div>
+
+                <div class="rh-sanit-footer">
+                    <div class="rh-sanit-footer-left">
+                        <button type="button" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="alternarSelecaoTodosSanitizador(true)">Selecionar todos</button>
+                        <button type="button" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="alternarSelecaoTodosSanitizador(false)">Limpar seleção</button>
+                    </div>
+                    <button type="button" id="btn-sanit-aplicar" class="rh-btn rh-btn-success" disabled onclick="aplicarCorrecoesSanitizador()">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span>Aplicar Selecionados (0)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="sanit-panel-historico" class="rh-sanit-body hidden">
+                <div class="rh-sanit-controls">
+                    <span class="rh-sanit-hint">Registros aplicados recentemente com snapshot salvo para reversão rápida.</span>
+                    <button type="button" id="btn-sanit-hist-refresh" class="rh-btn rh-btn-secondary rh-btn-compact" onclick="carregarHistoricoSanitizador()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                        </svg>
+                        <span>Atualizar Histórico</span>
+                    </button>
+                </div>
+                <div id="sanit-historico-container" class="rh-sanit-list">
+                    <div class="rh-empty-state" style="padding: 36px 16px;">
+                        <p>Nenhuma sanitização aplicada ainda.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-reverter-sanitizacao" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-rev-sanit" onclick="fecharModalPorBackdrop(event, 'modal-reverter-sanitizacao')">
+        <div class="rh-modal-card">
+            <h3 id="titulo-modal-rev-sanit">Desfazer Sanitização</h3>
+            <p>O cartão voltará exatamente ao snapshot anterior (resumo_kits, qtd_kits e status) e o estoque será recalibrado.</p>
+            <div class="rh-modal-highlight" id="resumo-modal-rev-sanit"></div>
+            <label for="textarea-motivo-rev-sanit" class="rh-modal-label">Motivo da reversão (mínimo de 5 caracteres)</label>
+            <textarea id="textarea-motivo-rev-sanit" class="rh-modal-textarea" placeholder="Ex.: Irmãos com nomes semelhantes identificados manualmente."></textarea>
+            <div class="rh-modal-actions">
+                <button type="button" class="rh-btn rh-btn-secondary" onclick="fecharModal('modal-reverter-sanitizacao')">Cancelar</button>
+                <button type="button" id="btn-confirmar-rev-sanit" class="rh-btn rh-btn-danger" onclick="confirmarReversaoSanitizador()">Confirmar Reversão</button>
+            </div>
+        </div>
+    </div>
 
     <div id="modal-metricas-edital-rh" class="rh-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="metricas-edital-titulo" onclick="fecharModalPorBackdrop(event, 'modal-metricas-edital-rh')">
         <div class="rh-metrics-card">
@@ -281,7 +386,9 @@
             zoomOut: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>`,
             rotate: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>`,
             compare: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="2"></rect><rect x="13" y="4" width="8" height="16" rx="2"></rect></svg>`,
-            refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`
+            refresh: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`,
+            search: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
+            undo: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>`
         };
 
         const NOMES_TIPO_DOC = {
@@ -306,7 +413,11 @@
             campanhaAtual: "",
             modeloSubstitutoObrigatorio: false,
             compareTransforms: {},
-            chartEditalInstance: null
+            chartEditalInstance: null,
+            sanitAchados: [],
+            sanitSelecionados: new Set(),
+            sanitHistorico: [],
+            sanitAuditoriaReverter: null
         };
 
         function escaparHtml(valor) {
@@ -331,6 +442,17 @@
             const url = (doc && doc.url_assinada) || "";
             const nomeArq = ((doc && doc.nome) || "").toLowerCase();
             return nomeArq.endsWith(".pdf") || url.split("?")[0].toLowerCase().endsWith(".pdf");
+        }
+
+        function formatarDataBrasilia(isoStr) {
+            if (!isoStr) return "—";
+            try {
+                const dt = new Date(isoStr.endsWith("Z") || isoStr.includes("+") ? isoStr : `${isoStr}Z`);
+                if (Number.isNaN(dt.getTime())) return isoStr;
+                return dt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+            } catch {
+                return isoStr;
+            }
         }
 
         function mostrarToast(msg, tipo = "info", titulo = "") {
@@ -410,10 +532,12 @@
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
             const ordem = [
+                "modal-reverter-sanitizacao",
                 "modal-lightbox-rh",
                 "modal-reprovar-rh",
                 "modal-aprovar-rh",
                 "modal-comparar-rh",
+                "modal-sanitizador-rh",
                 "modal-metricas-edital-rh"
             ];
             for (const id of ordem) {
@@ -441,7 +565,7 @@
 
         function alterarFiltroStatus(status, btnEl) {
             rhEstado.statusFiltro = status;
-            document.querySelectorAll(".rh-tab-btn").forEach(btn => {
+            document.querySelectorAll(".rh-toolbar .rh-tab-btn").forEach(btn => {
                 const ativo = btn === btnEl;
                 btn.classList.toggle("active", ativo);
                 btn.setAttribute("aria-selected", ativo ? "true" : "false");
@@ -487,6 +611,329 @@
                 mostrarToast(err.message || "Erro de conexão ao consultar a fila.", "error");
             } finally {
                 definirBotaoCarregando(btnRefresh, false, "", htmlPadrao);
+            }
+        }
+
+        function abrirModalSanitizador() {
+            abrirModal("modal-sanitizador-rh");
+            trocarAbaSanitizador("auditoria");
+        }
+
+        function trocarAbaSanitizador(aba) {
+            const btnAud = document.getElementById("tab-sanit-auditoria");
+            const btnHist = document.getElementById("tab-sanit-historico");
+            const panelAud = document.getElementById("sanit-panel-auditoria");
+            const panelHist = document.getElementById("sanit-panel-historico");
+
+            const ehAuditoria = aba === "auditoria";
+            btnAud.classList.toggle("active", ehAuditoria);
+            btnAud.setAttribute("aria-selected", ehAuditoria ? "true" : "false");
+            btnHist.classList.toggle("active", !ehAuditoria);
+            btnHist.setAttribute("aria-selected", !ehAuditoria ? "true" : "false");
+
+            panelAud.classList.toggle("hidden", !ehAuditoria);
+            panelHist.classList.toggle("hidden", ehAuditoria);
+
+            if (!ehAuditoria) {
+                carregarHistoricoSanitizador();
+            }
+        }
+
+        function atualizarContadoresSanitizador() {
+            const total = rhEstado.sanitAchados.length;
+            const selecionados = rhEstado.sanitSelecionados.size;
+            const elAchados = document.getElementById("sanit-stat-achados");
+            const elSel = document.getElementById("sanit-stat-selecionados");
+            const btnAplicar = document.getElementById("btn-sanit-aplicar");
+
+            if (elAchados) elAchados.textContent = `${total} ${total === 1 ? "achado" : "achados"}`;
+            if (elSel) elSel.textContent = `${selecionados} ${selecionados === 1 ? "selecionado" : "selecionados"}`;
+            if (btnAplicar) {
+                btnAplicar.disabled = selecionados === 0;
+                btnAplicar.innerHTML = `${RH_SVGS.check}<span>Aplicar Selecionados (${selecionados})</span>`;
+            }
+        }
+
+        function alternarSelecaoItemSanitizador(chave, marcado) {
+            if (marcado) {
+                rhEstado.sanitSelecionados.add(chave);
+            } else {
+                rhEstado.sanitSelecionados.delete(chave);
+            }
+            atualizarContadoresSanitizador();
+        }
+
+        function alternarSelecaoTodosSanitizador(marcar) {
+            rhEstado.sanitSelecionados.clear();
+            if (marcar) {
+                rhEstado.sanitAchados.forEach(a => {
+                    if (a.status_retirada !== "ENTREGUE") {
+                        rhEstado.sanitSelecionados.add(a.chave);
+                    }
+                });
+            }
+            renderizarAchadosSanitizador();
+        }
+
+        function classeTipoInconsistencia(tipo) {
+            if (tipo === "DUPLICADO_INTERNO" || tipo === "DUPLICADO_CERTO") return "rh-pill-reprovado";
+            if (tipo === "CONFLITO_ORFAO_REAL" || tipo === "ORFAO_ABSORVER") return "rh-pill-pendente";
+            if (tipo === "POSSIVEL_GEMEO_MANTER") return "rh-pill-aprovado";
+            return "rh-pill-tipo-dep";
+        }
+
+        async function executarAuditoriaSanitizador() {
+            const btn = document.getElementById("btn-sanit-auditar");
+            const usarIa = Boolean(document.getElementById("sanit-check-usar-ia").checked);
+            const htmlPadrao = `${RH_SVGS.search}<span>Auditar Agora</span>`;
+            definirBotaoCarregando(btn, true, usarIa ? "Auditando (IA)..." : "Auditando...", htmlPadrao);
+
+            try {
+                const url = `/api/sanitizacao/auditar?usar_ia=${usarIa ? "true" : "false"}&limite_ia=15`;
+                const res = await fetch(url, { cache: "no-store" });
+                const data = await parseJsonSeguro(res);
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao auditar registros.", "error");
+                    return;
+                }
+
+                rhEstado.sanitAchados = data.achados || [];
+                rhEstado.sanitSelecionados.clear();
+
+                const elIa = document.getElementById("sanit-stat-ia");
+                if (elIa) elIa.textContent = `${Number(data.chamadas_ia || 0)} análises IA`;
+
+                renderizarAchadosSanitizador();
+                mostrarToast(
+                    rhEstado.sanitAchados.length > 0
+                        ? `${rhEstado.sanitAchados.length} inconsistência(s) encontrada(s). Revise antes de aplicar.`
+                        : "Nenhuma duplicidade ou inconsistência encontrada.",
+                    rhEstado.sanitAchados.length > 0 ? "info" : "success",
+                    "Auditoria concluída"
+                );
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao auditar.", "error");
+            } finally {
+                definirBotaoCarregando(btn, false, "", htmlPadrao);
+            }
+        }
+
+        function renderizarAchadosSanitizador() {
+            const container = document.getElementById("sanit-achados-container");
+            if (!container) return;
+
+            if (rhEstado.sanitAchados.length === 0) {
+                container.innerHTML = `
+                    <div class="rh-empty-state" style="padding: 36px 16px;">
+                        <p>Nenhuma duplicidade, conflito de órfão ou formatação pendente encontrada.</p>
+                    </div>
+                `;
+                atualizarContadoresSanitizador();
+                return;
+            }
+
+            container.innerHTML = rhEstado.sanitAchados.map(item => {
+                const marcado = rhEstado.sanitSelecionados.has(item.chave);
+                const bloqueado = item.status_retirada === "ENTREGUE";
+                const confPct = item.confianca != null ? ` • ${Math.round(Number(item.confianca) * 100)}%` : "";
+                const badgeOrigem = item.origem_deteccao === "AGENTE_IA"
+                    ? `<span class="rh-pill rh-pill-tipo-jovem">AGENTE IA${confPct}</span>`
+                    : `<span class="rh-pill rh-pill-tipo-dep">REGEX${confPct}</span>`;
+                const statusSugerido = item.depois && item.depois.status_sugerido
+                    ? `<div class="rh-sanit-meta-line">Status sugerido: <strong>${escaparHtml(item.depois.status_sugerido)}</strong></div>`
+                    : "";
+
+                return `
+                    <div class="rh-sanit-item ${bloqueado ? "is-locked" : ""}">
+                        <div class="rh-sanit-item-head">
+                            <label class="rh-sanit-item-check">
+                                <input type="checkbox" ${marcado ? "checked" : ""} ${bloqueado ? "disabled" : ""} onchange="alternarSelecaoItemSanitizador('${escaparHtml(item.chave)}', this.checked)">
+                                <strong>Crachá ${escaparHtml(item.cracha)}</strong>
+                                <span class="rh-sanit-sub">• ${escaparHtml(item.tipo_publico)} #${escaparHtml(item.id_retirada)} (${escaparHtml(item.status_retirada)})</span>
+                            </label>
+                            <div class="rh-sanit-badges">
+                                <span class="rh-pill ${classeTipoInconsistencia(item.tipo_inconsistencia)}">${escaparHtml(item.tipo_inconsistencia)}</span>
+                                ${badgeOrigem}
+                            </div>
+                        </div>
+                        <div class="rh-sanit-just">${escaparHtml(item.justificativa || "")}</div>
+                        <div class="rh-sanit-diff">
+                            <div class="rh-sanit-diff-box is-before">
+                                <span class="rh-sanit-diff-lbl">ANTES (qtd_kits: ${escaparHtml(item.antes ? item.antes.qtd_kits : 0)})</span>
+                                <div class="rh-sanit-diff-txt">${escaparHtml((item.antes && item.antes.resumo_kits) || "—")}</div>
+                            </div>
+                            <div class="rh-sanit-diff-box is-after">
+                                <span class="rh-sanit-diff-lbl">DEPOIS (qtd_kits: ${escaparHtml(item.depois ? item.depois.qtd_kits : 0)})</span>
+                                <div class="rh-sanit-diff-txt">${escaparHtml((item.depois && item.depois.resumo_kits) || "(vazio)")}</div>
+                                ${statusSugerido}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            atualizarContadoresSanitizador();
+        }
+
+        async function aplicarCorrecoesSanitizador() {
+            const selecionados = rhEstado.sanitAchados.filter(a => rhEstado.sanitSelecionados.has(a.chave));
+            if (selecionados.length === 0) {
+                mostrarToast("Selecione ao menos uma correção para aplicar.", "warn");
+                return;
+            }
+
+            const btn = document.getElementById("btn-sanit-aplicar");
+            const htmlPadrao = `${RH_SVGS.check}<span>Aplicar Selecionados (${selecionados.length})</span>`;
+            definirBotaoCarregando(btn, true, "Aplicando...", htmlPadrao);
+
+            try {
+                const res = await fetch("/api/sanitizacao/aplicar", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ correcoes: selecionados })
+                });
+                const data = await parseJsonSeguro(res);
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Não foi possível aplicar as correções.", "error");
+                    return;
+                }
+
+                mostrarToast(data.mensagem || "Correções aplicadas com sucesso.", "success", "Sanitização aplicada");
+                await executarAuditoriaSanitizador();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao aplicar sanitização.", "error");
+            } finally {
+                definirBotaoCarregando(btn, false, "", htmlPadrao);
+                atualizarContadoresSanitizador();
+            }
+        }
+
+        async function carregarHistoricoSanitizador() {
+            const btn = document.getElementById("btn-sanit-hist-refresh");
+            const container = document.getElementById("sanit-historico-container");
+            const htmlPadrao = `${RH_SVGS.refresh}<span>Atualizar Histórico</span>`;
+            definirBotaoCarregando(btn, true, "Carregando...", htmlPadrao);
+
+            try {
+                const res = await fetch("/api/sanitizacao/historico", { cache: "no-store" });
+                const data = await parseJsonSeguro(res);
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao carregar histórico.", "error");
+                    return;
+                }
+
+                rhEstado.sanitHistorico = data.historico || [];
+                if (!container) return;
+
+                if (rhEstado.sanitHistorico.length === 0) {
+                    container.innerHTML = `
+                        <div class="rh-empty-state" style="padding: 36px 16px;">
+                            <p>Nenhuma sanitização foi aplicada ainda.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = rhEstado.sanitHistorico.map(h => {
+                    const ant = h.snapshot_anterior_json || {};
+                    const novo = h.snapshot_novo_json || {};
+                    const badgeStatus = h.revertido
+                        ? `<span class="rh-pill rh-pill-pendente">REVERTIDO</span>`
+                        : `<span class="rh-pill rh-pill-aprovado">APLICADO</span>`;
+                    const btnReverter = h.revertido
+                        ? `<span class="rh-sanit-sub">Revertido por ${escaparHtml(h.revertido_por || "—")} (${escaparHtml(formatarDataBrasilia(h.revertido_em))})</span>`
+                        : `<button type="button" class="rh-doc-mini-btn" onclick="abrirModalReverterSanitizacao(${Number(h.id_auditoria)})">${RH_SVGS.undo}<span>Desfazer</span></button>`;
+
+                    return `
+                        <div class="rh-sanit-item">
+                            <div class="rh-sanit-item-head">
+                                <div class="rh-sanit-item-check">
+                                    <strong>#${escaparHtml(h.id_auditoria)} • Crachá ${escaparHtml(h.cracha)}</strong>
+                                    <span class="rh-sanit-sub">• ${escaparHtml(h.tipo_publico)} #${escaparHtml(h.id_retirada)} • ${escaparHtml(formatarDataBrasilia(h.aplicado_em))}</span>
+                                </div>
+                                <div class="rh-sanit-badges">
+                                    <span class="rh-pill ${classeTipoInconsistencia(h.tipo_inconsistencia)}">${escaparHtml(h.tipo_inconsistencia)}</span>
+                                    ${badgeStatus}
+                                </div>
+                            </div>
+                            <div class="rh-sanit-diff">
+                                <div class="rh-sanit-diff-box is-before">
+                                    <span class="rh-sanit-diff-lbl">ANTES (qtd: ${escaparHtml(ant.qtd_kits || 0)} • ${escaparHtml(ant.status || "—")})</span>
+                                    <div class="rh-sanit-diff-txt">${escaparHtml(ant.resumo_kits || "—")}</div>
+                                </div>
+                                <div class="rh-sanit-diff-box is-after">
+                                    <span class="rh-sanit-diff-lbl">DEPOIS (qtd: ${escaparHtml(novo.qtd_kits || 0)} • ${escaparHtml(novo.status || "—")})</span>
+                                    <div class="rh-sanit-diff-txt">${escaparHtml(novo.resumo_kits || "(vazio)")}</div>
+                                </div>
+                            </div>
+                            <div class="rh-sanit-hist-foot">
+                                <span class="rh-sanit-sub">Aplicado por <strong>${escaparHtml(h.aplicado_por || "—")}</strong></span>
+                                ${btnReverter}
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao buscar histórico.", "error");
+            } finally {
+                definirBotaoCarregando(btn, false, "", htmlPadrao);
+            }
+        }
+
+        function abrirModalReverterSanitizacao(idAuditoria) {
+            const item = rhEstado.sanitHistorico.find(h => Number(h.id_auditoria) === Number(idAuditoria));
+            if (!item) return;
+
+            rhEstado.sanitAuditoriaReverter = Number(idAuditoria);
+            document.getElementById("resumo-modal-rev-sanit").innerHTML = `
+                <strong>Auditoria #${escaparHtml(item.id_auditoria)} — Crachá ${escaparHtml(item.cracha)}</strong><br>
+                ${escaparHtml(item.tipo_publico)} #${escaparHtml(item.id_retirada)} • ${escaparHtml(item.tipo_inconsistencia)}
+            `;
+            const textarea = document.getElementById("textarea-motivo-rev-sanit");
+            textarea.value = "";
+            abrirModal("modal-reverter-sanitizacao");
+            setTimeout(() => textarea.focus(), 80);
+        }
+
+        async function confirmarReversaoSanitizador() {
+            const idAud = rhEstado.sanitAuditoriaReverter;
+            if (!idAud) return;
+
+            const textarea = document.getElementById("textarea-motivo-rev-sanit");
+            const motivo = (textarea.value || "").trim();
+            if (motivo.length < 5) {
+                mostrarToast("Informe o motivo da reversão (mínimo de 5 caracteres).", "warn");
+                textarea.focus();
+                return;
+            }
+
+            const btn = document.getElementById("btn-confirmar-rev-sanit");
+            const htmlPadrao = "Confirmar Reversão";
+            definirBotaoCarregando(btn, true, "Revertendo...", htmlPadrao);
+
+            try {
+                const res = await fetch(`/api/sanitizacao/${idAud}/reverter`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ motivo })
+                });
+                const data = await parseJsonSeguro(res);
+
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Não foi possível reverter a sanitização.", "error");
+                    return;
+                }
+
+                fecharModal("modal-reverter-sanitizacao");
+                mostrarToast(data.mensagem || "Sanitização revertida.", "success", "Reversão concluída");
+                await carregarHistoricoSanitizador();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao reverter.", "error");
+            } finally {
+                definirBotaoCarregando(btn, false, "", htmlPadrao);
             }
         }
 
