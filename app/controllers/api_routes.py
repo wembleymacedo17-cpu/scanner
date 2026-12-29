@@ -14,6 +14,12 @@ from sqlalchemy.orm.attributes import flag_modified
 import math
 from app.services.acesso_service import carregar_dados_sessao_perfil
 
+from app.services.dtl_service import (
+    concluir_chave_idempotencia,
+    executar_com_retry_lock,
+    falhar_chave_idempotencia,
+    iniciar_chave_idempotencia,
+)
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
 
@@ -280,7 +286,25 @@ def dar_baixa_item():
     if modelo_baixa == '---' or not modelo_baixa:
         return jsonify({'sucesso': False, 'mensagem': 'Selecione um modelo de kit válido antes de confirmar a entrega.'}), 400
 
-    try:
+    chave_idempotencia = request.headers.get('X-Idempotency-Key')
+    acao_idemp, resp_idemp, status_idemp = iniciar_chave_idempotencia(
+        chave=chave_idempotencia,
+        endpoint='/api/dar-baixa-item',
+        payload={
+            'codigo_retirada': codigo_str,
+            'index_kit': index_kit,
+            'modelo_baixa': modelo_baixa,
+            'nome_dependente': nome_dependente,
+        },
+        cracha=None,
+    )
+
+    if acao_idemp == 'REPLAY':
+        return jsonify(resp_idemp), status_idemp or 200
+    if acao_idemp in ('EM_ANDAMENTO', 'CONFLITO_PAYLOAD'):
+        return jsonify(resp_idemp), status_idemp or 409
+
+    def _executar_baixa():
         # 1. Localização com BLOQUEIO PESSIMISTA no registro do beneficiário
         reg = (
             RetiradaDependente.query
@@ -300,17 +324,17 @@ def dar_baixa_item():
 
         if not reg:
             db.session.rollback()
-            return jsonify({'sucesso': False, 'mensagem': 'Registro de retirada não encontrado.'}), 404
+            return {'sucesso': False, 'mensagem': 'Registro de retirada não encontrado.'}, 404
 
         # Validação antecipada de duplicidade no mesmo cartão
         chave_item = f"kit_{index_kit}"
         detalhes = dict(reg.detalhes_entregas or {})
         if detalhes.get(chave_item, {}).get('entregue') is True:
             db.session.rollback()
-            return jsonify({
-                'sucesso': False, 
-                'mensagem': f'Atenção! Este kit ({index_kit + 1}) já consta como ENTREGUE no sistema.'
-            }), 409
+            return {
+                'sucesso': False,
+                'mensagem': f'Atenção! Este kit ({index_kit + 1}) já consta como ENTREGUE no sistema.',
+            }, 409
 
         # 2. Verificação de estoque físico com BLOQUEIO PESSIMISTA (SELECT ... FOR UPDATE)
         item_est = (
@@ -322,10 +346,10 @@ def dar_baixa_item():
 
         if not item_est:
             db.session.rollback()
-            return jsonify({
-                'sucesso': False, 
-                'mensagem': f'O modelo "{modelo_baixa}" ainda não possui entrada cadastrada no estoque!'
-            }), 400
+            return {
+                'sucesso': False,
+                'mensagem': f'O modelo "{modelo_baixa}" ainda não possui entrada cadastrada no estoque!',
+            }, 400
 
         lote_total = item_est.quantidade_disponivel or 0
         saidas = item_est.quantidade_baixada or 0
@@ -353,26 +377,26 @@ def dar_baixa_item():
         if not is_orfeo and modelo_esperado.lower() == modelo_baixa.lower():
             if saldo_balcao <= 0:
                 db.session.rollback()
-                return jsonify({
-                    'sucesso': False, 
-                    'mensagem': f'Atenção! Não há mochilas do modelo "{modelo_baixa}" em estoque no balcão (Saldo: 0 un).'
-                }), 409
+                return {
+                    'sucesso': False,
+                    'mensagem': f'Atenção! Não há mochilas do modelo "{modelo_baixa}" em estoque no balcão (Saldo: 0 un).',
+                }, 409
         else:
             reserva = item_est.quantidade_reservada or 0
             sobra_atual = saldo_balcao - reserva
             if sobra_atual <= 0:
                 db.session.rollback()
-                return jsonify({
-                    'sucesso': False, 
-                    'mensagem': f'Atenção! O modelo "{modelo_baixa}" está ESGOTADO para escolha presencial (Sobra: 0 un).'
-                }), 409
+                return {
+                    'sucesso': False,
+                    'mensagem': f'Atenção! O modelo "{modelo_baixa}" está ESGOTADO para escolha presencial (Sobra: 0 un).',
+                }, 409
 
         # 3. Atualização dos detalhes da entrega
         detalhes[chave_item] = {
             'entregue': True,
             'modelo': modelo_baixa,
             'nome_dependente': nome_dependente,
-            'data_entrega': datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            'data_entrega': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
 
         total_kits = reg.qtd_kits
@@ -409,10 +433,10 @@ def dar_baixa_item():
             index_kit=index_kit,
             modelo_baixa=modelo_baixa,
             divergencia_modelo=tem_divergencia,
-            modelo_esperado=modelo_esperado if tem_divergencia else None
+            modelo_esperado=modelo_esperado if tem_divergencia else None,
         )
         db.session.add(log_baixa)
-        
+
         # 5. Balanço de estoque e liberação atômica de reservas
         item_est.quantidade_baixada = (item_est.quantidade_baixada or 0) + 1
 
@@ -421,7 +445,7 @@ def dar_baixa_item():
             tipo_movimentacao='SAIDA_BAIXA',
             quantidade=1,
             codigo_retirada=reg.codigo_retirada,
-            observacao=f"Baixa presencial ({tipo_pub}) - Beneficiário: {nome_completo_registro}"
+            observacao=f"Baixa presencial ({tipo_pub}) - Beneficiário: {nome_completo_registro}",
         )
         db.session.add(mov)
 
@@ -440,25 +464,29 @@ def dar_baixa_item():
 
         db.session.commit()
 
-        return jsonify({
+        return {
             'sucesso': True,
             'mensagem': f'Kit {index_kit + 1} baixado com sucesso! (Modelo: {modelo_baixa})',
-            'dados': reg.to_dict()
-        }), 200
+            'dados': reg.to_dict(),
+        }, 200
+
+    try:
+        resposta, status_http = executar_com_retry_lock(_executar_baixa)
+        if status_http == 200:
+            concluir_chave_idempotencia(chave_idempotencia, status_http, resposta)
+        else:
+            falhar_chave_idempotencia(chave_idempotencia, status_http, resposta.get('mensagem'))
+        return jsonify(resposta), status_http
 
     except OperationalError:
-        db.session.rollback()
-        return jsonify({
-            'sucesso': False,
-            'mensagem': 'O sistema está ocupado processando este item no balcão. Por favor, tente novamente em instantes.'
-        }), 503
+        msg = 'O sistema está ocupado processando este item no balcão. Por favor, tente novamente em instantes.'
+        falhar_chave_idempotencia(chave_idempotencia, 503, msg)
+        return jsonify({'sucesso': False, 'mensagem': msg}), 503
 
-    except SQLAlchemyError as err:
-        db.session.rollback()
-        return jsonify({
-            'sucesso': False,
-            'mensagem': 'Ocorreu uma inconsistência no banco de dados. A operação foi cancelada com segurança.'
-        }), 500
+    except SQLAlchemyError:
+        msg = 'Ocorreu uma inconsistência no banco de dados. A operação foi cancelada com segurança.'
+        falhar_chave_idempotencia(chave_idempotencia, 500, msg)
+        return jsonify({'sucesso': False, 'mensagem': msg}), 500
 
 
 @api_bp.route('/historico-baixas', methods=['GET'])
