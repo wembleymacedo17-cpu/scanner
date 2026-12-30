@@ -81,6 +81,17 @@
         </div>
 
         <div id="cartao-retirada" class="card-container hidden">
+            <div id="banner-desligado" class="desligado-banner hidden" role="alert">
+                <div class="desligado-banner-head">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                    <strong>COLABORADOR DESLIGADO — ENTREGA BLOQUEADA</strong>
+                </div>
+                <p id="banner-desligado-detalhe">Este colaborador não está mais ativo na empresa. A baixa dos kits não é permitida e as bolsas devem retornar para reserva de vagas.</p>
+            </div>
+
             <div class="colaborador-card">
                 <div class="colab-top-bar">
                     <span id="badge-publico" class="publico-tag">---</span>
@@ -187,6 +198,7 @@
         let arquivosCrecheBalcao = {};
         let roboEmExecucao = false;
         let roboContextoCreche = null;
+        let colaboradorDesligadoAtual = false;
 
         const SVG_ICONS = {
             camera: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -642,6 +654,22 @@
                 pendenciasCrecheAtual = dados.pendencias_matricula_creche;
             }
 
+            colaboradorDesligadoAtual = Boolean(
+                dados.colaborador_desligado ||
+                String(dados.status || "").toUpperCase() === "CANCELADO_DESLIGADO"
+            );
+
+            const bannerDesligado = document.getElementById("banner-desligado");
+            const bannerDesligadoDetalhe = document.getElementById("banner-desligado-detalhe");
+            if (bannerDesligado) {
+                bannerDesligado.classList.toggle("hidden", !colaboradorDesligadoAtual);
+                if (colaboradorDesligadoAtual && bannerDesligadoDetalhe) {
+                    const motivo = dados.motivo_desligamento || "DESLIGADO";
+                    const dataDem = dados.data_demissao ? ` • Data de demissão: ${dados.data_demissao}` : "";
+                    bannerDesligadoDetalhe.innerText = `Motivo: ${motivo}${dataDem}. A entrega não é permitida e as bolsas devem retornar para reserva de vagas.`;
+                }
+            }
+
             document.getElementById("badge-publico").innerText = `${dados.tipo_publico || 'Dependente'}`;
             document.getElementById("colab-nome").innerText = dados.nome_colaborador || "NÃO INFORMADO";
             document.getElementById("colab-id").innerText = dados.id_colaborador;
@@ -655,13 +683,20 @@
             const listaItens = parseResumoKits(dados.resumo_kits, dados.detalhes_entregas, dados.status);
 
             listaItens.forEach((item, index) => {
-                const pendenciaCreche = !item.entregue && !item.eOrfao
+                const pendenciaCreche = !colaboradorDesligadoAtual && !item.entregue && !item.eOrfao
                     ? buscarPendenciaCrecheDoItem(item.nome_dependente)
                     : null;
                 const bloqueadoCreche = Boolean(pendenciaCreche);
+                const bloqueadoDesligado = colaboradorDesligadoAtual && !item.entregue;
+                const bloqueadoQualquer = bloqueadoDesligado || bloqueadoCreche;
 
                 const cardKit = document.createElement("div");
-                cardKit.className = `kit-item-card ${item.entregue ? 'kit-entregue' : (bloqueadoCreche ? 'kit-bloqueado-creche' : 'kit-pendente')}`;
+                const classeCard = item.entregue
+                    ? 'kit-entregue'
+                    : (bloqueadoDesligado
+                        ? 'kit-bloqueado-desligado'
+                        : (bloqueadoCreche ? 'kit-bloqueado-creche' : 'kit-pendente'));
+                cardKit.className = `kit-item-card ${classeCard}`;
 
                 const iconUserSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
                 const iconCheckSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
@@ -733,6 +768,18 @@
                     </div>
                 ` : '';
 
+                const classeBtn = item.entregue
+                    ? 'btn-disabled'
+                    : (bloqueadoDesligado
+                        ? 'btn-desligado-locked'
+                        : (bloqueadoCreche ? 'btn-creche-locked' : 'btn-entregar'));
+
+                const textoBtn = item.entregue
+                    ? iconCheckSVG + ' Kit Entregue'
+                    : (bloqueadoDesligado
+                        ? 'Bloqueado — Colaborador Desligado'
+                        : (bloqueadoCreche ? 'Bloqueado — Envie a Matrícula Acima' : iconBoxSVG + ' Confirmar Baixa Deste Kit'));
+
                 cardKit.innerHTML = `
                     <div class="kit-item-header">
                         <div class="kit-dependente-info">
@@ -748,7 +795,7 @@
 
                     <div class="kit-item-body">
                         <div class="select-container">
-                            <select id="select-modelo-${index}" class="select-modelo" ${item.entregue ? 'disabled' : ''} onchange="verificarDivergenciaBalcao(${index}, '${item.modelo_esperado}')">
+                            <select id="select-modelo-${index}" class="select-modelo" ${item.entregue || bloqueadoDesligado ? 'disabled' : ''} onchange="verificarDivergenciaBalcao(${index}, '${item.modelo_esperado}')">
                                 ${gerarOptionsModelos(item.modelo_selecionado, item.categoria_detectada, item.eOrfao)}
                             </select>
                         </div>
@@ -759,10 +806,10 @@
                     </div>
 
                     <div class="kit-item-action">
-                        <button type="button" id="btn-entregar-${index}" class="btn ${item.entregue ? 'btn-disabled' : (bloqueadoCreche ? 'btn-creche-locked' : 'btn-entregar')}"
-                                ${item.entregue || bloqueadoCreche ? 'disabled' : ''}
+                        <button type="button" id="btn-entregar-${index}" class="btn ${classeBtn}"
+                                ${item.entregue || bloqueadoQualquer ? 'disabled' : ''}
                                 onclick="entregarKitIndividual(${index})">
-                            ${item.entregue ? iconCheckSVG + ' Kit Entregue' : (bloqueadoCreche ? 'Bloqueado — Envie a Matrícula Acima' : iconBoxSVG + ' Confirmar Baixa Deste Kit')}
+                            ${textoBtn}
                         </button>
                     </div>
                 `;
@@ -1196,7 +1243,7 @@
                 }
 
                 if (response.status === 409) {
-                    if (result.exige_comprovante_balcao) {
+                    if (result.colaborador_desligado || result.exige_comprovante_balcao) {
                         mostrarAlerta(result.mensagem, "danger");
                         await consultarRetirada(codigoAtualScan);
                         return;
@@ -1235,6 +1282,9 @@
             pendenciasCrecheAtual = [];
             chavesCrecheUpload = {};
             arquivosCrecheBalcao = {};
+            colaboradorDesligadoAtual = false;
+            const bannerDesligado = document.getElementById("banner-desligado");
+            if (bannerDesligado) bannerDesligado.classList.add("hidden");
             document.getElementById("cartao-retirada").classList.add("hidden");
             const inputBusca = document.getElementById("input-busca-manual");
             inputBusca.value = "";
@@ -1251,7 +1301,7 @@
         function atualizarBadgeStatusGeral(status) {
             const el = document.getElementById("badge-status-geral");
             el.innerText = status;
-            el.className = `status-tag status-${status.replace(' ', '-')}`;
+            el.className = `status-tag status-${status.replace(/\s+/g, '-')}`;
         }
 
         function mostrarAlerta(msg, tipo) {
