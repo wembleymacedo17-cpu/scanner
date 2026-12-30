@@ -124,6 +124,56 @@
         </div>
     </div>
 
+    <div id="modal-robo-ia" class="ia-bot-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ia-bot-titulo">
+        <div class="ia-bot-card" id="ia-bot-card">
+            <div class="ia-bot-top">
+                <div class="ia-bot-avatar is-thinking" id="ia-bot-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 80 80" width="56" height="56" fill="none">
+                        <line x1="40" y1="8" x2="40" y2="18" stroke="currentColor" stroke-width="4" stroke-linecap="round"></line>
+                        <circle class="ia-bot-antenna" cx="40" cy="7" r="5" fill="currentColor"></circle>
+                        <rect x="14" y="18" width="52" height="44" rx="16" fill="#ffffff" stroke="currentColor" stroke-width="4"></rect>
+                        <rect x="22" y="28" width="36" height="22" rx="10" fill="currentColor" opacity="0.14"></rect>
+                        <circle class="ia-bot-eye" cx="31" cy="39" r="4.5" fill="currentColor"></circle>
+                        <circle class="ia-bot-eye" cx="49" cy="39" r="4.5" fill="currentColor"></circle>
+                        <path class="ia-bot-mouth" d="M33 52 Q40 57 47 52" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" fill="none"></path>
+                        <rect x="7" y="34" width="7" height="14" rx="3.5" fill="currentColor"></rect>
+                        <rect x="66" y="34" width="7" height="14" rx="3.5" fill="currentColor"></rect>
+                    </svg>
+                </div>
+                <div class="ia-bot-head-text">
+                    <span class="ia-bot-badge" id="ia-bot-badge">Assistente IA</span>
+                    <h3 id="ia-bot-titulo">Analisando comprovante...</h3>
+                </div>
+            </div>
+
+            <div class="ia-bot-bubble" id="ia-bot-bubble">
+                <p id="ia-bot-fala">Estou conferindo a foto do comprovante e verificando se o nome corresponde à dependente cadastrada.</p>
+            </div>
+
+            <div class="ia-bot-progress-track" id="ia-bot-progress-track">
+                <div class="ia-bot-progress-bar is-indeterminate" id="ia-bot-progress-bar"></div>
+            </div>
+
+            <ul class="ia-bot-timeline" id="ia-bot-timeline"></ul>
+
+            <div id="ia-bot-bypass-wrap" class="ia-bot-bypass hidden">
+                <div class="ia-bot-bypass-alert">
+                    <strong>Divergência detectada 2 vezes seguidas</strong>
+                    <span>Se você já conferiu o documento físico e tem certeza de que está correto, marque abaixo para encaminhar à análise manual do RH.</span>
+                </div>
+                <label class="creche-bypass-check ia-bypass-check">
+                    <input type="checkbox" id="chk-bot-revisao-rh">
+                    <span>Conferi o comprovante físico e desejo encaminhar para <strong>Análise Manual do RH</strong>.</span>
+                </label>
+            </div>
+
+            <div class="ia-bot-actions hidden" id="ia-bot-actions">
+                <button type="button" class="btn btn-bot-secondary" id="btn-bot-corrigir" onclick="fecharModalRoboIa()">Corrigir foto</button>
+                <button type="button" class="btn btn-creche-rh hidden" id="btn-bot-enviar-rh" onclick="encaminharCrecheRhPeloRobo()">Encaminhar ao RH</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         let html5QrCode = null;
         let codigoAtualScan = null;
@@ -134,6 +184,9 @@
         let mapaDisponibilidadeEstoque = {};
         let pendenciasCrecheAtual = [];
         let chavesCrecheUpload = {};
+        let arquivosCrecheBalcao = {};
+        let roboEmExecucao = false;
+        let roboContextoCreche = null;
 
         const SVG_ICONS = {
             camera: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -147,6 +200,10 @@
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>`,
+            upload: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>`,
+            checkLg: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+            refresh: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`,
+            trash: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>`,
             spinner: `<svg class="spinner-loading" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="12" y1="2" x2="12" y2="6"></line>
                         <line x1="12" y1="18" x2="12" y2="22"></line>
@@ -173,6 +230,12 @@
             ...CATEGORIAS_KITS["EM"]
         ];
 
+        function formatarTamanhoArquivo(bytes) {
+            if (!bytes) return "0 KB";
+            if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
+        }
+
         function normalizarNomeCreche(texto) {
             return String(texto || "")
                 .normalize("NFD")
@@ -190,6 +253,113 @@
             const nomeNorm = normalizarNomeCreche(nomeDependente);
             if (!nomeNorm) return null;
             return pendenciasCrecheAtual.find(p => normalizarNomeCreche(p.nome_filho) === nomeNorm) || null;
+        }
+
+        function abrirModalRoboIa(titulo, fala) {
+            const modal = document.getElementById("modal-robo-ia");
+            const timeline = document.getElementById("ia-bot-timeline");
+            const actions = document.getElementById("ia-bot-actions");
+            const bypass = document.getElementById("ia-bot-bypass-wrap");
+            const chkBot = document.getElementById("chk-bot-revisao-rh");
+            const btnRh = document.getElementById("btn-bot-enviar-rh");
+            const track = document.getElementById("ia-bot-progress-track");
+            const bar = document.getElementById("ia-bot-progress-bar");
+            if (!modal) return;
+
+            roboEmExecucao = true;
+            if (timeline) timeline.innerHTML = "";
+            if (actions) actions.classList.add("hidden");
+            if (bypass) bypass.classList.add("hidden");
+            if (chkBot) chkBot.checked = false;
+            if (btnRh) btnRh.classList.add("hidden");
+            if (track) track.classList.remove("hidden");
+            if (bar) {
+                bar.className = "ia-bot-progress-bar is-indeterminate";
+                bar.style.width = "";
+            }
+
+            atualizarEstadoRoboIa("thinking", "Assistente IA", titulo, fala);
+            modal.classList.remove("hidden");
+            document.body.style.overflow = "hidden";
+        }
+
+        function atualizarEstadoRoboIa(modo, badgeTexto, titulo, fala) {
+            const avatar = document.getElementById("ia-bot-avatar");
+            const badge = document.getElementById("ia-bot-badge");
+            const tituloEl = document.getElementById("ia-bot-titulo");
+            const falaEl = document.getElementById("ia-bot-fala");
+            const card = document.getElementById("ia-bot-card");
+
+            if (avatar) avatar.className = `ia-bot-avatar is-${modo}`;
+            if (card) card.className = `ia-bot-card is-${modo}`;
+            if (badge && badgeTexto) badge.innerText = badgeTexto;
+            if (tituloEl && titulo) tituloEl.innerText = titulo;
+            if (falaEl && fala) falaEl.innerText = fala;
+        }
+
+        function adicionarPassoTimelineRobo(mensagem, tipo = "info") {
+            const timeline = document.getElementById("ia-bot-timeline");
+            if (!timeline || !mensagem) return;
+            const icone = tipo === "ok" ? "✓" : tipo === "warn" ? "!" : tipo === "error" ? "×" : "•";
+            const item = document.createElement("li");
+            item.className = `ia-bot-step is-${tipo}`;
+            const dot = document.createElement("span");
+            dot.className = "ia-bot-step-dot";
+            dot.setAttribute("aria-hidden", "true");
+            dot.innerText = icone;
+            const txt = document.createElement("span");
+            txt.className = "ia-bot-step-text";
+            txt.innerText = mensagem;
+            item.appendChild(dot);
+            item.appendChild(txt);
+            timeline.appendChild(item);
+            timeline.scrollTop = timeline.scrollHeight;
+        }
+
+        function finalizarModalRoboComErro(mensagem, liberarBypass, erroTecnico) {
+            roboEmExecucao = false;
+            const actions = document.getElementById("ia-bot-actions");
+            const bypass = document.getElementById("ia-bot-bypass-wrap");
+            const btnRh = document.getElementById("btn-bot-enviar-rh");
+            const track = document.getElementById("ia-bot-progress-track");
+            const btnCorrigir = document.getElementById("btn-bot-corrigir");
+
+            if (track) track.classList.add("hidden");
+            atualizarEstadoRoboIa(
+                erroTecnico ? "retry" : "error",
+                erroTecnico ? "Atenção" : "Divergência encontrada",
+                erroTecnico ? "Instabilidade temporária" : "Ops, encontrei uma divergência",
+                mensagem || "Não foi possível validar o comprovante enviado."
+            );
+            adicionarPassoTimelineRobo(mensagem || "Falha na validação.", erroTecnico ? "warn" : "error");
+
+            const podeEnviarRh = Boolean(liberarBypass && !erroTecnico);
+            if (bypass) bypass.classList.toggle("hidden", !podeEnviarRh);
+            if (btnRh) btnRh.classList.toggle("hidden", !podeEnviarRh);
+            if (btnCorrigir) btnCorrigir.innerText = podeEnviarRh ? "Corrigir foto" : "Entendi, vou revisar";
+            if (actions) actions.classList.remove("hidden");
+        }
+
+        function fecharModalRoboIa(forcar = false) {
+            if (roboEmExecucao && !forcar) return;
+            const modal = document.getElementById("modal-robo-ia");
+            if (modal) modal.classList.add("hidden");
+            roboEmExecucao = false;
+            document.body.style.overflow = "";
+        }
+
+        async function encaminharCrecheRhPeloRobo() {
+            const chkBot = document.getElementById("chk-bot-revisao-rh");
+            if (!chkBot || !chkBot.checked) {
+                mostrarAlerta("Marque a confirmação no aviso do assistente antes de encaminhar ao RH.", "danger");
+                return;
+            }
+            if (!roboContextoCreche) return;
+            const { indexItem, idInscricao } = roboContextoCreche;
+            const chkCard = document.getElementById(`chk-creche-rh-${indexItem}`);
+            if (chkCard) chkCard.checked = true;
+            fecharModalRoboIa(true);
+            await encaminharCrecheRhBalcao(indexItem, idInscricao);
         }
 
         document.addEventListener("DOMContentLoaded", () => {
@@ -252,6 +422,15 @@
             document.addEventListener("click", (e) => {
                 if (!e.target.closest("#box-busca-container")) {
                     esconderSugestoes();
+                }
+            });
+
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape" && !roboEmExecucao) {
+                    const modal = document.getElementById("modal-robo-ia");
+                    if (modal && !modal.classList.contains("hidden")) {
+                        fecharModalRoboIa();
+                    }
                 }
             });
         });
@@ -433,6 +612,7 @@
                         ? result.dados.pendencias_matricula_creche
                         : [];
                     chavesCrecheUpload = {};
+                    arquivosCrecheBalcao = {};
                     renderizarCartao(result.dados);
                     const cartao = document.getElementById("cartao-retirada");
                     if (cartao) {
@@ -486,7 +666,6 @@
                 const iconUserSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
                 const iconCheckSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
                 const iconBoxSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>`;
-                const iconCameraSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>`;
 
                 const temDivergencia = !item.eOrfao &&
                     item.modelo_esperado && item.modelo_esperado !== "---" &&
@@ -499,26 +678,41 @@
                             <span>Exige Comprovante de Matrícula (Transição Creche → Infantil)</span>
                         </div>
                         <p class="creche-balcao-desc">
-                            Tire uma foto do comprovante de matrícula de <strong>${item.nome_dependente}</strong>. A IA vai conferir se o nome corresponde ao cadastro para liberar a baixa.
+                            Tire uma foto do comprovante de matrícula de <strong>${item.nome_dependente}</strong>. O assistente IA vai conferir se o nome corresponde ao cadastro para liberar a baixa.
                         </p>
-                        <input
-                            type="file"
-                            id="creche-file-${index}"
-                            class="creche-balcao-input"
-                            accept="image/*,.pdf"
-                            capture="environment"
-                            onchange="atualizarArquivoCrecheBalcao(${index}, this)"
-                        >
-                        <label for="creche-file-${index}" class="creche-balcao-file-btn">
-                            ${iconCameraSVG}
-                            <span id="creche-file-label-${index}">Tirar foto ou selecionar arquivo</span>
-                        </label>
+                        <div class="dropzone-card" id="dropzone-creche-${index}">
+                            <input
+                                type="file"
+                                id="creche-file-${index}"
+                                class="dropzone-native-input"
+                                accept="image/*,.pdf"
+                                capture="environment"
+                                onchange="atualizarArquivoCrecheBalcao(${index}, this)"
+                            >
+                            <label for="creche-file-${index}" class="dropzone-trigger">
+                                <span class="dropzone-icon-circle" id="creche-dz-icon-${index}" aria-hidden="true">${SVG_ICONS.upload}</span>
+                                <span class="dropzone-content">
+                                    <span class="dropzone-title">Foto / Comprovante de Matrícula</span>
+                                    <span class="dropzone-subtitle" id="creche-file-label-${index}">Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)</span>
+                                </span>
+                                <span class="dropzone-status-badge" id="creche-dz-badge-${index}">Selecionar</span>
+                            </label>
+                            <div class="dropzone-file-actions">
+                                <button type="button" class="dropzone-action-btn" onclick="acionarTrocaCrecheBalcao(${index})">
+                                    ${SVG_ICONS.refresh}<span>Trocar</span>
+                                </button>
+                                <button type="button" class="dropzone-action-btn dropzone-action-btn-remove" onclick="removerArquivoCrecheBalcao(${index})">
+                                    ${SVG_ICONS.trash}<span>Remover</span>
+                                </button>
+                            </div>
+                        </div>
                         <div id="creche-feedback-${index}" class="creche-balcao-feedback hidden"></div>
                         <button
                             type="button"
                             id="btn-validar-creche-${index}"
                             class="btn btn-creche-validar"
-                            onclick="validarMatriculaCrecheBalcao(${index}, ${pendenciaCreche.id_inscricao})"
+                            disabled
+                            onclick="validarMatriculaCrecheBalcao(${index}, ${pendenciaCreche.id_inscricao}, '${item.nome_dependente.replace(/'/g, "\\'")}')"
                         >
                             Validar Foto com IA
                         </button>
@@ -578,31 +772,72 @@
             document.getElementById("cartao-retirada").classList.remove("hidden");
         }
 
-        function atualizarArquivoCrecheBalcao(indexItem, inputEl) {
+        function atualizarVisualDropzoneCreche(indexItem) {
+            const dz = document.getElementById(`dropzone-creche-${indexItem}`);
+            const icon = document.getElementById(`creche-dz-icon-${indexItem}`);
             const label = document.getElementById(`creche-file-label-${indexItem}`);
+            const badge = document.getElementById(`creche-dz-badge-${indexItem}`);
+            const btnValidar = document.getElementById(`btn-validar-creche-${indexItem}`);
             const feedback = document.getElementById(`creche-feedback-${indexItem}`);
+            const file = arquivosCrecheBalcao[indexItem] || null;
+
             if (feedback) {
                 feedback.classList.add("hidden");
                 feedback.innerText = "";
             }
-            if (!inputEl.files || inputEl.files.length === 0) {
-                if (label) label.innerText = "Tirar foto ou selecionar arquivo";
-                return;
-            }
+            if (!dz) return;
+            dz.classList.toggle("has-file", Boolean(file));
+            dz.classList.remove("dropzone-error");
+            if (icon) icon.innerHTML = file ? SVG_ICONS.checkLg : SVG_ICONS.upload;
             if (label) {
-                label.innerText = inputEl.files[0].name;
+                label.innerText = file
+                    ? `${file.name} (${formatarTamanhoArquivo(file.size)})`
+                    : "Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)";
             }
+            if (badge) badge.innerText = file ? "Anexado" : "Selecionar";
+            if (btnValidar) btnValidar.disabled = !file;
         }
 
-        async function validarMatriculaCrecheBalcao(indexItem, idInscricao) {
-            const inputFile = document.getElementById(`creche-file-${indexItem}`);
+        function atualizarArquivoCrecheBalcao(indexItem, inputEl) {
+            if (!inputEl.files || inputEl.files.length === 0) return;
+            const arquivo = inputEl.files[0];
+            const feedback = document.getElementById(`creche-feedback-${indexItem}`);
+            const dz = document.getElementById(`dropzone-creche-${indexItem}`);
+
+            if (arquivo.size > 10 * 1024 * 1024) {
+                if (dz) dz.classList.add("dropzone-error");
+                if (feedback) {
+                    feedback.innerText = "O arquivo excede o limite de 10 MB.";
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+                return;
+            }
+            arquivosCrecheBalcao[indexItem] = arquivo;
+            atualizarVisualDropzoneCreche(indexItem);
+        }
+
+        function acionarTrocaCrecheBalcao(indexItem) {
+            const input = document.getElementById(`creche-file-${indexItem}`);
+            if (input) input.click();
+        }
+
+        function removerArquivoCrecheBalcao(indexItem) {
+            delete arquivosCrecheBalcao[indexItem];
+            const input = document.getElementById(`creche-file-${indexItem}`);
+            if (input) input.value = "";
+            atualizarVisualDropzoneCreche(indexItem);
+        }
+
+        async function validarMatriculaCrecheBalcao(indexItem, idInscricao, nomeDependente) {
+            const arquivo = arquivosCrecheBalcao[indexItem];
             const btnValidar = document.getElementById(`btn-validar-creche-${indexItem}`);
             const feedback = document.getElementById(`creche-feedback-${indexItem}`);
             const bypassDiv = document.getElementById(`creche-bypass-${indexItem}`);
             const btnEntregar = document.getElementById(`btn-entregar-${indexItem}`);
             const crecheBox = document.getElementById(`creche-box-${indexItem}`);
+            const dz = document.getElementById(`dropzone-creche-${indexItem}`);
 
-            if (!inputFile || !inputFile.files || inputFile.files.length === 0) {
+            if (!arquivo) {
                 if (feedback) {
                     feedback.innerText = "Tire uma foto ou selecione o comprovante de matrícula antes de validar.";
                     feedback.className = "creche-balcao-feedback is-error";
@@ -610,14 +845,12 @@
                 return;
             }
 
-            const arquivo = inputFile.files[0];
-            if (arquivo.size > 10 * 1024 * 1024) {
-                if (feedback) {
-                    feedback.innerText = "O arquivo excede o limite de 10 MB.";
-                    feedback.className = "creche-balcao-feedback is-error";
-                }
-                return;
-            }
+            roboContextoCreche = { indexItem, idInscricao };
+            abrirModalRoboIa(
+                "Analisando comprovante...",
+                `Conferindo se o documento enviado pertence à dependente ${nomeDependente || "cadastrada"}.`
+            );
+            adicionarPassoTimelineRobo("Enviando foto segura para análise...", "info");
 
             const textoOriginal = btnValidar.innerHTML;
             btnValidar.disabled = true;
@@ -641,7 +874,23 @@
                 }
 
                 if (resp.ok && result && result.sucesso) {
+                    atualizarEstadoRoboIa(
+                        "success",
+                        "Validado!",
+                        "Comprovante conferido!",
+                        result.mensagem || "O documento corresponde à dependente. Baixa liberada."
+                    );
+                    adicionarPassoTimelineRobo("Nome e comprovante validados pela IA.", "ok");
+                    const bar = document.getElementById("ia-bot-progress-bar");
+                    if (bar) {
+                        bar.className = "ia-bot-progress-bar";
+                        bar.style.width = "100%";
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 900));
+                    fecharModalRoboIa(true);
+
                     pendenciasCrecheAtual = pendenciasCrecheAtual.filter(p => Number(p.id_inscricao) !== Number(idInscricao));
+                    delete arquivosCrecheBalcao[indexItem];
                     if (crecheBox) crecheBox.remove();
                     if (btnEntregar) {
                         btnEntregar.disabled = false;
@@ -658,13 +907,18 @@
                 }
 
                 const msg = (result && result.mensagem) || "Não foi possível validar o comprovante com a IA.";
+                const ehErroTecnico = Boolean((result && result.erro_tecnico) || resp.status >= 500);
+                const liberarBypass = Boolean(result && result.liberar_revisao_rh);
+
+                if (dz) dz.classList.add("dropzone-error");
                 if (feedback) {
                     feedback.innerText = msg;
                     feedback.className = "creche-balcao-feedback is-error";
                 }
-                if (bypassDiv && result && result.liberar_revisao_rh) {
+                if (bypassDiv && liberarBypass) {
                     bypassDiv.classList.remove("hidden");
                 }
+                finalizarModalRoboComErro(msg, liberarBypass, ehErroTecnico);
                 mostrarAlerta(msg, "danger");
             } catch (err) {
                 const msg = "Falha de conexão ao enviar a foto para a IA. Tente novamente.";
@@ -672,9 +926,10 @@
                     feedback.innerText = msg;
                     feedback.className = "creche-balcao-feedback is-error";
                 }
+                finalizarModalRoboComErro(msg, false, true);
                 mostrarAlerta(msg, "danger");
             } finally {
-                btnValidar.disabled = false;
+                btnValidar.disabled = !arquivosCrecheBalcao[indexItem];
                 btnValidar.classList.remove("btn-loading");
                 btnValidar.innerHTML = textoOriginal;
             }
@@ -979,6 +1234,7 @@
             if (autoResetTimer) clearTimeout(autoResetTimer);
             pendenciasCrecheAtual = [];
             chavesCrecheUpload = {};
+            arquivosCrecheBalcao = {};
             document.getElementById("cartao-retirada").classList.add("hidden");
             const inputBusca = document.getElementById("input-busca-manual");
             inputBusca.value = "";

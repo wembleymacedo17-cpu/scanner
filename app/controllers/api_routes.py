@@ -5,7 +5,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from io import StringIO
-
+from app.services.campanha_config_service import obter_configuracao_campanha
 import pandas as pd
 from flask import Blueprint, Response, jsonify, request, session
 from sqlalchemy import String, cast, func, or_
@@ -457,15 +457,46 @@ def validar_matricula_creche_balcao():
     if not chave_s3:
         return jsonify({'sucesso': False, 'mensagem': 'Falha ao salvar a foto do comprovante. Tente novamente.'}), 500
 
+    config = obter_configuracao_campanha()
+    ciclo_ano = insc.ciclo_ano or config.ciclo_ano
+    ano_escolar_ref = config.ano_escolar_referencia
+
     try:
-        resultado_ia = analisa_declaracao_escolar(file_bytes, nome_original, mime_type)
-        valido, msg_validacao = valida_declaracao_escolar(resultado_ia, insc.nome_filho)
+        dados_decl, err_ia = analisa_declaracao_escolar(
+            file_bytes,
+            mime_type,
+            ciclo_ano=ciclo_ano,
+            ano_escolar_referencia=ano_escolar_ref,
+        )
     except Exception:
         return jsonify({
             'sucesso': False,
             'erro_tecnico': True,
             'chave_s3': chave_s3,
             'mensagem': 'Instabilidade temporária ao analisar a foto com a IA. Tente novamente em instantes.',
+        }), 503
+
+    if err_ia:
+        return jsonify({
+            'sucesso': False,
+            'erro_tecnico': True,
+            'chave_s3': chave_s3,
+            'mensagem': err_ia,
+        }), 503
+
+    try:
+        valido, msg_validacao = valida_declaracao_escolar(
+            dados_decl,
+            nome_referencia=insc.nome_filho,
+            ciclo_ano=ciclo_ano,
+            ano_escolar_referencia=ano_escolar_ref,
+        )
+    except Exception:
+        return jsonify({
+            'sucesso': False,
+            'erro_tecnico': True,
+            'chave_s3': chave_s3,
+            'mensagem': 'Instabilidade temporária ao conferir os dados do documento. Tente novamente em instantes.',
         }), 503
 
     if not valido:
