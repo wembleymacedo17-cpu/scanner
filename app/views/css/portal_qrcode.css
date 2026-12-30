@@ -688,6 +688,206 @@ body {
     gap: 10px;
 }
 
+.ia-bot-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 14000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.ia-bot-card {
+    width: 100%;
+    max-width: 460px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 28px 56px rgba(15, 23, 42, 0.28);
+}
+
+.ia-bot-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.ia-bot-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--brand-soft);
+    color: var(--funfarme-accent);
+}
+
+.ia-bot-avatar.is-thinking {
+    animation: iaBotFloat 2s ease-in-out infinite;
+}
+
+.ia-bot-avatar.is-retry {
+    background: var(--warn-soft);
+    color: var(--warn);
+}
+
+.ia-bot-avatar.is-success {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.ia-bot-avatar.is-error {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+@keyframes iaBotFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+.ia-bot-badge {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: #0369a1;
+    margin-bottom: 4px;
+}
+
+.ia-bot-card.is-retry .ia-bot-badge {
+    background: var(--warn-soft);
+    color: #92400e;
+}
+
+.ia-bot-card.is-success .ia-bot-badge {
+    background: var(--success-soft);
+    color: #166534;
+}
+
+.ia-bot-card.is-error .ia-bot-badge {
+    background: var(--danger-soft);
+    color: #991b1b;
+}
+
+.ia-bot-head-text h3 {
+    font-size: 1.04rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.ia-bot-bubble {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    font-size: 0.86rem;
+    line-height: 1.45;
+    font-weight: 600;
+}
+
+.ia-bot-card.is-error .ia-bot-bubble {
+    background: var(--danger-bg);
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.ia-bot-card.is-retry .ia-bot-bubble {
+    background: var(--warn-bg);
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.ia-bot-card.is-success .ia-bot-bubble {
+    background: var(--success-bg);
+    border-color: #bbf7d0;
+    color: #166534;
+}
+
+.ia-bot-progress-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    margin-bottom: 12px;
+}
+
+.ia-bot-progress-bar {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #00569e, #0284c7);
+    transition: width 0.3s ease;
+}
+
+.ia-bot-progress-bar.is-indeterminate {
+    width: 45%;
+    animation: iaBotSlide 1.3s ease-in-out infinite;
+}
+
+@keyframes iaBotSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(240%); }
+}
+
+.ia-bot-timeline {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 140px;
+    overflow-y: auto;
+    margin-bottom: 8px;
+}
+
+.ia-bot-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+.ia-bot-step-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 0.7rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ia-bot-step.is-ok .ia-bot-step-dot { background: var(--success-soft); color: var(--success); }
+.ia-bot-step.is-warn .ia-bot-step-dot { background: var(--warn-soft); color: var(--warn); }
+.ia-bot-step.is-error .ia-bot-step-dot { background: var(--danger-soft); color: var(--danger); }
+
+.ia-bot-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+}
+
 @media (max-width: 480px) {
     body {
         padding: 12px 10px calc(40px + env(safe-area-inset-bottom));

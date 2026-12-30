@@ -126,6 +126,44 @@
         </section>
     </main>
 
+    <div id="modal-robo-ia" class="ia-bot-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ia-bot-titulo">
+        <div class="ia-bot-card" id="ia-bot-card">
+            <div class="ia-bot-top">
+                <div class="ia-bot-avatar is-thinking" id="ia-bot-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 80 80" width="56" height="56" fill="none">
+                        <line x1="40" y1="8" x2="40" y2="18" stroke="currentColor" stroke-width="4" stroke-linecap="round"></line>
+                        <circle class="ia-bot-antenna" cx="40" cy="7" r="5" fill="currentColor"></circle>
+                        <rect x="14" y="18" width="52" height="44" rx="16" fill="#ffffff" stroke="currentColor" stroke-width="4"></rect>
+                        <rect x="22" y="28" width="36" height="22" rx="10" fill="currentColor" opacity="0.14"></rect>
+                        <circle class="ia-bot-eye" cx="31" cy="39" r="4.5" fill="currentColor"></circle>
+                        <circle class="ia-bot-eye" cx="49" cy="39" r="4.5" fill="currentColor"></circle>
+                        <path class="ia-bot-mouth" d="M33 52 Q40 57 47 52" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" fill="none"></path>
+                        <rect x="7" y="34" width="7" height="14" rx="3.5" fill="currentColor"></rect>
+                        <rect x="66" y="34" width="7" height="14" rx="3.5" fill="currentColor"></rect>
+                    </svg>
+                </div>
+                <div class="ia-bot-head-text">
+                    <span class="ia-bot-badge" id="ia-bot-badge">Assistente IA</span>
+                    <h3 id="ia-bot-titulo">Analisando comprovante...</h3>
+                </div>
+            </div>
+
+            <div class="ia-bot-bubble" id="ia-bot-bubble">
+                <p id="ia-bot-fala">Estou conferindo o comprovante e verificando se o nome corresponde ao dependente cadastrado.</p>
+            </div>
+
+            <div class="ia-bot-progress-track" id="ia-bot-progress-track">
+                <div class="ia-bot-progress-bar is-indeterminate" id="ia-bot-progress-bar"></div>
+            </div>
+
+            <ul class="ia-bot-timeline" id="ia-bot-timeline"></ul>
+
+            <div class="ia-bot-actions hidden" id="ia-bot-actions">
+                <button type="button" class="btn btn-secondary" id="btn-bot-fechar">Entendi, vou revisar</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         (function () {
             const SVG_UPLOAD = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>`;
@@ -157,8 +195,21 @@
             const crecheCounterPill = document.getElementById("creche-counter-pill");
             const listaPendenciaCreche = document.getElementById("lista-pendencia-creche");
 
+            const modalRobo = document.getElementById("modal-robo-ia");
+            const roboCard = document.getElementById("ia-bot-card");
+            const roboAvatar = document.getElementById("ia-bot-avatar");
+            const roboBadge = document.getElementById("ia-bot-badge");
+            const roboTitulo = document.getElementById("ia-bot-titulo");
+            const roboFala = document.getElementById("ia-bot-fala");
+            const roboTrack = document.getElementById("ia-bot-progress-track");
+            const roboBar = document.getElementById("ia-bot-progress-bar");
+            const roboTimeline = document.getElementById("ia-bot-timeline");
+            const roboActions = document.getElementById("ia-bot-actions");
+            const btnBotFechar = document.getElementById("btn-bot-fechar");
+
             let consultaAtiva = { cracha: "", cpf: "" };
             const arquivosCrecheSelecionados = {};
+            let roboEmExecucao = false;
 
             function escaparHtml(valor) {
                 return String(valor || "")
@@ -194,6 +245,77 @@
                 alertBox.classList.add("hidden");
                 alertBox.textContent = "";
             }
+
+            function atualizarEstadoRoboIa(modo, badgeTexto, titulo, fala) {
+                if (roboAvatar) roboAvatar.className = `ia-bot-avatar is-${modo}`;
+                if (roboCard) roboCard.className = `ia-bot-card is-${modo}`;
+                if (roboBadge && badgeTexto) roboBadge.textContent = badgeTexto;
+                if (roboTitulo && titulo) roboTitulo.textContent = titulo;
+                if (roboFala && fala) roboFala.textContent = fala;
+            }
+
+            function adicionarPassoTimelineRobo(mensagem, tipo) {
+                if (!roboTimeline || !mensagem) return;
+                const icone = tipo === "ok" ? "✓" : tipo === "warn" ? "!" : tipo === "error" ? "×" : "•";
+                const item = document.createElement("li");
+                item.className = `ia-bot-step is-${tipo || "info"}`;
+                const dot = document.createElement("span");
+                dot.className = "ia-bot-step-dot";
+                dot.setAttribute("aria-hidden", "true");
+                dot.textContent = icone;
+                const txt = document.createElement("span");
+                txt.className = "ia-bot-step-text";
+                txt.textContent = mensagem;
+                item.appendChild(dot);
+                item.appendChild(txt);
+                roboTimeline.appendChild(item);
+                roboTimeline.scrollTop = roboTimeline.scrollHeight;
+            }
+
+            function abrirModalRoboIa(titulo, fala) {
+                if (!modalRobo) return;
+                roboEmExecucao = true;
+                if (roboTimeline) roboTimeline.innerHTML = "";
+                if (roboActions) roboActions.classList.add("hidden");
+                if (roboTrack) roboTrack.classList.remove("hidden");
+                if (roboBar) {
+                    roboBar.className = "ia-bot-progress-bar is-indeterminate";
+                    roboBar.style.width = "";
+                }
+                atualizarEstadoRoboIa("thinking", "Assistente IA", titulo, fala);
+                modalRobo.classList.remove("hidden");
+                document.body.style.overflow = "hidden";
+            }
+
+            function finalizarModalRoboComErro(mensagem, erroTecnico) {
+                roboEmExecucao = false;
+                if (roboTrack) roboTrack.classList.add("hidden");
+                atualizarEstadoRoboIa(
+                    erroTecnico ? "retry" : "error",
+                    erroTecnico ? "Atenção" : "Divergência encontrada",
+                    erroTecnico ? "Instabilidade temporária" : "Ops, encontrei uma divergência",
+                    mensagem || "Não foi possível validar o comprovante enviado."
+                );
+                adicionarPassoTimelineRobo(mensagem || "Falha na validação.", erroTecnico ? "warn" : "error");
+                if (roboActions) roboActions.classList.remove("hidden");
+            }
+
+            function fecharModalRoboIa(forcar) {
+                if (roboEmExecucao && !forcar) return;
+                if (modalRobo) modalRobo.classList.add("hidden");
+                roboEmExecucao = false;
+                document.body.style.overflow = "";
+            }
+
+            if (btnBotFechar) {
+                btnBotFechar.addEventListener("click", () => fecharModalRoboIa(false));
+            }
+
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape" && !roboEmExecucao && modalRobo && !modalRobo.classList.contains("hidden")) {
+                    fecharModalRoboIa(false);
+                }
+            });
 
             function atualizarContadorPendencias() {
                 const qtd = listaPendenciaCreche.children.length;
@@ -260,13 +382,14 @@
 
                 lista.forEach((p) => {
                     const idInsc = p.id_inscricao;
+                    const nomeDep = p.nome_filho || "Dependente";
                     const card = document.createElement("div");
                     card.className = "creche-item-card";
                     card.id = `creche-card-${idInsc}`;
 
                     card.innerHTML = `
                         <div class="creche-item-info">
-                            <strong>${escaparHtml(p.nome_filho || "Dependente")}</strong>
+                            <strong>${escaparHtml(nomeDep)}</strong>
                             <span>${escaparHtml(p.escolaridade || "Educação Infantil")} • ${escaparHtml(p.ano_escola || "")} • Kit: ${escaparHtml(p.modelo_kit_escolhido || "")}</span>
                         </div>
                         <div class="dropzone-card" id="dropzone-creche-${idInsc}">
@@ -342,6 +465,13 @@
                         btnEnviar.disabled = true;
                         btnEnviar.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Validando com IA...</span>`;
 
+                        abrirModalRoboIa(
+                            "Analisando comprovante...",
+                            `Conferindo se o documento enviado corresponde ao dependente ${nomeDep}. Por favor, aguarde.`
+                        );
+                        adicionarPassoTimelineRobo(`Enviando ${arquivo.name}...`, "info");
+                        adicionarPassoTimelineRobo("Conferindo nome do aluno e validade do documento...", "info");
+
                         try {
                             const formData = new FormData();
                             formData.append("cracha", consultaAtiva.cracha);
@@ -360,6 +490,20 @@
                                 : null;
 
                             if (resp.ok && payload && payload.sucesso) {
+                                atualizarEstadoRoboIa(
+                                    "success",
+                                    "Validado!",
+                                    "Comprovante conferido!",
+                                    payload.mensagem || "Documento validado com sucesso! Retirada liberada."
+                                );
+                                adicionarPassoTimelineRobo("Comprovante aprovado pela IA.", "ok");
+                                if (roboBar) {
+                                    roboBar.className = "ia-bot-progress-bar";
+                                    roboBar.style.width = "100%";
+                                }
+                                await new Promise((resolve) => setTimeout(resolve, 900));
+                                fecharModalRoboIa(true);
+
                                 delete arquivosCrecheSelecionados[idInsc];
                                 mostrarAlerta(payload.mensagem || "Comprovante de matrícula validado com sucesso!", "success");
                                 card.remove();
@@ -367,12 +511,17 @@
                                 return;
                             }
 
+                            const msgErro = (payload && payload.mensagem) || "Não foi possível validar o comprovante. Tente novamente.";
+                            const ehErroTecnico = Boolean((payload && payload.erro_tecnico) || resp.status >= 500);
                             dropzone.classList.add("dropzone-error");
-                            feedback.textContent = (payload && payload.mensagem) || "Não foi possível validar o comprovante. Tente novamente.";
+                            feedback.textContent = msgErro;
                             feedback.className = "creche-feedback is-error";
+                            finalizarModalRoboComErro(msgErro, ehErroTecnico);
                         } catch (err) {
-                            feedback.textContent = "Erro de conexão ao enviar o arquivo. Tente novamente.";
+                            const msgErro = "Erro de conexão ao enviar o arquivo. Tente novamente.";
+                            feedback.textContent = msgErro;
                             feedback.className = "creche-feedback is-error";
+                            finalizarModalRoboComErro(msgErro, true);
                         } finally {
                             btnEnviar.disabled = !arquivosCrecheSelecionados[idInsc];
                             btnEnviar.textContent = "Enviar e Validar Comprovante";
