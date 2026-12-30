@@ -1,27 +1,52 @@
-from flask import Blueprint, jsonify, request, session, Response
-from datetime import datetime, timedelta
-from sqlalchemy import or_, cast, String, func
-from app.models import db, RetiradaDependente, RetiradaJovemAprendiz, Usuario, HistoricoBaixa, MovimentacaoEstoque, EstoqueKit
-from app.services.estoque_service import recalibrar_estoque, MODELOS_OFICIAIS
-from io import StringIO
-import csv
-import time
-import pandas as pd
-import re
-from sqlalchemy.exc import OperationalError, SQLAlchemyError
 import copy
-from sqlalchemy.orm.attributes import flag_modified
+import csv
 import math
-from app.services.acesso_service import carregar_dados_sessao_perfil
+import re
+import time
+from datetime import datetime, timedelta, timezone
+from io import StringIO
 
+import pandas as pd
+from flask import Blueprint, Response, jsonify, request, session
+from sqlalchemy import String, cast, func, or_
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy.orm.attributes import flag_modified
+
+from app.models import (
+    EstoqueKit,
+    HistoricoBaixa,
+    InscricaoDependente,
+    LogAuditoriaInscricao,
+    MovimentacaoEstoque,
+    RetiradaDependente,
+    RetiradaJovemAprendiz,
+    Usuario,
+    db,
+)
+from app.models.inscricao_models import TentativaValidacaoIA
+from app.services.acesso_service import carregar_dados_sessao_perfil
 from app.services.dtl_service import (
     concluir_chave_idempotencia,
     executar_com_retry_lock,
     falhar_chave_idempotencia,
     iniciar_chave_idempotencia,
+    transacao_dtl,
+)
+from app.services.estoque_service import MODELOS_OFICIAIS, recalibrar_estoque
+from app.services.ia_documentos_service import (
+    analisa_declaracao_escolar,
+    padroniza_texto,
+    valida_declaracao_escolar,
+)
+from app.services.s3_docs_service import (
+    upload_documento_privado,
+    validar_arquivo_upload,
 )
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
+
+
+
 
 
 
@@ -221,28 +246,89 @@ def sincronizar_detalhes_com_historico(reg):
         flag_modified(reg, 'detalhes_entregas')
         db.session.commit()
 
+
+def _buscar_pendencias_creche_balcao(id_colaborador: int, id_edital: int | None = None) -> list[dict]:
+    consulta = InscricaoDependente.query.filter(
+        InscricaoDependente.id_colaborador == int(id_colaborador),
+        InscricaoDependente.condicao_especial == 'CRECHE_SEM_MATRICULA',
+        InscricaoDependente.exige_comprovante_balcao.is_(True),
+        InscricaoDependente.status_validacao.notin_(['REPROVADO_RH', 'RECICLADO_DESLIGADO']),
+    )
+    if id_edital:
+        consulta = consulta.filter(InscricaoDependente.id_edital == int(id_edital))
+
+    pendencias = consulta.order_by(InscricaoDependente.id_inscricao.asc()).all()
+    return [
+        {
+            'id_inscricao': p.id_inscricao,
+            'nome_filho': p.nome_filho,
+            'escolaridade': p.escolaridade,
+            'ano_escola': p.ano_escola,
+            'modelo_kit_escolhido': p.modelo_kit_escolhido,
+            'status_validacao': p.status_validacao,
+        }
+        for p in pendencias
+    ]
+
+
+def _registrar_tentativa_balcao_ia(cracha: int, nome_filho: str, mensagem: str) -> int:
+    slug = (padroniza_texto(nome_filho) or 'DEP')[:60]
+    registro = TentativaValidacaoIA.query.filter_by(
+        cracha=int(cracha),
+        fluxo='CRECHE_BALCAO',
+        nome_slug=slug,
+    ).first()
+
+    if registro is None:
+        registro = TentativaValidacaoIA(
+            cracha=int(cracha),
+            fluxo='CRECHE_BALCAO',
+            nome_slug=slug,
+            ultima_mensagem=mensagem,
+            tentativas=1,
+        )
+        db.session.add(registro)
+        db.session.commit()
+        return 1
+
+    if registro.ultima_mensagem == mensagem:
+        registro.tentativas = int(registro.tentativas or 0) + 1
+    else:
+        registro.ultima_mensagem = mensagem
+        registro.tentativas = 1
+    db.session.commit()
+    return int(registro.tentativas)
+
+
+def _limpar_tentativa_balcao_ia(cracha: int, nome_filho: str) -> None:
+    slug = (padroniza_texto(nome_filho) or 'DEP')[:60]
+    TentativaValidacaoIA.query.filter_by(
+        cracha=int(cracha),
+        fluxo='CRECHE_BALCAO',
+        nome_slug=slug,
+    ).delete(synchronize_session=False)
+
+
+
 @api_bp.route('/buscar/<string:termo_busca>', methods=['GET'])
 def buscar_retirada(termo_busca):
     termo = str(termo_busca).strip()
     if 'RETIRADA_KIT:' in termo:
         termo = termo.replace('RETIRADA_KIT:', '').strip()
-    
+
     apenas_numeros = "".join(filter(str.isdigit, termo))
-    
-    # 1. Chave Indexada Única (QR Code / UUID)
+
     reg_dep = RetiradaDependente.query.filter_by(codigo_retirada=termo).first()
     reg_jovem = None
     if not reg_dep:
         reg_jovem = RetiradaJovemAprendiz.query.filter_by(codigo_retirada=termo).first()
 
-    # 2. Busca por Crachá (ID numérico indexado)
     if not reg_dep and not reg_jovem and apenas_numeros.isdigit():
         id_num = int(apenas_numeros)
         reg_dep = RetiradaDependente.query.filter_by(id_colaborador=id_num).first()
         if not reg_dep:
             reg_jovem = RetiradaJovemAprendiz.query.filter_by(id_colaborador=id_num).first()
 
-    # 3. Busca por Nome
     if not reg_dep and not reg_jovem:
         termo_like = f"%{termo}%"
         reg_dep = RetiradaDependente.query.filter(
@@ -259,14 +345,181 @@ def buscar_retirada(termo_busca):
 
     if reg_dep:
         sincronizar_detalhes_com_historico(reg_dep)
-        return jsonify({'sucesso': True, 'dados': reg_dep.to_dict()}), 200
+        dados = reg_dep.to_dict()
+        dados['pendencias_matricula_creche'] = _buscar_pendencias_creche_balcao(
+            reg_dep.id_colaborador,
+            reg_dep.id_edital,
+        )
+        return jsonify({'sucesso': True, 'dados': dados}), 200
 
     if reg_jovem:
         sincronizar_detalhes_com_historico(reg_jovem)
-        return jsonify({'sucesso': True, 'dados': reg_jovem.to_dict()}), 200
+        dados = reg_jovem.to_dict()
+        dados['pendencias_matricula_creche'] = []
+        return jsonify({'sucesso': True, 'dados': dados}), 200
 
     return jsonify({'sucesso': False, 'mensagem': 'Nenhum registro encontrado para este termo.'}), 404
 
+
+
+@api_bp.route('/balcao/creche/validar-matricula', methods=['POST'])
+def validar_matricula_creche_balcao():
+    if not session.get('usuario_id'):
+        return jsonify({'sucesso': False, 'mensagem': 'Usuário não autenticado.'}), 401
+
+    id_inscricao_raw = str(request.form.get('id_inscricao', '')).strip()
+    solicitar_revisao_rh = str(request.form.get('solicitar_revisao_rh', '')).lower() in ('1', 'true', 'sim')
+    chave_s3_existente = str(request.form.get('chave_s3', '')).strip()
+
+    if not id_inscricao_raw.isdigit():
+        return jsonify({'sucesso': False, 'mensagem': 'ID da inscrição inválido.'}), 400
+
+    id_inscricao = int(id_inscricao_raw)
+    insc = InscricaoDependente.query.filter_by(
+        id_inscricao=id_inscricao,
+        condicao_especial='CRECHE_SEM_MATRICULA',
+    ).first()
+
+    if not insc:
+        return jsonify({'sucesso': False, 'mensagem': 'Inscrição condicional (D1) não encontrada.'}), 404
+
+    if not insc.exige_comprovante_balcao:
+        return jsonify({
+            'sucesso': True,
+            'id_inscricao': id_inscricao,
+            'mensagem': f'Comprovante de matrícula de {insc.nome_filho} já estava validado e liberado.',
+        }), 200
+
+    nome_operador = session.get('usuario_nome', 'Operador Desconhecido')
+
+    if solicitar_revisao_rh:
+        try:
+            with transacao_dtl('creche_balcao_bypass_rh') as sessao:
+                insc_lock = sessao.query(InscricaoDependente).filter_by(
+                    id_inscricao=id_inscricao
+                ).with_for_update().first()
+                if not insc_lock:
+                    return jsonify({'sucesso': False, 'mensagem': 'Inscrição não encontrada.'}), 404
+
+                if chave_s3_existente:
+                    insc_lock.url_comprovante_balcao_s3 = chave_s3_existente
+                    docs_atuais = list(insc_lock.urls_documentos_s3 or [])
+                    if not any(isinstance(d, dict) and d.get('chave_s3') == chave_s3_existente for d in docs_atuais):
+                        docs_atuais.append({
+                            'tipo': 'declaracao_escolar',
+                            'chave_s3': chave_s3_existente,
+                            'nome': 'matricula_balcao_rh',
+                        })
+                        insc_lock.urls_documentos_s3 = docs_atuais
+
+                insc_lock.status_validacao = 'PENDENTE_RH'
+                insc_lock.motivo_ia = (
+                    f'{insc_lock.motivo_ia} | ' if insc_lock.motivo_ia else ''
+                ) + f'Encaminhado do balcão para análise do RH por {nome_operador}.'
+
+                sessao.add(LogAuditoriaInscricao(
+                    id_edital=insc_lock.id_edital,
+                    cracha=insc_lock.id_colaborador,
+                    acao='CRECHE_BALCAO_BYPASS_RH',
+                    detalhes=f'Dependente {insc_lock.nome_filho} encaminhado ao RH pelo balcão ({nome_operador}).',
+                ))
+
+            _limpar_tentativa_balcao_ia(insc.id_colaborador, insc.nome_filho)
+            return jsonify({
+                'sucesso': True,
+                'requer_revisao_rh': True,
+                'id_inscricao': id_inscricao,
+                'mensagem': f'Documento de {insc.nome_filho} encaminhado para análise manual do RH. A baixa permanece bloqueada até aprovação.',
+            }), 200
+        except Exception as exc:
+            return jsonify({'sucesso': False, 'mensagem': f'Erro ao encaminhar para o RH: {exc}'}), 500
+
+    if 'arquivo' not in request.files:
+        return jsonify({'sucesso': False, 'mensagem': 'Tire uma foto ou selecione o arquivo do comprovante de matrícula.'}), 400
+
+    arquivo = request.files['arquivo']
+    ok_arq, erro_arq = validar_arquivo_upload(arquivo)
+    if not ok_arq:
+        return jsonify({'sucesso': False, 'mensagem': erro_arq}), 400
+
+    file_bytes = arquivo.read()
+    nome_original = arquivo.filename or 'matricula_balcao.jpg'
+    mime_type = arquivo.mimetype or 'application/octet-stream'
+
+    chave_s3 = upload_documento_privado(
+        file_bytes=file_bytes,
+        nome_original=nome_original,
+        mime_type=mime_type,
+        codigo_edital=insc.campanha,
+        cracha=insc.id_colaborador,
+        tipo_doc='matricula_creche_balcao',
+    )
+    if not chave_s3:
+        return jsonify({'sucesso': False, 'mensagem': 'Falha ao salvar a foto do comprovante. Tente novamente.'}), 500
+
+    try:
+        resultado_ia = analisa_declaracao_escolar(file_bytes, nome_original, mime_type)
+        valido, msg_validacao = valida_declaracao_escolar(resultado_ia, insc.nome_filho)
+    except Exception:
+        return jsonify({
+            'sucesso': False,
+            'erro_tecnico': True,
+            'chave_s3': chave_s3,
+            'mensagem': 'Instabilidade temporária ao analisar a foto com a IA. Tente novamente em instantes.',
+        }), 503
+
+    if not valido:
+        tentativas = _registrar_tentativa_balcao_ia(
+            insc.id_colaborador,
+            insc.nome_filho,
+            msg_validacao or 'Documento não validado pela IA.',
+        )
+        return jsonify({
+            'sucesso': False,
+            'chave_s3': chave_s3,
+            'tentativas': tentativas,
+            'liberar_revisao_rh': tentativas >= 2,
+            'nome_dependente_cadastrado': insc.nome_filho,
+            'mensagem': msg_validacao or f'O comprovante enviado não corresponde à dependente {insc.nome_filho}.',
+        }), 422
+
+    try:
+        with transacao_dtl('creche_balcao_validar_matricula') as sessao:
+            insc_lock = sessao.query(InscricaoDependente).filter_by(
+                id_inscricao=id_inscricao
+            ).with_for_update().first()
+            if not insc_lock:
+                return jsonify({'sucesso': False, 'mensagem': 'Inscrição não encontrada.'}), 404
+
+            insc_lock.exige_comprovante_balcao = False
+            insc_lock.url_comprovante_balcao_s3 = chave_s3
+            insc_lock.comprovante_conferido_por = nome_operador
+            insc_lock.comprovante_conferido_em = datetime.now(timezone.utc)
+
+            docs_atuais = list(insc_lock.urls_documentos_s3 or [])
+            docs_atuais.append({
+                'tipo': 'declaracao_escolar',
+                'chave_s3': chave_s3,
+                'nome': nome_original,
+            })
+            insc_lock.urls_documentos_s3 = docs_atuais
+
+            sessao.add(LogAuditoriaInscricao(
+                id_edital=insc_lock.id_edital,
+                cracha=insc_lock.id_colaborador,
+                acao='CRECHE_MATRICULA_BALCAO_IA',
+                detalhes=f'Dependente {insc_lock.nome_filho} liberada no balcão após validação IA ({nome_operador}).',
+            ))
+        _limpar_tentativa_balcao_ia(insc.id_colaborador, insc.nome_filho)
+    except Exception as exc:
+        return jsonify({'sucesso': False, 'mensagem': f'Erro ao liberar baixa: {exc}'}), 500
+
+    return jsonify({
+        'sucesso': True,
+        'id_inscricao': id_inscricao,
+        'chave_s3': chave_s3,
+        'mensagem': f'Documento conferido! O comprovante corresponde à dependente {insc.nome_filho}. Baixa liberada.',
+    }), 200
 
 
 @api_bp.route('/dar-baixa-item', methods=['POST'])
@@ -305,7 +558,6 @@ def dar_baixa_item():
         return jsonify(resp_idemp), status_idemp or 409
 
     def _executar_baixa():
-        # 1. Localização com BLOQUEIO PESSIMISTA no registro do beneficiário
         reg = (
             RetiradaDependente.query
             .filter_by(codigo_retirada=codigo_str)
@@ -326,7 +578,6 @@ def dar_baixa_item():
             db.session.rollback()
             return {'sucesso': False, 'mensagem': 'Registro de retirada não encontrado.'}, 404
 
-        # Validação antecipada de duplicidade no mesmo cartão
         chave_item = f"kit_{index_kit}"
         detalhes = dict(reg.detalhes_entregas or {})
         if detalhes.get(chave_item, {}).get('entregue') is True:
@@ -336,7 +587,37 @@ def dar_baixa_item():
                 'mensagem': f'Atenção! Este kit ({index_kit + 1}) já consta como ENTREGUE no sistema.',
             }, 409
 
-        # 2. Verificação de estoque físico com BLOQUEIO PESSIMISTA (SELECT ... FOR UPDATE)
+        if tipo_pub == 'Dependente':
+            pendencias_creche = (
+                InscricaoDependente.query
+                .filter(
+                    InscricaoDependente.id_colaborador == reg.id_colaborador,
+                    InscricaoDependente.condicao_especial == 'CRECHE_SEM_MATRICULA',
+                    InscricaoDependente.exige_comprovante_balcao.is_(True),
+                    InscricaoDependente.status_validacao.notin_(['REPROVADO_RH', 'RECICLADO_DESLIGADO']),
+                )
+                .all()
+            )
+            nome_dep_norm = padroniza_texto(nome_dependente)
+            pendencia_bloqueante = None
+            for p in pendencias_creche:
+                if not nome_dep_norm or padroniza_texto(p.nome_filho) == nome_dep_norm:
+                    pendencia_bloqueante = p
+                    break
+
+            if pendencia_bloqueante is not None:
+                db.session.rollback()
+                return {
+                    'sucesso': False,
+                    'exige_comprovante_balcao': True,
+                    'id_inscricao': pendencia_bloqueante.id_inscricao,
+                    'nome_filho': pendencia_bloqueante.nome_filho,
+                    'mensagem': (
+                        f'Baixa bloqueada! A dependente {pendencia_bloqueante.nome_filho} '
+                        'exige envio e validação do Comprovante de Matrícula antes da entrega.'
+                    ),
+                }, 409
+
         item_est = (
             EstoqueKit.query
             .filter_by(codigo_kit=modelo_baixa, ativo=True)
@@ -358,7 +639,6 @@ def dar_baixa_item():
         resumo_beneficiario = str(getattr(reg, 'resumo_kits', '') or "")
         is_orfeo = any(term in resumo_beneficiario.upper() for term in ["ÓRFÃOS", "ORFAOS", "AUTOMÁTICOS", "AUTOMATICOS"])
 
-        # Identificação do modelo esperado para este dependente
         modelo_esperado = "---"
         if not is_orfeo:
             partes = resumo_beneficiario.split('|')
@@ -373,7 +653,6 @@ def dar_baixa_item():
                         modelo_esperado = m
                         break
 
-        # Validação de regras de reserva vs sobra com liberação imediata (rollback) em caso de saldo zerado
         if not is_orfeo and modelo_esperado.lower() == modelo_baixa.lower():
             if saldo_balcao <= 0:
                 db.session.rollback()
@@ -391,7 +670,6 @@ def dar_baixa_item():
                     'mensagem': f'Atenção! O modelo "{modelo_baixa}" está ESGOTADO para escolha presencial (Sobra: 0 un).',
                 }, 409
 
-        # 3. Atualização dos detalhes da entrega
         detalhes[chave_item] = {
             'entregue': True,
             'modelo': modelo_baixa,
@@ -412,7 +690,6 @@ def dar_baixa_item():
         reg.detalhes_entregas = detalhes
         reg.data_entrega = datetime.now()
 
-        # 4. Auditoria de Divergência
         tem_divergencia = (modelo_esperado != "---" and modelo_esperado.lower() != modelo_baixa.lower() and not is_orfeo)
 
         nome_op = session.get('usuario_nome', 'Operador Desconhecido')
@@ -437,7 +714,6 @@ def dar_baixa_item():
         )
         db.session.add(log_baixa)
 
-        # 5. Balanço de estoque e liberação atômica de reservas
         item_est.quantidade_baixada = (item_est.quantidade_baixada or 0) + 1
 
         mov = MovimentacaoEstoque(
