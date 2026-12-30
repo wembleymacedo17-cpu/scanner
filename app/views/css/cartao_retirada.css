@@ -19,7 +19,6 @@ body {
     margin: 0 auto;
 }
 
-/* HEADER PRINCIPAL */
 .app-header {
     display: flex;
     align-items: center;
@@ -52,7 +51,6 @@ body {
     margin-top: 2px;
 }
 
-/* CAMPO DE BUSCA COM AUTOCOMPLETE DROPDOWN */
 .search-box-container {
     position: relative;
     margin-bottom: 16px;
@@ -147,7 +145,6 @@ body {
     outline-offset: 2px;
 }
 
-/* LISTA DE SUGESTÕES (AUTOCOMPLETE) */
 .autocomplete-list {
     position: absolute;
     top: 100%;
@@ -207,7 +204,6 @@ body {
     line-height: 1.35;
 }
 
-/* SCANNER / CÂMERA */
 .scanner-wrapper {
     background: #ffffff;
     padding: 12px;
@@ -276,7 +272,6 @@ body {
     background: #e0f2fe;
 }
 
-/* NOTIFICAÇÃO / ALERTA DE TOPO DESTACADO NO TELEMÓVEL */
 .alert-banner {
     padding: 14px 16px;
     border-radius: 12px;
@@ -318,7 +313,6 @@ body {
     box-shadow: 0 8px 20px rgba(22, 163, 74, 0.3);
 }
 
-/* CARTÃO DE RETIRADA */
 .card-container {
     background: #ffffff;
     border-radius: 16px;
@@ -331,7 +325,6 @@ body {
     display: none;
 }
 
-/* BLOCO DO COLABORADOR */
 .colaborador-card {
     background: #f8fafc;
     border-radius: 12px;
@@ -436,7 +429,6 @@ body {
     margin: 0 14px;
 }
 
-/* KITS INDIVIDUAIS */
 .kits-section .section-header h3 {
     font-size: 0.9rem;
     color: #475569;
@@ -460,6 +452,12 @@ body {
 .kit-item-card.kit-pendente {
     border: 1px solid #e2e8f0;
     border-left: 5px solid #f97316;
+}
+
+.kit-item-card.kit-bloqueado-creche {
+    border: 1.5px solid #fca5a5;
+    border-left: 5px solid #dc2626;
+    background: #fffafb;
 }
 
 .kit-item-card.kit-entregue {
@@ -512,6 +510,128 @@ body {
     border-radius: 6px;
     border: 1px solid #e2e8f0;
     white-space: nowrap;
+}
+
+.creche-balcao-box {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 4px solid #d97706;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.creche-balcao-title {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #92400e;
+}
+
+.creche-balcao-desc {
+    font-size: 0.78rem;
+    color: #78350f;
+    line-height: 1.4;
+}
+
+.creche-balcao-input {
+    display: none;
+}
+
+.creche-balcao-file-btn {
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1.5px dashed #d97706;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #92400e;
+    font-size: 0.84rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    text-align: center;
+    word-break: break-word;
+}
+
+.creche-balcao-feedback {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 8px 10px;
+    border-radius: 8px;
+    line-height: 1.35;
+}
+
+.creche-balcao-feedback.hidden {
+    display: none;
+}
+
+.creche-balcao-feedback.is-error {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.creche-balcao-feedback.is-warn {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+
+.btn-creche-validar {
+    background: #0284c7;
+    color: #ffffff;
+    min-height: 44px;
+    font-size: 0.86rem;
+}
+
+.btn-creche-validar:hover:not(:disabled) {
+    background: #0369a1;
+}
+
+.creche-balcao-bypass {
+    border-top: 1px solid #fcd34d;
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.creche-balcao-bypass.hidden {
+    display: none;
+}
+
+.creche-bypass-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: #78350f;
+    line-height: 1.35;
+    cursor: pointer;
+}
+
+.creche-bypass-check input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    flex-shrink: 0;
+    accent-color: #d97706;
+}
+
+.btn-creche-rh {
+    background: #d97706;
+    color: #ffffff;
+    min-height: 44px;
+    font-size: 0.84rem;
+}
+
+.btn-creche-rh:hover:not(:disabled) {
+    background: #b45309;
 }
 
 .kit-item-body {
@@ -577,6 +697,13 @@ body {
     background: #ea580c;
 }
 
+.btn-creche-locked {
+    background: #94a3b8;
+    color: #ffffff;
+    cursor: not-allowed;
+    opacity: 0.92;
+}
+
 .btn-disabled {
     background: #16a34a;
     color: #ffffff;
@@ -596,14 +723,12 @@ body {
     background: #1e293b;
 }
 
-/* AJUSTES ESPECÍFICOS PARA CELULAR */
 @media (max-width: 640px) {
     body {
         padding: 12px;
         padding-bottom: calc(116px + env(safe-area-inset-bottom));
     }
 
-    /* Evita zoom automático no iOS Safari ao focar campos */
     .search-input-wrapper input,
     .select-modelo {
         font-size: 16px;

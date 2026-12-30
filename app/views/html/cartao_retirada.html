@@ -32,7 +32,6 @@
 </head>
 <body>
     <div class="main-container">
-        <!-- Header Principal com Ícone SVG Dinâmico -->
         <header class="app-header">
             <div id="header-icon-container" class="header-icon"></div>
             <div>
@@ -41,10 +40,8 @@
             </div>
         </header>
 
-        <!-- Alerta Global (Notificação no topo da página) -->
         <div id="alert-box" class="alert-banner hidden" role="alert"></div>
 
-        <!-- BUSCA MANUAL COM AUTOCOMPLETE (Exibido no modo BUSCAR) -->
         <div id="box-busca-container" class="search-box-container hidden">
             <div class="search-input-wrapper">
                 <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -71,7 +68,6 @@
             <ul id="autocomplete-results" class="autocomplete-list hidden" role="listbox"></ul>
         </div>
 
-        <!-- Área da Câmera (Exibida no modo Ler QR Code) -->
         <div id="reader-container" class="scanner-wrapper hidden">
             <div id="reader"></div>
             <p id="scanner-status" class="scanner-status">Iniciando câmera...</p>
@@ -84,7 +80,6 @@
             </button>
         </div>
 
-        <!-- CARTÃO DE RETIRADA -->
         <div id="cartao-retirada" class="card-container hidden">
             <div class="colaborador-card">
                 <div class="colab-top-bar">
@@ -137,6 +132,8 @@
         let modoAtual = "manual";
 
         let mapaDisponibilidadeEstoque = {};
+        let pendenciasCrecheAtual = [];
+        let chavesCrecheUpload = {};
 
         const SVG_ICONS = {
             camera: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -175,6 +172,25 @@
             ...CATEGORIAS_KITS["EFII"],
             ...CATEGORIAS_KITS["EM"]
         ];
+
+        function normalizarNomeCreche(texto) {
+            return String(texto || "")
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-zA-Z\s]/g, "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .toUpperCase();
+        }
+
+        function buscarPendenciaCrecheDoItem(nomeDependente) {
+            if (!Array.isArray(pendenciasCrecheAtual) || pendenciasCrecheAtual.length === 0) {
+                return null;
+            }
+            const nomeNorm = normalizarNomeCreche(nomeDependente);
+            if (!nomeNorm) return null;
+            return pendenciasCrecheAtual.find(p => normalizarNomeCreche(p.nome_filho) === nomeNorm) || null;
+        }
 
         document.addEventListener("DOMContentLoaded", () => {
             const urlParams = new URLSearchParams(window.location.search);
@@ -413,6 +429,10 @@
 
                 if (responseBusca.ok && result && result.sucesso) {
                     codigoAtualScan = result.dados.codigo_retirada;
+                    pendenciasCrecheAtual = Array.isArray(result.dados.pendencias_matricula_creche)
+                        ? result.dados.pendencias_matricula_creche
+                        : [];
+                    chavesCrecheUpload = {};
                     renderizarCartao(result.dados);
                     const cartao = document.getElementById("cartao-retirada");
                     if (cartao) {
@@ -438,6 +458,10 @@
         }
 
         function renderizarCartao(dados) {
+            if (Array.isArray(dados.pendencias_matricula_creche)) {
+                pendenciasCrecheAtual = dados.pendencias_matricula_creche;
+            }
+
             document.getElementById("badge-publico").innerText = `${dados.tipo_publico || 'Dependente'}`;
             document.getElementById("colab-nome").innerText = dados.nome_colaborador || "NÃO INFORMADO";
             document.getElementById("colab-id").innerText = dados.id_colaborador;
@@ -451,17 +475,69 @@
             const listaItens = parseResumoKits(dados.resumo_kits, dados.detalhes_entregas, dados.status);
 
             listaItens.forEach((item, index) => {
+                const pendenciaCreche = !item.entregue && !item.eOrfao
+                    ? buscarPendenciaCrecheDoItem(item.nome_dependente)
+                    : null;
+                const bloqueadoCreche = Boolean(pendenciaCreche);
+
                 const cardKit = document.createElement("div");
-                cardKit.className = `kit-item-card ${item.entregue ? 'kit-entregue' : 'kit-pendente'}`;
+                cardKit.className = `kit-item-card ${item.entregue ? 'kit-entregue' : (bloqueadoCreche ? 'kit-bloqueado-creche' : 'kit-pendente')}`;
 
                 const iconUserSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`;
                 const iconCheckSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
                 const iconBoxSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>`;
+                const iconCameraSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>`;
 
                 const temDivergencia = !item.eOrfao &&
                     item.modelo_esperado && item.modelo_esperado !== "---" &&
                     item.modelo_selecionado && item.modelo_selecionado !== "---" &&
                     item.modelo_selecionado.toLowerCase() !== item.modelo_esperado.toLowerCase();
+
+                const blocoCrecheHtml = bloqueadoCreche ? `
+                    <div id="creche-box-${index}" class="creche-balcao-box">
+                        <div class="creche-balcao-title">
+                            <span>Exige Comprovante de Matrícula (Transição Creche → Infantil)</span>
+                        </div>
+                        <p class="creche-balcao-desc">
+                            Tire uma foto do comprovante de matrícula de <strong>${item.nome_dependente}</strong>. A IA vai conferir se o nome corresponde ao cadastro para liberar a baixa.
+                        </p>
+                        <input
+                            type="file"
+                            id="creche-file-${index}"
+                            class="creche-balcao-input"
+                            accept="image/*,.pdf"
+                            capture="environment"
+                            onchange="atualizarArquivoCrecheBalcao(${index}, this)"
+                        >
+                        <label for="creche-file-${index}" class="creche-balcao-file-btn">
+                            ${iconCameraSVG}
+                            <span id="creche-file-label-${index}">Tirar foto ou selecionar arquivo</span>
+                        </label>
+                        <div id="creche-feedback-${index}" class="creche-balcao-feedback hidden"></div>
+                        <button
+                            type="button"
+                            id="btn-validar-creche-${index}"
+                            class="btn btn-creche-validar"
+                            onclick="validarMatriculaCrecheBalcao(${index}, ${pendenciaCreche.id_inscricao})"
+                        >
+                            Validar Foto com IA
+                        </button>
+                        <div id="creche-bypass-${index}" class="creche-balcao-bypass hidden">
+                            <label class="creche-bypass-check">
+                                <input type="checkbox" id="chk-creche-rh-${index}">
+                                <span>Conferi o comprovante físico e desejo encaminhar para análise manual do RH.</span>
+                            </label>
+                            <button
+                                type="button"
+                                id="btn-creche-rh-${index}"
+                                class="btn btn-creche-rh"
+                                onclick="encaminharCrecheRhBalcao(${index}, ${pendenciaCreche.id_inscricao})"
+                            >
+                                Encaminhar para Análise do RH
+                            </button>
+                        </div>
+                    </div>
+                ` : '';
 
                 cardKit.innerHTML = `
                     <div class="kit-item-header">
@@ -473,6 +549,8 @@
                             ${item.categoria_detectada} (Esp: ${item.modelo_esperado})
                         </span>
                     </div>
+
+                    ${blocoCrecheHtml}
 
                     <div class="kit-item-body">
                         <div class="select-container">
@@ -487,10 +565,10 @@
                     </div>
 
                     <div class="kit-item-action">
-                        <button type="button" id="btn-entregar-${index}" class="btn ${item.entregue ? 'btn-disabled' : 'btn-entregar'}"
-                                ${item.entregue ? 'disabled' : ''}
+                        <button type="button" id="btn-entregar-${index}" class="btn ${item.entregue ? 'btn-disabled' : (bloqueadoCreche ? 'btn-creche-locked' : 'btn-entregar')}"
+                                ${item.entregue || bloqueadoCreche ? 'disabled' : ''}
                                 onclick="entregarKitIndividual(${index})">
-                            ${item.entregue ? iconCheckSVG + ' Kit Entregue' : iconBoxSVG + ' Confirmar Baixa Deste Kit'}
+                            ${item.entregue ? iconCheckSVG + ' Kit Entregue' : (bloqueadoCreche ? 'Bloqueado — Envie a Matrícula Acima' : iconBoxSVG + ' Confirmar Baixa Deste Kit')}
                         </button>
                     </div>
                 `;
@@ -498,6 +576,167 @@
             });
 
             document.getElementById("cartao-retirada").classList.remove("hidden");
+        }
+
+        function atualizarArquivoCrecheBalcao(indexItem, inputEl) {
+            const label = document.getElementById(`creche-file-label-${indexItem}`);
+            const feedback = document.getElementById(`creche-feedback-${indexItem}`);
+            if (feedback) {
+                feedback.classList.add("hidden");
+                feedback.innerText = "";
+            }
+            if (!inputEl.files || inputEl.files.length === 0) {
+                if (label) label.innerText = "Tirar foto ou selecionar arquivo";
+                return;
+            }
+            if (label) {
+                label.innerText = inputEl.files[0].name;
+            }
+        }
+
+        async function validarMatriculaCrecheBalcao(indexItem, idInscricao) {
+            const inputFile = document.getElementById(`creche-file-${indexItem}`);
+            const btnValidar = document.getElementById(`btn-validar-creche-${indexItem}`);
+            const feedback = document.getElementById(`creche-feedback-${indexItem}`);
+            const bypassDiv = document.getElementById(`creche-bypass-${indexItem}`);
+            const btnEntregar = document.getElementById(`btn-entregar-${indexItem}`);
+            const crecheBox = document.getElementById(`creche-box-${indexItem}`);
+
+            if (!inputFile || !inputFile.files || inputFile.files.length === 0) {
+                if (feedback) {
+                    feedback.innerText = "Tire uma foto ou selecione o comprovante de matrícula antes de validar.";
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+                return;
+            }
+
+            const arquivo = inputFile.files[0];
+            if (arquivo.size > 10 * 1024 * 1024) {
+                if (feedback) {
+                    feedback.innerText = "O arquivo excede o limite de 10 MB.";
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+                return;
+            }
+
+            const textoOriginal = btnValidar.innerHTML;
+            btnValidar.disabled = true;
+            btnValidar.classList.add("btn-loading");
+            btnValidar.innerHTML = `${SVG_ICONS.spinner} Analisando foto com IA...`;
+
+            try {
+                const formData = new FormData();
+                formData.append("id_inscricao", String(idInscricao));
+                formData.append("arquivo", arquivo);
+
+                const resp = await fetch("/api/balcao/creche/validar-matricula", {
+                    method: "POST",
+                    body: formData
+                });
+                const contentType = resp.headers.get("content-type") || "";
+                const result = contentType.includes("application/json") ? await resp.json() : null;
+
+                if (result && result.chave_s3) {
+                    chavesCrecheUpload[idInscricao] = result.chave_s3;
+                }
+
+                if (resp.ok && result && result.sucesso) {
+                    pendenciasCrecheAtual = pendenciasCrecheAtual.filter(p => Number(p.id_inscricao) !== Number(idInscricao));
+                    if (crecheBox) crecheBox.remove();
+                    if (btnEntregar) {
+                        btnEntregar.disabled = false;
+                        btnEntregar.className = "btn btn-entregar";
+                        const cardKit = btnEntregar.closest('.kit-item-card');
+                        if (cardKit) {
+                            cardKit.classList.remove('kit-bloqueado-creche');
+                            cardKit.classList.add('kit-pendente');
+                        }
+                        btnEntregar.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg> Confirmar Baixa Deste Kit`;
+                    }
+                    mostrarAlerta(result.mensagem || "Documento conferido pela IA! Baixa liberada.", "success");
+                    return;
+                }
+
+                const msg = (result && result.mensagem) || "Não foi possível validar o comprovante com a IA.";
+                if (feedback) {
+                    feedback.innerText = msg;
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+                if (bypassDiv && result && result.liberar_revisao_rh) {
+                    bypassDiv.classList.remove("hidden");
+                }
+                mostrarAlerta(msg, "danger");
+            } catch (err) {
+                const msg = "Falha de conexão ao enviar a foto para a IA. Tente novamente.";
+                if (feedback) {
+                    feedback.innerText = msg;
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+                mostrarAlerta(msg, "danger");
+            } finally {
+                btnValidar.disabled = false;
+                btnValidar.classList.remove("btn-loading");
+                btnValidar.innerHTML = textoOriginal;
+            }
+        }
+
+        async function encaminharCrecheRhBalcao(indexItem, idInscricao) {
+            const chk = document.getElementById(`chk-creche-rh-${indexItem}`);
+            const btnRh = document.getElementById(`btn-creche-rh-${indexItem}`);
+            const feedback = document.getElementById(`creche-feedback-${indexItem}`);
+
+            if (!chk || !chk.checked) {
+                if (feedback) {
+                    feedback.innerText = "Marque a confirmação acima antes de encaminhar ao RH.";
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+                return;
+            }
+
+            const textoOriginal = btnRh.innerHTML;
+            btnRh.disabled = true;
+            btnRh.classList.add("btn-loading");
+            btnRh.innerHTML = `${SVG_ICONS.spinner} Encaminhando ao RH...`;
+
+            try {
+                const formData = new FormData();
+                formData.append("id_inscricao", String(idInscricao));
+                formData.append("solicitar_revisao_rh", "true");
+                if (chavesCrecheUpload[idInscricao]) {
+                    formData.append("chave_s3", chavesCrecheUpload[idInscricao]);
+                }
+
+                const resp = await fetch("/api/balcao/creche/validar-matricula", {
+                    method: "POST",
+                    body: formData
+                });
+                const contentType = resp.headers.get("content-type") || "";
+                const result = contentType.includes("application/json") ? await resp.json() : null;
+
+                if (resp.ok && result && result.sucesso) {
+                    if (feedback) {
+                        feedback.innerText = result.mensagem || "Encaminhado para análise manual do RH. A baixa permanece bloqueada.";
+                        feedback.className = "creche-balcao-feedback is-warn";
+                    }
+                    mostrarAlerta(result.mensagem || "Encaminhado para análise manual do RH.", "danger");
+                    return;
+                }
+
+                const msg = (result && result.mensagem) || "Erro ao encaminhar para análise do RH.";
+                if (feedback) {
+                    feedback.innerText = msg;
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+            } catch (err) {
+                if (feedback) {
+                    feedback.innerText = "Falha de conexão ao encaminhar para o RH.";
+                    feedback.className = "creche-balcao-feedback is-error";
+                }
+            } finally {
+                btnRh.disabled = false;
+                btnRh.classList.remove("btn-loading");
+                btnRh.innerHTML = textoOriginal;
+            }
         }
 
         function verificarDivergenciaBalcao(indexItem, modeloEsperado) {
@@ -702,6 +941,12 @@
                 }
 
                 if (response.status === 409) {
+                    if (result.exige_comprovante_balcao) {
+                        mostrarAlerta(result.mensagem, "danger");
+                        await consultarRetirada(codigoAtualScan);
+                        return;
+                    }
+
                     mostrarAlerta(`Concorrência no Balcão: ${result.mensagem}`, "danger");
 
                     await carregarDisponibilidadeEstoque();
@@ -732,6 +977,8 @@
 
         function resetarConsulta() {
             if (autoResetTimer) clearTimeout(autoResetTimer);
+            pendenciasCrecheAtual = [];
+            chavesCrecheUpload = {};
             document.getElementById("cartao-retirada").classList.add("hidden");
             const inputBusca = document.getElementById("input-busca-manual");
             inputBusca.value = "";
