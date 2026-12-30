@@ -13,6 +13,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.models import (
+    Colaborador,
     EstoqueKit,
     HistoricoBaixa,
     InscricaoDependente,
@@ -23,6 +24,7 @@ from app.models import (
     Usuario,
     db,
 )
+
 from app.models.inscricao_models import TentativaValidacaoIA
 from app.services.acesso_service import carregar_dados_sessao_perfil
 from app.services.dtl_service import (
@@ -308,7 +310,29 @@ def _limpar_tentativa_balcao_ia(cracha: int, nome_filho: str) -> None:
         nome_slug=slug,
     ).delete(synchronize_session=False)
 
+def _verificar_colaborador_desligado(id_colaborador: int, status_retirada: str = '') -> dict:
+    if str(status_retirada or '').upper() == 'CANCELADO_DESLIGADO':
+        colab = db.session.get(Colaborador, int(id_colaborador))
+        return {
+            'desligado': True,
+            'motivo': (colab.descricao_situacao if colab and colab.descricao_situacao else 'DESLIGADO').upper(),
+            'data_demissao': colab.data_demissao.strftime('%d/%m/%Y') if (colab and colab.data_demissao) else None,
+        }
 
+    colab = db.session.get(Colaborador, int(id_colaborador))
+    if not colab:
+        return {'desligado': False, 'motivo': None, 'data_demissao': None}
+
+    sit = str(colab.descricao_situacao or '').strip().upper()
+    eh_desligado = sit in ('DESLIGADO', 'APOSENTADORIA P/INVALIDEZ') or colab.data_demissao is not None
+    if not eh_desligado:
+        return {'desligado': False, 'motivo': None, 'data_demissao': None}
+
+    return {
+        'desligado': True,
+        'motivo': sit or 'DESLIGADO',
+        'data_demissao': colab.data_demissao.strftime('%d/%m/%Y') if colab.data_demissao else None,
+    }
 
 @api_bp.route('/buscar/<string:termo_busca>', methods=['GET'])
 def buscar_retirada(termo_busca):
@@ -350,12 +374,20 @@ def buscar_retirada(termo_busca):
             reg_dep.id_colaborador,
             reg_dep.id_edital,
         )
+        info_deslig = _verificar_colaborador_desligado(reg_dep.id_colaborador, reg_dep.status)
+        dados['colaborador_desligado'] = info_deslig['desligado']
+        dados['motivo_desligamento'] = info_deslig['motivo']
+        dados['data_demissao'] = info_deslig['data_demissao']
         return jsonify({'sucesso': True, 'dados': dados}), 200
 
     if reg_jovem:
         sincronizar_detalhes_com_historico(reg_jovem)
         dados = reg_jovem.to_dict()
         dados['pendencias_matricula_creche'] = []
+        info_deslig = _verificar_colaborador_desligado(reg_jovem.id_colaborador, reg_jovem.status)
+        dados['colaborador_desligado'] = info_deslig['desligado']
+        dados['motivo_desligamento'] = info_deslig['motivo']
+        dados['data_demissao'] = info_deslig['data_demissao']
         return jsonify({'sucesso': True, 'dados': dados}), 200
 
     return jsonify({'sucesso': False, 'mensagem': 'Nenhum registro encontrado para este termo.'}), 404
@@ -616,6 +648,19 @@ def dar_baixa_item():
             return {
                 'sucesso': False,
                 'mensagem': f'Atenção! Este kit ({index_kit + 1}) já consta como ENTREGUE no sistema.',
+            }, 409
+
+        info_deslig = _verificar_colaborador_desligado(reg.id_colaborador, reg.status)
+        if info_deslig['desligado']:
+            db.session.rollback()
+            data_txt = f" (Demissão: {info_deslig['data_demissao']})" if info_deslig['data_demissao'] else ''
+            return {
+                'sucesso': False,
+                'colaborador_desligado': True,
+                'mensagem': (
+                    f"Baixa bloqueada! COLABORADOR DESLIGADO — {info_deslig['motivo']}{data_txt}. "
+                    "As bolsas deste colaborador não podem ser entregues."
+                ),
             }, 409
 
         if tipo_pub == 'Dependente':
