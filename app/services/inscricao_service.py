@@ -156,28 +156,20 @@ def autenticar_colaborador_triplo(cracha_raw, cpf_raw, data_nasc_raw, ip_origem:
         return False, 'Dados não conferem. Verifique crachá, CPF e data de nascimento.', None
 
     situacao = str(colaborador.descricao_situacao or '').strip().upper()
-    if situacao in SITUACOES_INVALIDAS:
-        return False, f'Colaborador não elegível ({colaborador.descricao_situacao}).', None
-
-    cargo_str = str(colaborador.id_cargo or '').strip()
-    if cargo_str in CARGOS_REJEITADOS:
-        return False, 'Seu cargo não está elegível para este benefício.', None
-
-    if not bool(config.permitir_inscricao_medicos) and cargo_str in CARGOS_REJEITADO_LEGADO:
+    if situacao in SITUACOES_INVALIDAS or colaborador.data_demissao is not None:
+        motivo = colaborador.descricao_situacao or 'DESLIGADO'
         registrar_log_inscricao(
-            'BLOQUEIO_MEDICO',
-            f'Cargo {cargo_str} bloqueado por regra da campanha.',
+            'FALHA_AUTH',
+            f'Tentativa de acesso de colaborador não elegível ({motivo}).',
             cracha=cracha,
             ip_origem=ip_origem,
             id_edital=config.id_edital_ativo,
         )
         db.session.commit()
-        return (
-            False,
-            'No momento, o portal de inscrição não está disponível para o corpo clínico médico neste edital. '
-            'Em caso de dúvidas, procure o RH.',
-            None,
-        )
+        return False, f'Colaborador não elegível ({motivo}).', None
+
+    if str(colaborador.id_cargo or '') in CARGOS_REJEITADOS:
+        return False, 'Seu cargo não está elegível para este benefício.', None
 
     is_jovem = int(colaborador.id_cargo or -1) in CARGOS_JOVEM_APRENDIZ
     if is_jovem and verificar_duplicidade_jovem_aprendiz(cracha, config.ciclo_ano):
@@ -346,6 +338,11 @@ def registrar_inscricao_dependentes(
     if colaborador is None:
         return False, 'Colaborador não encontrado.', {}
 
+    situacao = str(colaborador.descricao_situacao or '').strip().upper()
+    if situacao in SITUACOES_INVALIDAS or colaborador.data_demissao is not None:
+        motivo = colaborador.descricao_situacao or 'DESLIGADO'
+        return False, f'Colaborador não elegível ({motivo}).', {}
+
     if not itens:
         return False, 'Adicione pelo menos um dependente.', {}
 
@@ -509,6 +506,11 @@ def registrar_inscricao_jovem_aprendiz(
     colaborador = db.session.get(Colaborador, int(cracha))
     if colaborador is None:
         return False, 'Jovem Aprendiz não encontrado.', {}
+
+    situacao = str(colaborador.descricao_situacao or '').strip().upper()
+    if situacao in SITUACOES_INVALIDAS or colaborador.data_demissao is not None:
+        motivo = colaborador.descricao_situacao or 'DESLIGADO'
+        return False, f'Colaborador não elegível ({motivo}).', {}
 
     if verificar_duplicidade_jovem_aprendiz(colaborador.cracha, config.ciclo_ano):
         return False, f'Já existe uma inscrição ativa para este Jovem Aprendiz no ciclo {config.ciclo_ano}.', {}
