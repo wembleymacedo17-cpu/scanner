@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Configuração Global do Sistema — Kit Escolar</title>
+    <title>Configuração Global — Kit Escolar</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/config_campanha.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/configuracoes_globais.css') }}">
 </head>
@@ -16,11 +16,12 @@
         data-perm-editais="{{ '1' if permissoes_hubs.editais else '0' }}"
         data-perm-bolsas="{{ '1' if permissoes_hubs.bolsas else '0' }}"
         data-perm-ia="{{ '1' if permissoes_hubs.ia_modelos else '0' }}"
+        data-perm-reciclagem="{{ '1' if permissoes_hubs.reciclagem else '0' }}"
     >
         <header class="cfg-header">
             <div>
-                <h1>Configuração Global do Sistema</h1>
-                <p>Gerencie editais ativos, regras da campanha, catálogo de imagens das bolsas e modelos de IA conforme as permissões do seu perfil</p>
+                <h1>Configuração Global</h1>
+                <p>Gerencie os módulos conforme seu perfil.</p>
             </div>
             <a href="/estoque" class="cfg-btn-back">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -33,8 +34,8 @@
 
         <section id="cfg-hub-view" class="cfg-hub-card" aria-label="Menu de Configuração Global">
             <div class="cfg-hub-header">
-                <h2>Módulos Disponíveis</h2>
-                <p>Selecione o módulo que deseja gerenciar abaixo.</p>
+                <h2>Módulos</h2>
+                <p>Escolha o que deseja gerenciar.</p>
             </div>
 
             <div class="cfg-hub-grid">
@@ -48,9 +49,9 @@
                             <line x1="16" y1="17" x2="8" y2="17"></line>
                         </svg>
                     </span>
-                    <span class="cfg-option-title">Editais &amp; Regras da Campanha</span>
-                    <span class="cfg-option-desc">Selecione o edital ativo, crie novos ciclos, exporte a planilha de pré-compra e controle as chaves globais (Inscrições, Modo Estoque e Validação IA).</span>
-                    <span class="cfg-option-cta is-blue">Gerenciar editais e regras <span aria-hidden="true">→</span></span>
+                    <span class="cfg-option-title">Editais &amp; Regras</span>
+                    <span class="cfg-option-desc">Edital ativo, novos ciclos, pré-compra e chaves da campanha.</span>
+                    <span class="cfg-option-cta is-blue">Abrir <span aria-hidden="true">→</span></span>
                 </button>
                 {% endif %}
 
@@ -63,9 +64,9 @@
                             <polyline points="21 15 16 10 5 21"></polyline>
                         </svg>
                     </span>
-                    <span class="cfg-option-title">Catálogo e Imagens das Bolsas</span>
-                    <span class="cfg-option-desc">Adicione, renomeie ou remova modelos por escolaridade e faça o upload das fotos salvas no S3 para o edital <strong id="lbl-edital-hub">---</strong>.</span>
-                    <span class="cfg-option-cta is-emerald">Gerenciar imagens das bolsas <span aria-hidden="true">→</span></span>
+                    <span class="cfg-option-title">Catálogo de Bolsas</span>
+                    <span class="cfg-option-desc">Modelos e fotos do edital <strong id="lbl-edital-hub">---</strong>.</span>
+                    <span class="cfg-option-cta is-emerald">Abrir <span aria-hidden="true">→</span></span>
                 </button>
                 {% endif %}
 
@@ -85,9 +86,25 @@
                             <line x1="1" y1="14" x2="4" y2="14"></line>
                         </svg>
                     </span>
-                    <span class="cfg-option-title">Modelos de IA &amp; Desempenho</span>
-                    <span class="cfg-option-desc">Defina a ordem de fallback dos motores Gemini, acompanhe latência e taxa de sucesso (últimos 7 dias) e execute testes ao vivo.</span>
-                    <span class="cfg-option-cta is-violet">Gerenciar modelos de IA <span aria-hidden="true">→</span></span>
+                    <span class="cfg-option-title">Modelos de IA</span>
+                    <span class="cfg-option-desc">Ordem de fallback, latência e testes ao vivo.</span>
+                    <span class="cfg-option-cta is-violet">Abrir <span aria-hidden="true">→</span></span>
+                </button>
+                {% endif %}
+
+                {% if permissoes_hubs.reciclagem %}
+                <button type="button" class="cfg-option-card" onclick="abrirSecaoConfig('reciclagem')">
+                    <span class="cfg-option-icon is-amber" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="8.5" cy="7" r="4"></circle>
+                            <line x1="18" y1="8" x2="23" y2="13"></line>
+                            <line x1="23" y1="8" x2="18" y2="13"></line>
+                        </svg>
+                    </span>
+                    <span class="cfg-option-title">Reciclagem de Desligados</span>
+                    <span class="cfg-option-desc">Visualize ex-colaboradores e libere bolsas reservadas.</span>
+                    <span class="cfg-option-cta is-amber">Abrir <span aria-hidden="true">→</span></span>
                 </button>
                 {% endif %}
             </div>
@@ -165,8 +182,8 @@
         <section id="cfg-secao-bolsas" class="cfg-section-card hidden">
             <div class="cfg-section-head">
                 <div>
-                    <h2>Catálogo e Imagens das Bolsas</h2>
-                    <p>As fotos enviadas aqui ficam salvas no S3 para o edital <strong id="lbl-edital-fotos">---</strong> e aparecem direto em <code>/inscricao</code>.</p>
+                    <h2>Catálogo de Bolsas</h2>
+                    <p>Fotos e modelos do edital <strong id="lbl-edital-fotos">---</strong> exibidos em <code>/inscricao</code>.</p>
                 </div>
             </div>
 
@@ -182,8 +199,8 @@
         <section id="cfg-secao-ia" class="cfg-section-card hidden">
             <div class="cfg-section-head">
                 <div>
-                    <h2>Modelos de IA &amp; Desempenho</h2>
-                    <p>A validação tenta os modelos na ordem abaixo (fallback automático). Última alteração: <strong id="ia-cfg-meta">—</strong></p>
+                    <h2>Modelos de IA</h2>
+                    <p>Ordem de fallback automático. Última alteração: <strong id="ia-cfg-meta">—</strong></p>
                 </div>
                 <div class="cfg-ia-head-actions">
                     <button type="button" class="cfg-btn-cancel" onclick="restaurarPadraoModelosIa()">Restaurar Padrão</button>
@@ -211,7 +228,7 @@
 
             <div class="cfg-ia-table-wrap">
                 <div class="cfg-ia-table-head">
-                    <h3>Telemetria de Desempenho (Últimos 7 dias • Horário de Brasília)</h3>
+                    <h3>Telemetria (Últimos 7 dias • Brasília)</h3>
                     <button type="button" class="cfg-btn-cancel" onclick="carregarModelosIa()">Atualizar Métricas</button>
                 </div>
                 <div class="cfg-ia-table-scroll">
@@ -231,6 +248,84 @@
                         </thead>
                         <tbody id="tbody-telemetria-ia">
                             <tr><td colspan="9" class="cfg-ia-empty">Carregando métricas...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if permissoes_hubs.reciclagem %}
+        <section id="cfg-secao-reciclagem" class="cfg-section-card hidden">
+            <div class="cfg-section-head">
+                <div>
+                    <h2>Reciclagem de Desligados</h2>
+                    <p>Auditoria de ex-colaboradores no edital <strong id="rec-edital-lbl">---</strong> e liberação reversível de bolsas.</p>
+                </div>
+                <div class="cfg-ia-head-actions">
+                    <button type="button" id="btn-rec-auditar" class="cfg-btn-primary" onclick="carregarAuditoriaReciclagem()">Auditar Agora</button>
+                </div>
+            </div>
+
+            <div class="cfg-toolbar-row">
+                <div class="cfg-tabs">
+                    <button type="button" id="tab-rec-pendentes" class="cfg-tab-btn active" onclick="trocarAbaReciclagem('pendentes')">Desligados Pendentes</button>
+                    <button type="button" id="tab-rec-lotes" class="cfg-tab-btn" onclick="trocarAbaReciclagem('lotes')">Lotes &amp; Reversão</button>
+                </div>
+                <div class="cfg-rec-pills">
+                    <span class="cfg-rec-pill" id="rec-pill-candidatos">0 desligados</span>
+                    <span class="cfg-rec-pill is-emerald" id="rec-pill-kits">0 kits a liberar</span>
+                    <span class="cfg-rec-pill is-blue" id="rec-pill-selecionados">0 selecionados</span>
+                </div>
+            </div>
+
+            <div id="rec-panel-pendentes">
+                <div class="cfg-rec-actions-bar">
+                    <input type="search" id="rec-busca-input" class="cfg-modal-input cfg-rec-search" placeholder="Filtrar por nome ou crachá..." oninput="renderizarCandidatosReciclagem()">
+                    <div class="cfg-ia-head-actions">
+                        <button type="button" class="cfg-btn-cancel" onclick="selecionarTodosReciclagem(true)">Selecionar todos</button>
+                        <button type="button" class="cfg-btn-cancel" onclick="selecionarTodosReciclagem(false)">Limpar</button>
+                        <button type="button" id="btn-rec-executar" class="cfg-btn-danger" disabled onclick="abrirModalConfirmarReciclagem()">Reciclar Selecionados (0)</button>
+                    </div>
+                </div>
+
+                <div class="cfg-ia-table-scroll">
+                    <table class="cfg-ia-table">
+                        <thead>
+                            <tr>
+                                <th class="cfg-col-check"></th>
+                                <th>Crachá</th>
+                                <th>Colaborador</th>
+                                <th>Beneficiário</th>
+                                <th>Público</th>
+                                <th>Kit / Reserva</th>
+                                <th>Motivo / Demissão</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-rec-candidatos">
+                            <tr><td colspan="8" class="cfg-ia-empty">Clique em <strong>Auditar Agora</strong> para listar os colaboradores desligados.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="rec-panel-lotes" class="hidden">
+                <div class="cfg-ia-table-scroll">
+                    <table class="cfg-ia-table">
+                        <thead>
+                            <tr>
+                                <th>Lote</th>
+                                <th>Data (Brasília)</th>
+                                <th>Executado por</th>
+                                <th>Registros</th>
+                                <th>Kits Liberados</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-rec-lotes">
+                            <tr><td colspan="7" class="cfg-ia-empty">Nenhum lote registrado ainda.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -298,7 +393,7 @@
     <div id="modal-renomear-bolsa" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-rename-bolsa" onclick="fecharModalPorBackdrop(event, 'modal-renomear-bolsa')">
         <div class="cfg-modal-card">
             <h3 id="titulo-modal-rename-bolsa">Renomear Bolsa</h3>
-            <p>A imagem salva no S3 será movida automaticamente para o novo nome.</p>
+            <p>A imagem será movida automaticamente para o novo nome.</p>
             <form id="form-renomear-bolsa" onsubmit="confirmarRenomearBolsa(event)">
                 <input type="text" id="input-renomear-bolsa" class="cfg-modal-input" required placeholder="Novo nome da bolsa">
                 <div class="cfg-modal-actions">
@@ -333,12 +428,68 @@
     </div>
     {% endif %}
 
+    {% if permissoes_hubs.reciclagem %}
+    <div id="modal-confirmar-reciclagem" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-confirmar-reciclagem')">
+        <div class="cfg-modal-card">
+            <h3>Confirmar Reciclagem</h3>
+            <p id="texto-modal-confirmar-rec">As bolsas reservadas dos itens selecionados serão devolvidas ao saldo livre. A operação fica salva para reversão.</p>
+            <input type="text" id="input-obs-reciclagem" class="cfg-modal-input" placeholder="Observação opcional (ex: carga Senior do mês)">
+            <div class="cfg-modal-actions">
+                <button type="button" class="cfg-btn-cancel" onclick="fecharModal('modal-confirmar-reciclagem')">Cancelar</button>
+                <button type="button" id="btn-confirmar-rec-lote" class="cfg-btn-danger" onclick="executarReciclagemSelecionados()">Confirmar Reciclagem</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-itens-lote-rec" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-itens-lote-rec')">
+        <div class="cfg-modal-card cfg-modal-wide">
+            <h3 id="titulo-modal-itens-lote">Itens do Lote</h3>
+            <p>Acompanhe os registros reciclados ou reverta individualmente.</p>
+            <div class="cfg-ia-table-scroll cfg-modal-table-box">
+                <table class="cfg-ia-table">
+                    <thead>
+                        <tr>
+                            <th>Crachá</th>
+                            <th>Colaborador</th>
+                            <th>Público</th>
+                            <th>Motivo</th>
+                            <th>Status</th>
+                            <th>Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-rec-lote-itens"></tbody>
+                </table>
+            </div>
+            <div class="cfg-modal-actions cfg-mt-14">
+                <button type="button" class="cfg-btn-cancel" onclick="fecharModal('modal-itens-lote-rec')">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-reverter-reciclagem" class="cfg-modal-overlay hidden" role="dialog" aria-modal="true" onclick="fecharModalPorBackdrop(event, 'modal-reverter-reciclagem')">
+        <div class="cfg-modal-card">
+            <h3 id="titulo-modal-rev-rec">Reverter Reciclagem</h3>
+            <p id="sub-modal-rev-rec">Informe o motivo da reversão (mínimo 5 caracteres).</p>
+            <input type="text" id="input-motivo-rev-rec" class="cfg-modal-input" placeholder="Ex: Colaborador readmitido ou erro de desligamento">
+            <div id="bloco-rec-substituto" class="hidden">
+                <p>O kit original está esgotado. Escolha um substituto:</p>
+                <select id="select-rec-substituto" class="cfg-modal-input"></select>
+            </div>
+            <div class="cfg-modal-actions">
+                <button type="button" class="cfg-btn-cancel" onclick="fecharModal('modal-reverter-reciclagem')">Cancelar</button>
+                <button type="button" id="btn-confirmar-rev-rec" class="cfg-btn-primary" onclick="confirmarReversaoReciclagem()">Confirmar Reversão</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <script>
         const cfgRoot = document.getElementById("cfg-root");
         const PERMS = {
             editais: cfgRoot.dataset.permEditais === "1",
             bolsas: cfgRoot.dataset.permBolsas === "1",
-            ia: cfgRoot.dataset.permIa === "1"
+            ia: cfgRoot.dataset.permIa === "1",
+            reciclagem: cfgRoot.dataset.permReciclagem === "1"
         };
 
         let configAtual = null;
@@ -356,10 +507,16 @@
             'gemini-2.5-flash-lite'
         ];
 
+        let recCandidatos = [];
+        let recSelecionados = new Set();
+        let recLotes = [];
+        let recReversaoCtx = null;
+
         function abrirSecaoConfig(secao) {
             if (secao === "editais" && !PERMS.editais) return;
             if (secao === "bolsas" && !PERMS.bolsas) return;
             if (secao === "ia" && !PERMS.ia) return;
+            if (secao === "reciclagem" && !PERMS.reciclagem) return;
 
             document.getElementById("cfg-hub-view").classList.add("hidden");
             document.getElementById("cfg-subview-bar").classList.remove("hidden");
@@ -367,27 +524,32 @@
             const secEditais = document.getElementById("cfg-secao-editais");
             const secBolsas = document.getElementById("cfg-secao-bolsas");
             const secIa = document.getElementById("cfg-secao-ia");
+            const secRec = document.getElementById("cfg-secao-reciclagem");
 
             if (secEditais) secEditais.classList.toggle("hidden", secao !== "editais");
             if (secBolsas) secBolsas.classList.toggle("hidden", secao !== "bolsas");
             if (secIa) secIa.classList.toggle("hidden", secao !== "ia");
+            if (secRec) secRec.classList.toggle("hidden", secao !== "reciclagem");
 
             const titulos = {
-                editais: "Editais & Regras da Campanha",
-                bolsas: "Catálogo e Imagens das Bolsas",
-                ia: "Modelos de IA & Desempenho"
+                editais: "Editais & Regras",
+                bolsas: "Catálogo de Bolsas",
+                ia: "Modelos de IA",
+                reciclagem: "Reciclagem de Desligados"
             };
             document.getElementById("cfg-subview-label").textContent = titulos[secao] || "";
 
             if (secao === "ia") {
                 carregarModelosIa();
+            } else if (secao === "reciclagem") {
+                carregarAuditoriaReciclagem();
             }
         }
 
         function voltarAoHubConfig() {
             document.getElementById("cfg-hub-view").classList.remove("hidden");
             document.getElementById("cfg-subview-bar").classList.add("hidden");
-            ["cfg-secao-editais", "cfg-secao-bolsas", "cfg-secao-ia"].forEach(id => {
+            ["cfg-secao-editais", "cfg-secao-bolsas", "cfg-secao-ia", "cfg-secao-reciclagem"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.classList.add("hidden");
             });
@@ -404,6 +566,17 @@
 
         function escaparJsAttr(valor) {
             return String(valor || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        function formatarDataBr(isoStr) {
+            if (!isoStr) return "—";
+            try {
+                const dt = new Date(isoStr.endsWith("Z") || isoStr.includes("+") ? isoStr : `${isoStr}Z`);
+                if (Number.isNaN(dt.getTime())) return isoStr;
+                return dt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+            } catch {
+                return isoStr;
+            }
         }
 
         function mostrarToast(msg, tipo = "success", titulo = "") {
@@ -464,6 +637,9 @@
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape") return;
             const ids = [
+                "modal-reverter-reciclagem",
+                "modal-itens-lote-rec",
+                "modal-confirmar-reciclagem",
                 "modal-zoom-kit-cfg",
                 "modal-remover-bolsa",
                 "modal-renomear-bolsa",
@@ -498,8 +674,14 @@
             if (PERMS.bolsas) {
                 await carregarCatalogoImagens();
             }
-            if (PERMS.ia && !PERMS.editais && !PERMS.bolsas) {
-                abrirSecaoConfig("ia");
+            const ativas = [
+                PERMS.editais && "editais",
+                PERMS.bolsas && "bolsas",
+                PERMS.ia && "ia",
+                PERMS.reciclagem && "reciclagem"
+            ].filter(Boolean);
+            if (ativas.length === 1 && (ativas[0] === "ia" || ativas[0] === "reciclagem")) {
+                abrirSecaoConfig(ativas[0]);
             }
         });
 
@@ -713,7 +895,7 @@
                                <line x1="8" y1="11" x2="14" y2="11"></line>
                            </svg>
                        </button>`
-                    : `<span id="img-${safeId}" class="kit-card-placeholder">Sem imagem<br>no S3</span>`;
+                    : `<span id="img-${safeId}" class="kit-card-placeholder">Sem imagem</span>`;
 
                 return `
                     <div class="kit-card-cfg">
@@ -849,7 +1031,7 @@
         function abrirModalRemoverBolsa(nomeKit) {
             bolsaParaRemover = nomeKit;
             document.getElementById("texto-modal-remove-bolsa").textContent =
-                `Remover a bolsa "${nomeKit}" de ${escolaridadeAtiva}? A foto dela neste edital também será apagada do S3.`;
+                `Remover a bolsa "${nomeKit}" de ${escolaridadeAtiva}? A foto dela neste edital também será removida.`;
             abrirModal("modal-remover-bolsa");
         }
 
@@ -1121,6 +1303,300 @@
                     </tr>
                 `;
             }).join("");
+        }
+
+        function trocarAbaReciclagem(aba) {
+            const btnPend = document.getElementById("tab-rec-pendentes");
+            const btnLotes = document.getElementById("tab-rec-lotes");
+            const panelPend = document.getElementById("rec-panel-pendentes");
+            const panelLotes = document.getElementById("rec-panel-lotes");
+            const ehPend = aba === "pendentes";
+
+            btnPend.classList.toggle("active", ehPend);
+            btnLotes.classList.toggle("active", !ehPend);
+            panelPend.classList.toggle("hidden", !ehPend);
+            panelLotes.classList.toggle("hidden", ehPend);
+
+            if (!ehPend) {
+                carregarLotesReciclagem();
+            }
+        }
+
+        function atualizarPillsReciclagem(totalKits) {
+            const pillCand = document.getElementById("rec-pill-candidatos");
+            const pillKits = document.getElementById("rec-pill-kits");
+            const pillSel = document.getElementById("rec-pill-selecionados");
+            const btnExec = document.getElementById("btn-rec-executar");
+
+            if (pillCand) pillCand.textContent = `${recCandidatos.length} desligados`;
+            if (pillKits && typeof totalKits === "number") pillKits.textContent = `${totalKits} kits a liberar`;
+            if (pillSel) pillSel.textContent = `${recSelecionados.size} selecionados`;
+            if (btnExec) {
+                btnExec.disabled = recSelecionados.size === 0;
+                btnExec.textContent = `Reciclar Selecionados (${recSelecionados.size})`;
+            }
+        }
+
+        async function carregarAuditoriaReciclagem() {
+            const btn = document.getElementById("btn-rec-auditar");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "Auditando...";
+            }
+            try {
+                const res = await fetch('/api/reciclagem/auditar', { cache: 'no-store' });
+                const data = await parseJsonSeguro(res);
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao auditar desligados.", "error");
+                    return;
+                }
+                recCandidatos = data.candidatos || [];
+                recSelecionados.clear();
+                const edLbl = document.getElementById("rec-edital-lbl");
+                if (edLbl) edLbl.textContent = data.campanha_atual || "---";
+                atualizarPillsReciclagem(Number(data.total_kits_para_liberar || 0));
+                renderizarCandidatosReciclagem();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão ao auditar.", "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = "Auditar Agora";
+                }
+            }
+        }
+
+        function renderizarCandidatosReciclagem() {
+            const tbody = document.getElementById("tbody-rec-candidatos");
+            if (!tbody) return;
+            const termo = ((document.getElementById("rec-busca-input") && document.getElementById("rec-busca-input").value) || "").trim().toLowerCase();
+            const filtrados = !termo ? recCandidatos : recCandidatos.filter(c =>
+                [c.cracha, c.nome_colaborador, c.nome_beneficiario, c.modelo_kit, c.motivo_desligamento].join(" ").toLowerCase().includes(termo)
+            );
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="cfg-ia-empty">Nenhum colaborador desligado pendente encontrado.</td></tr>`;
+                atualizarPillsReciclagem();
+                return;
+            }
+
+            tbody.innerHTML = filtrados.map(c => {
+                const checked = recSelecionados.has(c.chave) ? "checked" : "";
+                const dataDem = c.data_demissao ? ` • ${c.data_demissao.split("-").reverse().join("/")}` : "";
+                const kitTxt = c.modelo_kit ? `${c.modelo_kit}${c.reservou_estoque ? " (Reservado)" : ""}` : "Sem reserva";
+                return `
+                    <tr>
+                        <td><input type="checkbox" class="cfg-rec-check" ${checked} onchange="alternarItemReciclagem('${escaparJsAttr(c.chave)}', this.checked)"></td>
+                        <td><strong>${escaparHtml(c.cracha)}</strong></td>
+                        <td>${escaparHtml(c.nome_colaborador)}</td>
+                        <td>${escaparHtml(c.nome_beneficiario)}</td>
+                        <td>${escaparHtml(c.tipo_publico)}</td>
+                        <td>${escaparHtml(kitTxt)}</td>
+                        <td>${escaparHtml(c.motivo_desligamento || "DESLIGADO")}${escaparHtml(dataDem)}</td>
+                        <td><span class="cfg-ia-status-pill is-warn">${escaparHtml(c.status_retirada || c.status_validacao)}</span></td>
+                    </tr>
+                `;
+            }).join("");
+            atualizarPillsReciclagem();
+        }
+
+        function alternarItemReciclagem(chave, marcado) {
+            if (marcado) recSelecionados.add(chave);
+            else recSelecionados.delete(chave);
+            atualizarPillsReciclagem();
+        }
+
+        function selecionarTodosReciclagem(marcar) {
+            recSelecionados.clear();
+            if (marcar) {
+                recCandidatos.forEach(c => recSelecionados.add(c.chave));
+            }
+            renderizarCandidatosReciclagem();
+        }
+
+        function abrirModalConfirmarReciclagem() {
+            if (recSelecionados.size === 0) return;
+            document.getElementById("texto-modal-confirmar-rec").textContent =
+                `Reciclar ${recSelecionados.size} registro(s) selecionado(s)? As bolsas reservadas voltam ao saldo livre e podem ser revertidas depois.`;
+            document.getElementById("input-obs-reciclagem").value = "";
+            abrirModal("modal-confirmar-reciclagem");
+        }
+
+        async function executarReciclagemSelecionados() {
+            const lista = recCandidatos.filter(c => recSelecionados.has(c.chave));
+            if (lista.length === 0) return;
+            const btn = document.getElementById("btn-confirmar-rec-lote");
+            btn.disabled = true;
+            btn.textContent = "Reciclando...";
+            try {
+                const res = await fetch('/api/reciclagem/executar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        selecionados: lista,
+                        observacao: document.getElementById("input-obs-reciclagem").value.trim()
+                    })
+                });
+                const data = await parseJsonSeguro(res);
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao executar reciclagem.", "error");
+                    return;
+                }
+                fecharModal("modal-confirmar-reciclagem");
+                mostrarToast(data.mensagem, "success", "Reciclagem concluída");
+                await carregarAuditoriaReciclagem();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Confirmar Reciclagem";
+            }
+        }
+
+        async function carregarLotesReciclagem() {
+            const tbody = document.getElementById("tbody-rec-lotes");
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="7" class="cfg-ia-empty">Carregando lotes...</td></tr>`;
+            try {
+                const res = await fetch('/api/reciclagem/lotes', { cache: 'no-store' });
+                const data = await parseJsonSeguro(res);
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao carregar lotes.", "error");
+                    return;
+                }
+                recLotes = data.lotes || [];
+                if (recLotes.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="cfg-ia-empty">Nenhum lote registrado ainda.</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = recLotes.map(l => {
+                    const cls = l.status === 'ATIVO' ? 'is-ok' : 'is-warn';
+                    const btnRev = l.status === 'REVERTIDO_TOTAL'
+                        ? ''
+                        : `<button type="button" class="cfg-btn-inline-danger" onclick="abrirModalReverterLote(${l.id_lote})">Reverter Lote</button>`;
+                    return `
+                        <tr>
+                            <td><strong>#${l.id_lote}</strong></td>
+                            <td>${escaparHtml(formatarDataBr(l.executado_em))}</td>
+                            <td>${escaparHtml(l.executado_por)}</td>
+                            <td>${l.total_registros}</td>
+                            <td>${l.total_kits_liberados}</td>
+                            <td><span class="cfg-ia-status-pill ${cls}">${escaparHtml(l.status)}</span></td>
+                            <td class="cfg-rec-td-actions">
+                                <button type="button" class="cfg-btn-inline" onclick="abrirItensLoteRec(${l.id_lote})">Ver Itens</button>
+                                ${btnRev}
+                            </td>
+                        </tr>
+                    `;
+                }).join("");
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão.", "error");
+            }
+        }
+
+        async function abrirItensLoteRec(idLote) {
+            document.getElementById("titulo-modal-itens-lote").textContent = `Itens do Lote #${idLote}`;
+            const tbody = document.getElementById("tbody-rec-lote-itens");
+            tbody.innerHTML = `<tr><td colspan="6" class="cfg-ia-empty">Carregando...</td></tr>`;
+            abrirModal("modal-itens-lote-rec");
+            try {
+                const res = await fetch(`/api/reciclagem/lotes/${idLote}/itens`, { cache: 'no-store' });
+                const data = await parseJsonSeguro(res);
+                const itens = data.itens || [];
+                if (!res.ok || !data.sucesso || itens.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="cfg-ia-empty">Nenhum item encontrado.</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = itens.map(it => {
+                    const cls = it.revertido ? 'is-warn' : 'is-ok';
+                    const txt = it.revertido ? 'REVERTIDO' : 'RECICLADO';
+                    const acao = it.revertido
+                        ? `<span class="cfg-muted-sm">${escaparHtml(it.revertido_por || '')}</span>`
+                        : `<button type="button" class="cfg-btn-inline-danger" onclick="abrirModalReverterItem(${it.id_item}, ${idLote})">Reverter</button>`;
+                    return `
+                        <tr>
+                            <td><strong>${escaparHtml(it.cracha)}</strong></td>
+                            <td>${escaparHtml(it.nome_colaborador)}</td>
+                            <td>${escaparHtml(it.tipo_publico)}</td>
+                            <td>${escaparHtml(it.motivo_desligamento || 'DESLIGADO')}</td>
+                            <td><span class="cfg-ia-status-pill ${cls}">${txt}</span></td>
+                            <td>${acao}</td>
+                        </tr>
+                    `;
+                }).join("");
+            } catch (err) {
+                mostrarToast(err.message || "Erro ao buscar itens do lote.", "error");
+            }
+        }
+
+        function abrirModalReverterLote(idLote) {
+            recReversaoCtx = { tipo: 'lote', id: idLote };
+            document.getElementById("titulo-modal-rev-rec").textContent = `Reverter Lote #${idLote}`;
+            document.getElementById("sub-modal-rev-rec").textContent = "Informe o motivo da reversão (mínimo 5 caracteres).";
+            document.getElementById("input-motivo-rev-rec").value = "";
+            document.getElementById("bloco-rec-substituto").classList.add("hidden");
+            abrirModal("modal-reverter-reciclagem");
+        }
+
+        function abrirModalReverterItem(idItem, idLote) {
+            recReversaoCtx = { tipo: 'item', id: idItem, idLote };
+            document.getElementById("titulo-modal-rev-rec").textContent = `Reverter Item #${idItem}`;
+            document.getElementById("sub-modal-rev-rec").textContent = "Informe o motivo da reversão (mínimo 5 caracteres).";
+            document.getElementById("input-motivo-rev-rec").value = "";
+            document.getElementById("bloco-rec-substituto").classList.add("hidden");
+            abrirModal("modal-reverter-reciclagem");
+        }
+
+        async function confirmarReversaoReciclagem() {
+            if (!recReversaoCtx) return;
+            const motivo = document.getElementById("input-motivo-rev-rec").value.trim();
+            if (motivo.length < 5) {
+                mostrarToast("Informe o motivo (mínimo 5 caracteres).", "warn");
+                return;
+            }
+            const btn = document.getElementById("btn-confirmar-rev-rec");
+            btn.disabled = true;
+            btn.textContent = "Revertendo...";
+            const blocoSub = document.getElementById("bloco-rec-substituto");
+            const selSub = document.getElementById("select-rec-substituto");
+            const payload = { motivo };
+            if (!blocoSub.classList.contains("hidden") && selSub.value) {
+                payload.modelo_substituto = selSub.value;
+            }
+            const url = recReversaoCtx.tipo === 'lote'
+                ? `/api/reciclagem/lotes/${recReversaoCtx.id}/reverter`
+                : `/api/reciclagem/itens/${recReversaoCtx.id}/reverter`;
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await parseJsonSeguro(res);
+                if (res.status === 409 && data.esgotado) {
+                    const alts = data.modelos_alternativos || [];
+                    selSub.innerHTML = `<option value="">Selecione...</option>` +
+                        alts.map(m => `<option value="${escaparHtml(m.codigo_kit)}">${escaparHtml(m.codigo_kit)} (${m.sobra_livre} livre)</option>`).join("");
+                    blocoSub.classList.remove("hidden");
+                    mostrarToast(data.mensagem, "warn");
+                    return;
+                }
+                if (!res.ok || !data.sucesso) {
+                    mostrarToast(data.mensagem || "Erro ao reverter.", "error");
+                    return;
+                }
+                fecharModal("modal-reverter-reciclagem");
+                mostrarToast(data.mensagem, "success", "Reversão concluída");
+                if (recReversaoCtx.tipo === 'item' && recReversaoCtx.idLote) {
+                    await abrirItensLoteRec(recReversaoCtx.idLote);
+                }
+                await carregarLotesReciclagem();
+            } catch (err) {
+                mostrarToast(err.message || "Erro de conexão.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Confirmar Reversão";
+            }
         }
     </script>
 </body>

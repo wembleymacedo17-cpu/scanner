@@ -121,7 +121,7 @@ body {
 
 .cfg-hub-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 18px;
 }
 
@@ -153,25 +153,26 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .cfg-option-icon.is-blue { background: #eff6ff; color: #2563eb; }
 .cfg-option-icon.is-emerald { background: #ecfdf5; color: #059669; }
 .cfg-option-icon.is-violet { background: var(--cfg-violet-soft); color: var(--cfg-violet); }
+.cfg-option-icon.is-amber { background: var(--cfg-warn-soft); color: var(--cfg-warn); }
 
 .cfg-option-title {
-    font-size: 1.05rem;
+    font-size: 1.04rem;
     font-weight: 800;
     color: var(--cfg-text);
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
 .cfg-option-desc {
-    font-size: 0.85rem;
-    line-height: 1.5;
+    font-size: 0.84rem;
+    line-height: 1.45;
     color: var(--cfg-muted);
-    margin-bottom: 18px;
+    margin-bottom: 16px;
     flex: 1;
 }
 
@@ -186,6 +187,7 @@ body {
 .cfg-option-cta.is-blue { color: #2563eb; }
 .cfg-option-cta.is-emerald { color: #059669; }
 .cfg-option-cta.is-violet { color: var(--cfg-violet); }
+.cfg-option-cta.is-amber { color: var(--cfg-warn); }
 
 .cfg-subview-bar {
     display: flex;
@@ -415,6 +417,68 @@ body {
 .cfg-ia-status-pill.is-ok { background: var(--cfg-success-soft); color: #166534; }
 .cfg-ia-status-pill.is-warn { background: var(--cfg-warn-soft); color: #92400e; }
 .cfg-ia-status-pill.is-err { background: var(--cfg-danger-soft); color: #991b1b; }
+
+.cfg-rec-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cfg-rec-pill {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    background: var(--cfg-warn-soft);
+    color: #92400e;
+}
+
+.cfg-rec-pill.is-emerald { background: var(--cfg-success-soft); color: #166534; }
+.cfg-rec-pill.is-blue { background: var(--cfg-brand-soft); color: var(--cfg-brand-hover); }
+
+.cfg-rec-actions-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.cfg-rec-search {
+    max-width: 300px;
+    margin-bottom: 0 !important;
+}
+
+.cfg-col-check { width: 38px; }
+.cfg-rec-check { width: 17px; height: 17px; cursor: pointer; accent-color: var(--cfg-brand); }
+.cfg-rec-td-actions { display: flex; gap: 6px; }
+.cfg-muted-sm { font-size: 0.76rem; color: var(--cfg-muted); }
+
+.cfg-btn-inline,
+.cfg-btn-inline-danger {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--cfg-border-strong);
+    background: #f8fafc;
+    color: #334155;
+}
+
+.cfg-btn-inline:hover { background: #e2e8f0; }
+
+.cfg-btn-inline-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: var(--cfg-danger);
+}
+
+.cfg-btn-inline-danger:hover {
+    background: var(--cfg-danger);
+    color: #ffffff;
+}
 
 .cfg-toolbar-row {
     display: flex;
@@ -691,6 +755,17 @@ body {
     box-shadow: var(--cfg-shadow-lg);
 }
 
+.cfg-modal-wide {
+    width: min(760px, 100%);
+}
+
+.cfg-modal-table-box {
+    max-height: 55vh;
+    overflow-y: auto;
+}
+
+.cfg-mt-14 { margin-top: 14px; }
+
 .cfg-modal-card h3 { font-size: 1.08rem; font-weight: 800; margin-bottom: 4px; }
 .cfg-modal-card p { font-size: 0.84rem; color: var(--cfg-muted); margin-bottom: 16px; }
 
@@ -726,6 +801,7 @@ body {
 .cfg-btn-cancel { background: #f1f5f9; color: #334155; border: 1px solid var(--cfg-border-strong); }
 .cfg-btn-primary { background: var(--cfg-brand); color: #ffffff; }
 .cfg-btn-danger { background: var(--cfg-danger); color: #ffffff; }
+.cfg-btn-danger:disabled, .cfg-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .cfg-lightbox-card {
     background: var(--cfg-surface);
@@ -776,5 +852,9 @@ body {
 
     .cfg-section-card {
         padding: 16px;
+    }
+
+    .cfg-rec-search {
+        max-width: 100%;
     }
 }
