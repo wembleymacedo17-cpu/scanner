@@ -2,14 +2,14 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Meu QR Code — Kit Escolar Funfarme</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/portal_qrcode.css') }}">
 </head>
 <body>
     <main class="portal-container">
         <header class="portal-header">
-            <div class="portal-icon">
+            <div class="portal-icon" aria-hidden="true">
                 <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7"></rect>
                     <rect x="14" y="3" width="7" height="7"></rect>
@@ -18,8 +18,9 @@
                 </svg>
             </div>
             <div>
+                <div class="portal-brand">Funfarme • Kit Escolar</div>
                 <h1>Resgatar Meu QR Code</h1>
-                <p>Kit Escolar Funfarme — Consulta de retirada</p>
+                <p>Consulta segura de retirada e envio de pendências</p>
             </div>
         </header>
 
@@ -32,7 +33,7 @@
 
             <form id="form-consulta" novalidate>
                 <div class="form-group">
-                    <label for="input-cracha">Crachá</label>
+                    <label for="input-cracha">Número do Crachá</label>
                     <input
                         type="text"
                         id="input-cracha"
@@ -68,7 +69,10 @@
 
         <section id="secao-resultado" class="portal-card hidden">
             <div class="result-top-bar">
-                <span id="badge-publico" class="publico-tag">Dependente</span>
+                <div class="result-badges-left">
+                    <span id="badge-publico" class="publico-tag">Dependente</span>
+                    <span id="badge-edital" class="edital-tag hidden">Edital</span>
+                </div>
                 <span id="badge-status" class="status-tag status-PENDENTE">PENDENTE</span>
             </div>
 
@@ -77,17 +81,20 @@
                 <strong id="res-nome" class="colab-nome">---</strong>
                 <div class="colab-meta">
                     <span>Crachá: <strong id="res-cracha">---</strong></span>
-                    <span>•</span>
+                    <span class="meta-dot">•</span>
                     <span>Kits: <strong id="res-qtd">0</strong></span>
                 </div>
             </div>
 
             <div id="box-pendencia-creche" class="creche-alert-box hidden">
-                <div class="creche-alert-title">
-                    Comprovante de Matrícula Pendente (Transição Creche → Infantil)
+                <div class="creche-alert-head">
+                    <div class="creche-alert-title">
+                        Comprovante de Matrícula Pendente
+                    </div>
+                    <span id="creche-counter-pill" class="creche-counter-pill">1 pendente</span>
                 </div>
                 <p class="creche-alert-text">
-                    Você pode enviar o comprovante de matrícula agora para agilizar sua retirada. Se preferir, leve o comprovante em mãos no dia da entrega.
+                    Envie o comprovante de matrícula (PDF, JPG ou PNG) para liberar a retirada sem filas. Se preferir, apresente no balcão no dia da entrega.
                 </p>
                 <div id="lista-pendencia-creche" class="creche-list"></div>
             </div>
@@ -105,7 +112,12 @@
 
             <div class="result-actions">
                 <a id="btn-baixar" href="#" class="btn btn-success" download>
-                    Baixar QR Code (PNG)
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Baixar QR Code (PNG)</span>
                 </a>
                 <button type="button" id="btn-nova-consulta" class="btn btn-secondary">
                     Consultar Outro Crachá
@@ -116,6 +128,11 @@
 
     <script>
         (function () {
+            const SVG_UPLOAD = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>`;
+            const SVG_CHECK_LG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+            const SVG_REFRESH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`;
+            const SVG_TRASH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>`;
+
             const formConsulta = document.getElementById("form-consulta");
             const inputCracha = document.getElementById("input-cracha");
             const inputCpf = document.getElementById("input-cpf");
@@ -126,6 +143,7 @@
             const secaoResultado = document.getElementById("secao-resultado");
 
             const badgePublico = document.getElementById("badge-publico");
+            const badgeEdital = document.getElementById("badge-edital");
             const badgeStatus = document.getElementById("badge-status");
             const resNome = document.getElementById("res-nome");
             const resCracha = document.getElementById("res-cracha");
@@ -136,9 +154,26 @@
             const btnBaixar = document.getElementById("btn-baixar");
 
             const boxPendenciaCreche = document.getElementById("box-pendencia-creche");
+            const crecheCounterPill = document.getElementById("creche-counter-pill");
             const listaPendenciaCreche = document.getElementById("lista-pendencia-creche");
 
             let consultaAtiva = { cracha: "", cpf: "" };
+            const arquivosCrecheSelecionados = {};
+
+            function escaparHtml(valor) {
+                return String(valor || "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            function formatarTamanho(bytes) {
+                if (!bytes) return "0 KB";
+                if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+                return `${(bytes / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
+            }
 
             function aplicarMascaraCpf(valor) {
                 const digitos = valor.replace(/\D/g, "").slice(0, 11);
@@ -152,11 +187,67 @@
                 alertBox.textContent = mensagem;
                 alertBox.className = `alert-banner alert-${tipo}`;
                 alertBox.classList.remove("hidden");
+                window.scrollTo({ top: 0, behavior: "smooth" });
             }
 
             function esconderAlerta() {
                 alertBox.classList.add("hidden");
                 alertBox.textContent = "";
+            }
+
+            function atualizarContadorPendencias() {
+                const qtd = listaPendenciaCreche.children.length;
+                if (qtd === 0) {
+                    boxPendenciaCreche.classList.add("hidden");
+                    return;
+                }
+                crecheCounterPill.textContent = `${qtd} ${qtd === 1 ? "pendente" : "pendentes"}`;
+                boxPendenciaCreche.classList.remove("hidden");
+            }
+
+            function atualizarVisualDropzone(idInsc, feedbackEl) {
+                const dz = document.getElementById(`dropzone-creche-${idInsc}`);
+                const icon = document.getElementById(`dz-icon-${idInsc}`);
+                const subtitle = document.getElementById(`dz-sub-${idInsc}`);
+                const badge = document.getElementById(`dz-badge-${idInsc}`);
+                const btnEnviar = document.getElementById(`btn-enviar-creche-${idInsc}`);
+                const file = arquivosCrecheSelecionados[idInsc] || null;
+
+                if (!dz) return;
+                dz.classList.toggle("has-file", Boolean(file));
+                dz.classList.remove("dropzone-error");
+
+                if (icon) icon.innerHTML = file ? SVG_CHECK_LG : SVG_UPLOAD;
+                if (subtitle) {
+                    subtitle.textContent = file
+                        ? `${file.name} (${formatarTamanho(file.size)})`
+                        : "Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)";
+                }
+                if (badge) badge.textContent = file ? "Anexado" : "Selecionar";
+                if (btnEnviar) btnEnviar.disabled = !file;
+                if (feedbackEl) {
+                    feedbackEl.classList.add("hidden");
+                    feedbackEl.textContent = "";
+                }
+            }
+
+            function processarArquivoCreche(idInsc, file, feedbackEl) {
+                const dz = document.getElementById(`dropzone-creche-${idInsc}`);
+                const ext = (file.name.split(".").pop() || "").toLowerCase();
+                if (!["pdf", "png", "jpg", "jpeg"].includes(ext)) {
+                    if (dz) dz.classList.add("dropzone-error");
+                    feedbackEl.textContent = "Formato inválido. Envie apenas PDF, JPG ou PNG.";
+                    feedbackEl.className = "creche-feedback is-error";
+                    return;
+                }
+                if (file.size > 10 * 1024 * 1024) {
+                    if (dz) dz.classList.add("dropzone-error");
+                    feedbackEl.textContent = "O arquivo excede o limite máximo de 10 MB.";
+                    feedbackEl.className = "creche-feedback is-error";
+                    return;
+                }
+                arquivosCrecheSelecionados[idInsc] = file;
+                atualizarVisualDropzone(idInsc, feedbackEl);
             }
 
             function renderizarPendenciasCreche(pendencias) {
@@ -168,58 +259,94 @@
                 }
 
                 lista.forEach((p) => {
+                    const idInsc = p.id_inscricao;
                     const card = document.createElement("div");
                     card.className = "creche-item-card";
-                    card.id = `creche-card-${p.id_inscricao}`;
+                    card.id = `creche-card-${idInsc}`;
 
-                    const info = document.createElement("div");
-                    info.className = "creche-item-info";
-                    const nomeEl = document.createElement("strong");
-                    nomeEl.textContent = p.nome_filho || "Dependente";
-                    const metaEl = document.createElement("span");
-                    metaEl.textContent = `${p.escolaridade || "Educação Infantil"} • ${p.ano_escola || ""} • Kit: ${p.modelo_kit_escolhido || ""}`;
-                    info.appendChild(nomeEl);
-                    info.appendChild(metaEl);
+                    card.innerHTML = `
+                        <div class="creche-item-info">
+                            <strong>${escaparHtml(p.nome_filho || "Dependente")}</strong>
+                            <span>${escaparHtml(p.escolaridade || "Educação Infantil")} • ${escaparHtml(p.ano_escola || "")} • Kit: ${escaparHtml(p.modelo_kit_escolhido || "")}</span>
+                        </div>
+                        <div class="dropzone-card" id="dropzone-creche-${idInsc}">
+                            <input type="file" class="dropzone-native-input" id="creche-file-${idInsc}" accept=".pdf,.png,.jpg,.jpeg">
+                            <label class="dropzone-trigger" for="creche-file-${idInsc}">
+                                <span class="dropzone-icon-circle" id="dz-icon-${idInsc}" aria-hidden="true">${SVG_UPLOAD}</span>
+                                <span class="dropzone-content">
+                                    <span class="dropzone-title">Comprovante de Matrícula</span>
+                                    <span class="dropzone-subtitle" id="dz-sub-${idInsc}">Tirar foto ou escolher arquivo • PDF, JPG ou PNG (máx. 10 MB)</span>
+                                </span>
+                                <span class="dropzone-status-badge" id="dz-badge-${idInsc}">Selecionar</span>
+                            </label>
+                            <div class="dropzone-file-actions">
+                                <button type="button" class="dropzone-action-btn" id="btn-trocar-creche-${idInsc}">
+                                    ${SVG_REFRESH}<span>Trocar arquivo</span>
+                                </button>
+                                <button type="button" class="dropzone-action-btn dropzone-action-btn-remove" id="btn-remover-creche-${idInsc}">
+                                    ${SVG_TRASH}<span>Remover</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="creche-feedback hidden" id="creche-feedback-${idInsc}"></div>
+                        <button type="button" class="btn btn-warning creche-btn-enviar" id="btn-enviar-creche-${idInsc}" disabled>
+                            Enviar e Validar Comprovante
+                        </button>
+                    `;
 
-                    const inputFile = document.createElement("input");
-                    inputFile.type = "file";
-                    inputFile.accept = ".pdf,.png,.jpg,.jpeg";
-                    inputFile.className = "creche-file-input";
-                    inputFile.id = `creche-file-${p.id_inscricao}`;
+                    listaPendenciaCreche.appendChild(card);
 
-                    const feedback = document.createElement("div");
-                    feedback.className = "creche-feedback hidden";
+                    const inputFile = document.getElementById(`creche-file-${idInsc}`);
+                    const dropzone = document.getElementById(`dropzone-creche-${idInsc}`);
+                    const btnTrocar = document.getElementById(`btn-trocar-creche-${idInsc}`);
+                    const btnRemover = document.getElementById(`btn-remover-creche-${idInsc}`);
+                    const btnEnviar = document.getElementById(`btn-enviar-creche-${idInsc}`);
+                    const feedback = document.getElementById(`creche-feedback-${idInsc}`);
 
-                    const btnEnviar = document.createElement("button");
-                    btnEnviar.type = "button";
-                    btnEnviar.className = "btn btn-warning creche-btn-enviar";
-                    btnEnviar.textContent = "Enviar Comprovante de Matrícula";
+                    inputFile.addEventListener("change", () => {
+                        if (!inputFile.files || inputFile.files.length === 0) return;
+                        processarArquivoCreche(idInsc, inputFile.files[0], feedback);
+                    });
+
+                    dropzone.addEventListener("dragover", (e) => {
+                        e.preventDefault();
+                        dropzone.classList.add("dragover");
+                    });
+
+                    dropzone.addEventListener("dragleave", () => {
+                        dropzone.classList.remove("dragover");
+                    });
+
+                    dropzone.addEventListener("drop", (e) => {
+                        e.preventDefault();
+                        dropzone.classList.remove("dragover");
+                        const files = e.dataTransfer && e.dataTransfer.files;
+                        if (!files || files.length === 0) return;
+                        processarArquivoCreche(idInsc, files[0], feedback);
+                    });
+
+                    btnTrocar.addEventListener("click", () => inputFile.click());
+
+                    btnRemover.addEventListener("click", () => {
+                        delete arquivosCrecheSelecionados[idInsc];
+                        inputFile.value = "";
+                        atualizarVisualDropzone(idInsc, feedback);
+                    });
 
                     btnEnviar.addEventListener("click", async () => {
+                        const arquivo = arquivosCrecheSelecionados[idInsc];
+                        if (!arquivo) return;
+
                         feedback.classList.add("hidden");
                         feedback.textContent = "";
-
-                        if (!inputFile.files || inputFile.files.length === 0) {
-                            feedback.textContent = "Selecione um arquivo PDF, JPG ou PNG antes de enviar.";
-                            feedback.className = "creche-feedback is-error";
-                            return;
-                        }
-
-                        const arquivo = inputFile.files[0];
-                        if (arquivo.size > 10 * 1024 * 1024) {
-                            feedback.textContent = "O arquivo excede o limite de 10 MB.";
-                            feedback.className = "creche-feedback is-error";
-                            return;
-                        }
-
                         btnEnviar.disabled = true;
-                        btnEnviar.textContent = "Validando documento...";
+                        btnEnviar.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Validando com IA...</span>`;
 
                         try {
                             const formData = new FormData();
                             formData.append("cracha", consultaAtiva.cracha);
                             formData.append("cpf", consultaAtiva.cpf);
-                            formData.append("id_inscricao", String(p.id_inscricao));
+                            formData.append("id_inscricao", String(idInsc));
                             formData.append("arquivo", arquivo);
 
                             const resp = await fetch("/api/publico/creche/enviar-matricula", {
@@ -233,33 +360,27 @@
                                 : null;
 
                             if (resp.ok && payload && payload.sucesso) {
+                                delete arquivosCrecheSelecionados[idInsc];
                                 mostrarAlerta(payload.mensagem || "Comprovante de matrícula validado com sucesso!", "success");
                                 card.remove();
-                                if (listaPendenciaCreche.children.length === 0) {
-                                    boxPendenciaCreche.classList.add("hidden");
-                                }
+                                atualizarContadorPendencias();
                                 return;
                             }
 
+                            dropzone.classList.add("dropzone-error");
                             feedback.textContent = (payload && payload.mensagem) || "Não foi possível validar o comprovante. Tente novamente.";
                             feedback.className = "creche-feedback is-error";
                         } catch (err) {
                             feedback.textContent = "Erro de conexão ao enviar o arquivo. Tente novamente.";
                             feedback.className = "creche-feedback is-error";
                         } finally {
-                            btnEnviar.disabled = false;
-                            btnEnviar.textContent = "Enviar Comprovante de Matrícula";
+                            btnEnviar.disabled = !arquivosCrecheSelecionados[idInsc];
+                            btnEnviar.textContent = "Enviar e Validar Comprovante";
                         }
                     });
-
-                    card.appendChild(info);
-                    card.appendChild(inputFile);
-                    card.appendChild(feedback);
-                    card.appendChild(btnEnviar);
-                    listaPendenciaCreche.appendChild(card);
                 });
 
-                boxPendenciaCreche.classList.remove("hidden");
+                atualizarContadorPendencias();
             }
 
             function renderizarResultado(dados) {
@@ -268,6 +389,13 @@
                 const imgUrl = `/api/publico/qrcode-img/${encodeURIComponent(codigo)}`;
 
                 badgePublico.textContent = dados.tipo_publico || "Dependente";
+                if (dados.origem_campanha) {
+                    badgeEdital.textContent = `Edital: ${dados.origem_campanha}`;
+                    badgeEdital.classList.remove("hidden");
+                } else {
+                    badgeEdital.classList.add("hidden");
+                }
+
                 badgeStatus.textContent = statusLimpo;
                 badgeStatus.className = `status-tag status-${statusLimpo.replace(/\s+/g, "-")}`;
 
@@ -324,7 +452,7 @@
                 }
 
                 btnConsultar.disabled = true;
-                btnConsultar.textContent = "Consultando...";
+                btnConsultar.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>Consultando...</span>`;
 
                 try {
                     const response = await fetch("/api/publico/consultar-qrcode", {
@@ -360,6 +488,7 @@
                 esconderAlerta();
                 formConsulta.reset();
                 consultaAtiva = { cracha: "", cpf: "" };
+                Object.keys(arquivosCrecheSelecionados).forEach(k => delete arquivosCrecheSelecionados[k]);
                 imgQrcode.src = "";
                 listaPendenciaCreche.innerHTML = "";
                 boxPendenciaCreche.classList.add("hidden");

@@ -18,6 +18,10 @@ from app.services.s3_docs_service import (
     validar_arquivo_upload,
 )
 
+from app.models import InscricaoDependente, LogAuditoriaInscricao, RetiradaDependente, db
+from app.services.campanha_config_service import obter_configuracao_campanha
+
+
 portal_qrcode_bp = Blueprint('portal_qrcode', __name__)
 
 
@@ -29,7 +33,6 @@ def pagina_meu_qrcode():
 
 @portal_qrcode_bp.route('/api/publico/consultar-qrcode', methods=['POST'])
 def consultar_qrcode_publico():
-    """Valida crachá + CPF e retorna os dados públicos do kit (sem expor o CPF)."""
     data = request.get_json(silent=True) or {}
     cracha_raw = str(data.get('cracha', '')).strip()
     cpf_digitos = re.sub(r'\D', '', str(data.get('cpf', '')))
@@ -54,14 +57,24 @@ def consultar_qrcode_publico():
             'mensagem': 'Nenhum kit encontrado para o crachá e CPF informados.'
         }), 404
 
+    reg_dep = RetiradaDependente.query.filter_by(codigo_retirada=dados['codigo_retirada']).first()
+    config = obter_configuracao_campanha()
+    id_edital_alvo = reg_dep.id_edital if (reg_dep and reg_dep.id_edital) else config.id_edital_ativo
+    dados['id_edital'] = id_edital_alvo
+    dados['origem_campanha'] = (reg_dep.origem_campanha if reg_dep else None) or config.campanha_atual
+
+    filtros_creche = [
+        InscricaoDependente.id_colaborador == cracha_int,
+        InscricaoDependente.condicao_especial == 'CRECHE_SEM_MATRICULA',
+        InscricaoDependente.exige_comprovante_balcao.is_(True),
+        InscricaoDependente.status_validacao.notin_(['REPROVADO_RH', 'RECICLADO_DESLIGADO']),
+    ]
+    if id_edital_alvo:
+        filtros_creche.append(InscricaoDependente.id_edital == id_edital_alvo)
+
     pendencias_creche = (
         InscricaoDependente.query
-        .filter(
-            InscricaoDependente.id_colaborador == cracha_int,
-            InscricaoDependente.condicao_especial == 'CRECHE_SEM_MATRICULA',
-            InscricaoDependente.exige_comprovante_balcao.is_(True),
-            InscricaoDependente.status_validacao.notin_(['REPROVADO_RH', 'RECICLADO_DESLIGADO']),
-        )
+        .filter(*filtros_creche)
         .order_by(InscricaoDependente.id_inscricao.asc())
         .all()
     )
@@ -69,6 +82,8 @@ def consultar_qrcode_publico():
     dados['pendencias_matricula_creche'] = [
         {
             'id_inscricao': p.id_inscricao,
+            'id_edital': p.id_edital,
+            'campanha': p.campanha,
             'nome_filho': p.nome_filho,
             'escolaridade': p.escolaridade,
             'ano_escola': p.ano_escola,
@@ -169,14 +184,43 @@ def enviar_matricula_creche_publico():
             'mensagem': 'Não foi possível salvar o arquivo no servidor. Tente novamente.'
         }), 500
 
+    config = obter_configuracao_campanha()
+    ciclo_ano = insc.ciclo_ano or config.ciclo_ano
+    ano_escolar_ref = config.ano_escolar_referencia
+
     try:
-        resultado_ia = analisa_declaracao_escolar(file_bytes, nome_original, mime_type)
-        valido, msg_validacao = valida_declaracao_escolar(resultado_ia, insc.nome_filho)
+        dados_decl, err_ia = analisa_declaracao_escolar(
+            file_bytes,
+            mime_type,
+            ciclo_ano=ciclo_ano,
+            ano_escolar_referencia=ano_escolar_ref,
+        )
     except Exception:
         return jsonify({
             'sucesso': False,
             'erro_tecnico': True,
             'mensagem': 'Instabilidade temporária ao validar o documento. Tente novamente em instantes ou apresente na entrega.'
+        }), 503
+
+    if err_ia:
+        return jsonify({
+            'sucesso': False,
+            'erro_tecnico': True,
+            'mensagem': err_ia
+        }), 503
+
+    try:
+        valido, msg_validacao = valida_declaracao_escolar(
+            dados_decl,
+            nome_referencia=insc.nome_filho,
+            ciclo_ano=ciclo_ano,
+            ano_escolar_referencia=ano_escolar_ref,
+        )
+    except Exception:
+        return jsonify({
+            'sucesso': False,
+            'erro_tecnico': True,
+            'mensagem': 'Instabilidade temporária ao conferir os dados do documento. Tente novamente em instantes.'
         }), 503
 
     if not valido:
