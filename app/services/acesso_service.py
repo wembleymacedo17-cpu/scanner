@@ -89,10 +89,15 @@ CATALOGO_PERMISSOES = [
                 'nome': 'Config. Global — Catálogo e Bolsas',
                 'descricao': 'Gerenciar modelos de bolsas por escolaridade e fotos no Amazon S3.',
             },
-            {
+         {
                 'codigo': 'config.ia_modelos',
                 'nome': 'Config. Global — Modelos de IA',
                 'descricao': 'Gerenciar ordem de fallback dos modelos Gemini, telemetria e testes ao vivo.',
+            },
+            {
+                'codigo': 'config.reciclagem',
+                'nome': 'Config. Global — Reciclagem de Desligados',
+                'descricao': 'Auditar ex-colaboradores desligados e liberar bolsas reservadas.',
             },
         ],
     },
@@ -114,6 +119,7 @@ PERMISSOES_ADMIN_LEGADO = {
     'config.editais',
     'config.bolsas',
     'config.ia_modelos',
+    'config.reciclagem',
 }
 
 
@@ -163,6 +169,7 @@ PERMISSOES_CONFIG_GLOBAL = {
     'config.editais',
     'config.bolsas',
     'config.ia_modelos',
+    'config.reciclagem',
     'config.global',
 }
 
@@ -180,7 +187,7 @@ def carregar_dados_sessao_perfil(user: Usuario) -> dict:
         is_super = bool(pa.is_superadmin or (user.email or '').strip().lower() == EMAIL_MASTER)
         brutas = sorted(CODIGOS_PERMISSOES_VALIDOS) if is_super else list(pa.permissoes or [])
         if 'config.global' in brutas:
-            brutas.extend(['config.editais', 'config.bolsas', 'config.ia_modelos'])
+            brutas.extend(['config.editais', 'config.bolsas', 'config.ia_modelos', 'config.reciclagem'])
         permissoes = sorted({p for p in brutas if p in CODIGOS_PERMISSOES_VALIDOS})
         return {
             'usuario_perfil_id': pa.id,

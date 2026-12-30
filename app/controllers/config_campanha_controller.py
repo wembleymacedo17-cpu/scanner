@@ -79,6 +79,7 @@ def _permissoes_hubs_config() -> dict:
         'editais': tem_permissao('config.editais'),
         'bolsas': tem_permissao('config.bolsas'),
         'ia_modelos': tem_permissao('config.ia_modelos'),
+        'reciclagem': tem_permissao('config.reciclagem'),
     }
 
 
